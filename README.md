@@ -8,6 +8,12 @@ La experiencia conserva la forma de una galería 3D navegable, pero su propósit
 
 ![Vista general de Byron Gálvez Virtual Museum](docs/figures/museum-overview.png)
 
+## Por qué conservo esta versión en la rama `research`
+
+La investigación partió de una pregunta práctica: ¿cómo cambia el rendimiento de una galería WebGL cuando varío el detalle de los objetos, activo las sombras o dejo de dibujar lo que queda oculto tras un muro? Usaré esta rama para estudiar esas decisiones en el contexto de un artículo de IEEE sobre gráficos por computadora y documentar lo que observe en el museo.
+
+Conservo la sala rectangular, los muros lisos y la iluminación sencilla como punto de partida. Así puedo recorrer el mismo espacio, cambiar una sola técnica y comparar tanto la fluidez como lo que se ve en pantalla. Ese es el motivo del acabado visual de esta versión. Las pruebas de detalle, oclusión y sombras están en `scripts/`. Para comparar los resultados usaré la [plantilla de mediciones](docs/benchmarks/performance-report.md).
+
 ## Demo
 
 URL de despliegue: [Ver proyecto](https://deepdevjose.github.io/Byron-s-virtual-museum/)

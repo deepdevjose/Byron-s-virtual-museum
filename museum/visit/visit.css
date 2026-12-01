@@ -1,0 +1,353 @@
+.visit {
+    position: fixed;
+    inset: 0;
+    background: #251e19;
+    color: #f7efdf;
+    font-family: Arial, sans-serif;
+    isolation: isolate;
+}
+.visit__canvas,
+.visit__canvas canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    touch-action: none;
+    outline: 0;
+}
+.visit button,
+.visit select {
+    font: inherit;
+    cursor: pointer;
+}
+.visit__top {
+    position: absolute;
+    inset: 0 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: clamp(15px, 3vw, 42px);
+    pointer-events: none;
+    background: linear-gradient(#221b1680, transparent);
+}
+.visit__top nav,
+.visit__tour div,
+.visit__destinations {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+.visit__top nav {
+    pointer-events: auto;
+}
+.visit__top button,
+.visit__audio,
+.visit__inspect,
+.visit__cancel,
+.visit__tour button,
+.visit__dialog button,
+.visit__error button {
+    min-height: 42px;
+    padding: 0.62rem 1.05rem;
+    border: 1px solid #eadfc56b;
+    border-radius: 4px;
+    background: #2a211be8;
+    color: #fbefdf;
+}
+.visit button:focus-visible,
+.visit select:focus-visible {
+    outline: 3px solid #ffd597;
+    outline-offset: 3px;
+}
+.visit button:disabled {
+    opacity: 0.45;
+    cursor: default;
+}
+.visit__location {
+    display: flex;
+    gap: 1rem;
+    align-items: center;
+    text-shadow: 0 1px 7px #241708;
+}
+.visit__location span:last-child {
+    font:
+        13px Arial,
+        sans-serif;
+    letter-spacing: 0.04em;
+}
+.visit__location strong,
+.visit__tour strong {
+    display: block;
+    font:
+        clamp(22px, 2.6vw, 38px)/1.15 Georgia,
+        serif;
+    letter-spacing: 0;
+}
+.visit__location .bg-mark {
+    font-size: 42px;
+}
+.visit__aim {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    font-size: 23px;
+    text-shadow: 0 1px 4px #281d0d;
+    pointer-events: none;
+}
+.visit__walk,
+.visit__tour {
+    position: absolute;
+    left: clamp(15px, 3vw, 42px);
+    bottom: max(22px, env(safe-area-inset-bottom));
+}
+.visit__keys,
+.visit__tour {
+    background: #271f19e6;
+    color: #f7ecdc;
+    border: 1px solid #cfc3af66;
+    padding: 0.8rem 1rem;
+    border-radius: 4px;
+    font-size: 0.8rem;
+}
+.visit__keys b {
+    font-weight: normal;
+    margin-left: 0.6rem;
+}
+.visit__audio,
+.visit__cancel {
+    position: absolute;
+    right: clamp(15px, 3vw, 42px);
+    bottom: max(22px, env(safe-area-inset-bottom));
+    z-index: 2;
+}
+.visit__inspect {
+    position: absolute;
+    top: 58%;
+    left: 50%;
+    transform: translateX(-50%);
+    min-width: max-content;
+}
+.visit__tour small {
+    display: block;
+    margin-bottom: 5px;
+}
+.visit__tour strong {
+    font-size: 23px;
+    margin-bottom: 0.6rem;
+}
+.visit__tour button {
+    min-height: 32px;
+    padding: 0.3rem 0.6rem;
+    font-size: 0.8rem;
+}
+.visit__error {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    align-content: center;
+    justify-items: center;
+    text-align: center;
+    gap: 1rem;
+    background: #271e18;
+    padding: 2rem;
+}
+.visit__error h1,
+.visit__dialog h2 {
+    font:
+        clamp(29px, 4vw, 45px)/1.05 Georgia,
+        serif;
+    margin: 0;
+}
+.visit__dialog {
+    width: min(440px, 90vw);
+    max-height: 82dvh;
+    overflow: auto;
+    box-sizing: border-box;
+    border: 1px solid #ad9c80;
+    border-radius: 5px;
+    padding: 2rem;
+    background: #28221c;
+    color: #f5ecdd;
+}
+.visit__dialog::backdrop {
+    background: #18140fac;
+    backdrop-filter: blur(5px);
+}
+.visit__dialog h2 {
+    padding-right: 2.5rem;
+}
+.visit__dialog h3 {
+    font:
+        23px Georgia,
+        serif;
+}
+.visit__dialog p {
+    line-height: 1.5;
+}
+.visit__dialog .visit__close {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    min-height: 34px;
+    font-size: 22px;
+    padding: 0 0.55rem;
+}
+.visit__dialog pre {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    max-height: 40vh;
+    overflow: auto;
+    font-size: 12px;
+}
+.visit__dialog label {
+    display: block;
+    margin-top: 1rem;
+}
+.visit__plan {
+    display: block;
+    margin: 0 auto 1rem;
+    width: 100%;
+    height: 25vh;
+    min-height: 130px;
+    fill: #4a4032;
+    stroke: #d5c4a4;
+    stroke-width: 0.14;
+}
+.visit__plan text {
+    font:
+        1.3px Georgia,
+        serif;
+    text-anchor: middle;
+    fill: #f6ece0;
+    stroke: none;
+}
+.visit__plan .door {
+    fill: #685942;
+    stroke: none;
+}
+.visit__plan .tree {
+    fill: #6d7550;
+}
+.visit__plan .you {
+    fill: #fae1a4;
+}
+.visit__list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+}
+.visit__list button {
+    background: transparent;
+    font-size: 0.85rem;
+    min-height: 36px;
+}
+.visit__fade {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: #261e18;
+    opacity: 0;
+    transition: opacity 160ms;
+}
+.visit__fade.active {
+    opacity: 1;
+}
+.visit__pad {
+    display: none;
+}
+@media (pointer: coarse) {
+    .visit__keys {
+        display: none;
+    }
+    .visit__pad {
+        width: 78px;
+        height: 78px;
+        display: grid;
+        place-items: center;
+        border: 1px solid #f3e9d8a6;
+        background: #372d249c;
+        border-radius: 50%;
+        touch-action: none;
+    }
+    .visit__pad i {
+        display: block;
+        background: #eddfc9aa;
+        width: 29px;
+        height: 29px;
+        border-radius: 50%;
+        transform: translate(var(--x, 0px), var(--y, 0px));
+    }
+}
+@media (max-width: 580px) {
+    .visit__location .bg-mark {
+        display: none;
+    }
+    .visit__top {
+        align-items: flex-start;
+    }
+    .visit__top nav {
+        gap: 4px;
+    }
+    .visit__top button,
+    .visit__audio {
+        font-size: 13px;
+        padding: 0.4rem 0.7rem;
+    }
+    .visit__tour {
+        bottom: 75px;
+    }
+    .visit__location strong {
+        font-size: 21px;
+    }
+    .visit__dialog {
+        padding: 1.5rem;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .visit__fade {
+        transition: none;
+    }
+}
+.visit__plan {
+    background: #211e18;
+    border-radius: 4px;
+    height: min(34vh, 300px);
+}
+.visit__plan .works {
+    stroke: #dca178;
+    stroke-width: 0.32;
+    fill: none;
+}
+.visit__plan .bench {
+    fill: #977858;
+}
+.visit__plan .skylight {
+    fill: none;
+    stroke: #9b8c72;
+    stroke-dasharray: 0.35 0.22;
+}
+.visit__plan .compass {
+    fill: #dfd2b5;
+    stroke: none;
+}
+.visit__plan .compass text {
+    font-size: 1px;
+}
+.visit__plan .you-halo {
+    fill: #eec77944;
+    stroke: #f2dfb8;
+    stroke-width: 0.07;
+}
+.visit__plan a:hover,
+.visit__plan a:focus-visible {
+    stroke: #fff3cd;
+    fill: #60513e;
+}
+.visit__destinations {
+    flex-wrap: wrap;
+}
+.visit__destinations button {
+    font-size: 0.86rem;
+    flex: auto;
+    padding: 0.55rem 0.68rem;
+}

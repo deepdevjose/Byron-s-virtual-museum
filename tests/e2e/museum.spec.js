@@ -1,194 +1,159 @@
 import { expect, test } from '@playwright/test';
 
-test.beforeEach(async ({ page }) => {
-    const consoleErrors = [];
-    const pageErrors = [];
+test('la introducción puede saltarse con el teclado y se recuerda durante la sesión', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.goto('./');
+    const skip = page.getByRole('button', { name: 'Saltar introducción' });
+    await skip.focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+    await page.reload();
+    await expect(page.getByRole('button', { name: 'Explorar museo' })).toBeVisible();
+    await expect(skip).toHaveCount(0);
+});
 
-    page.on('console', (message) => {
-        if (message.type() === 'error') {
-            consoleErrors.push(message.text());
+test('colección editorial sin inicializar WebGL, ficha y foco', async ({ page, isMobile }) => {
+    const sceneRequests = [];
+    page.on('request', (req) => {
+        if (/\.(?:glb|ktx2|exr)(?:\?|$)/.test(req.url())) sceneRequests.push(req.url());
+    });
+    await page.goto('./');
+    const details = page.getByRole('button', { name: 'Ver ficha de Velitas' });
+    await details.click();
+    await expect(page.getByRole('dialog')).toContainText('Velitas');
+    await page.keyboard.press('Escape');
+    await expect(details).toBeFocused();
+    if (isMobile) await page.getByRole('button', { name: /Menú/ }).click();
+    await page.getByRole('link', { name: 'Obras', exact: true }).click();
+    await expect(page.locator('.ed-work')).toHaveCount(29);
+    expect(sceneRequests).toEqual([]);
+});
+
+test('visita guiada, parada de sala, ficha y vuelta al mismo lugar', async ({ page }) => {
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.goto('./#recorrido');
+    await page.getByRole('button', { name: /Comenzar recorrido/ }).click();
+    await expect(page.locator('.visit__location')).toContainText('Vestíbulo');
+    await page.getByRole('button', { name: 'Siguiente', exact: true }).click();
+    await page.getByRole('button', { name: 'Siguiente', exact: true }).click();
+    await expect(page.locator('.visit__location')).toContainText('La figura humana');
+    await page.getByRole('button', { name: 'Plano', exact: true }).click();
+    await page.getByRole('button', { name: 'Velitas', exact: true }).click();
+    await expect(page.locator('.ed-dialog[open]')).toContainText('Velitas');
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.visit__location')).toContainText('La figura humana');
+    await page.getByRole('button', { name: 'Salir', exact: true }).click();
+    await expect(page.getByRole('button', { name: /Comenzar recorrido/ })).toBeVisible();
+    expect(errors).toEqual([]);
+});
+
+test('recuperación tras un fallo de carga real del edificio', async ({ page, isMobile }) => {
+    await page.route('**/*.glb', (route) => route.abort());
+    await page.goto('./');
+    await page.getByRole('button', { name: /Explorar museo/ }).click();
+    await expect(page.getByRole('alert')).toBeVisible();
+    await page.unroute('**/*.glb');
+    let releaseModel;
+    const resume = new Promise((resolve) => {
+        releaseModel = resolve;
+    });
+    if (isMobile) {
+        await page.route('**/*.glb', async (route) => {
+            await resume;
+            await route.continue();
+        });
+    }
+    await page.getByRole('button', { name: 'Reintentar' }).click();
+    if (isMobile) {
+        try {
+            await expect(page.getByRole('progressbar')).toBeVisible();
+            const { width, height } = page.viewportSize();
+            await page.setViewportSize({ width: height, height: width });
+        } finally {
+            releaseModel();
         }
-    });
-    page.on('pageerror', (error) => pageErrors.push(error.message));
-
-    await page.goto('/');
-    await expect(page.locator('#control-instructions')).toBeVisible();
-    await page.waitForFunction(() => window.app?.renderer && window.app?.gallery?.artworks?.length > 0);
-
-    expect(pageErrors, 'uncaught browser errors').toEqual([]);
-    expect(
-        consoleErrors.filter((message) => !message.includes('THREE.WebGLRenderer') && !message.includes('favicon')),
-        'console errors',
-    ).toEqual([]);
+    }
+    await expect(page.locator('.visit__location')).toContainText('Vestíbulo');
+    if (isMobile) {
+        const size = await page.locator('.visit canvas').boundingBox();
+        expect(size.width).toBeGreaterThan(size.height);
+    }
 });
 
-test('museum boots, hides loader, and renders the welcome UI', async ({ page }) => {
-    await expect(page.locator('#loader')).not.toBeVisible();
-    await expect(page.locator('#control-instructions')).toBeVisible();
-    await expect(page.locator('#canvas-container canvas')).toBeVisible();
-    await expect(page.locator('#start-walking')).toBeVisible();
-    await expect(page.locator('#start-tour')).toBeVisible();
-
-    const renderStats = await page.evaluate(() => ({
-        artworks: window.app.gallery.artworks.length,
-        tourStops: window.app.tourController.path.length,
-        calls: window.app.renderer.info.render.calls,
-    }));
-
-    expect(renderStats.artworks).toBeGreaterThanOrEqual(24);
-    expect(renderStats.tourStops).toBeGreaterThanOrEqual(1);
-    expect(renderStats.calls).toBeGreaterThanOrEqual(1);
+test('dos dedos controlan movimiento y mirada de forma independiente', async ({ page, isMobile }) => {
+    test.skip(!isMobile, 'Entrada de pantalla táctil');
+    await page.goto('./');
+    await page.getByRole('button', { name: /Explorar museo/ }).click();
+    const plan = page.getByRole('button', { name: 'Plano', exact: true });
+    await plan.click();
+    const start = Number(await page.locator('circle.you').getAttribute('cy'));
+    await page.getByRole('button', { name: 'Cerrar', exact: true }).click();
+    const pad = await page.locator('.visit__pad').boundingBox();
+    const canvas = await page.locator('.visit__canvas').boundingBox();
+    const cdp = await page.context().newCDPSession(page);
+    const move = { x: pad.x + pad.width / 2, y: pad.y + 6, id: 1 };
+    const look = { x: canvas.width * 0.75, y: canvas.height * 0.5, id: 2 };
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [move] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [move, look] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [move, { ...look, x: look.x - 30 }] });
+    await page.waitForTimeout(600);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await plan.click();
+    expect(Number(await page.locator('circle.you').getAttribute('cy'))).toBeLessThan(start - 0.1);
 });
 
-test('guided tour starts and can exit back to the welcome overlay', async ({ page }) => {
-    await page.locator('#start-tour').click();
-
-    await expect(page.locator('#tour-hud')).toHaveClass(/is-visible/);
-    await expect(page.locator('body')).toHaveClass(/guided-tour-active/);
-
-    await page.locator('.tour-hud__button').click();
-
-    await expect(page.locator('#tour-hud')).not.toHaveClass(/is-visible/);
-    await expect(page.locator('#control-instructions')).toBeVisible();
+test('la exploración libre cruza el umbral con el teclado', async ({ page, isMobile }) => {
+    test.skip(isMobile, 'Teclado de escritorio');
+    await page.goto('./');
+    await page.getByRole('button', { name: /Explorar museo/ }).click();
+    await page.getByRole('button', { name: 'Plano', exact: true }).click();
+    await page.getByRole('button', { name: /El umbral/ }).click();
+    await page.keyboard.down('KeyW');
+    try {
+        await expect(page.locator('.visit__location')).toContainText('La figura humana', { timeout: 10000 });
+    } finally {
+        await page.keyboard.up('KeyW');
+    }
 });
 
-test('credits modal opens from the welcome UI and closes', async ({ page }) => {
-    await page.locator('#start-credits').click();
-
-    await expect(page.locator('#credits-modal')).toHaveClass(/show/);
-    await expect(page.locator('.credits-content')).toContainText('José Manuel Cortés Cerón');
-
-    await page.locator('#close-credits').click();
-    await expect(page.locator('#credits-modal')).not.toHaveClass(/show/);
-});
-
-test('artwork detail opens and closes through the initialized app', async ({ page }) => {
-    await page.evaluate(() => {
-        const artwork = window.app.gallery.artworks[0];
-        window.app.selectArtwork(artwork, { source: 'click' });
-    });
-
-    await expect(page.locator('#video-modal')).toHaveClass(/show/);
-    await expect(page.locator('.artwork-detail')).toBeVisible();
-    await expect(page.locator('.artwork-detail__body h2')).not.toBeEmpty();
-
-    await page.locator('#close-modal').click();
-    await expect(page.locator('#video-modal')).not.toHaveClass(/show/);
-    await expect(page.locator('body')).not.toHaveClass(/artwork-detail-open/);
-});
-
-test('mobile viewport exposes touch controls during free exploration', async ({ page, isMobile }) => {
-    test.skip(!isMobile, 'Mobile controls are only expected in mobile project.');
-
-    await page.locator('#start-walking').click();
-
-    await expect(page.locator('body')).toHaveClass(/has-mobile-controls/);
-    await expect(page.locator('#mobile-joystick')).toBeVisible();
-    await expect(page.locator('#mobile-look-area')).toBeVisible();
-    await expect(page.locator('#mobile-action-button')).toBeVisible();
-
-    const mobileRenderStats = await page.evaluate(() => {
-        const lightTypes = [];
-        window.app.scene.traverse((object) => {
-            if (object.isLight) lightTypes.push(object.type);
-        });
-
-        return {
-            profile: window.app.renderProfile.mobileSafe,
-            lightProfile: window.app.lighting.lightProfile.name,
-            shadows: window.app.renderer.shadowMap.enabled,
-            spotlights: lightTypes.filter((type) => type === 'SpotLight').length,
+test('una GPU no disponible conserva la colección editorial', async ({ page, isMobile }) => {
+    await page.addInitScript(() => {
+        const original = window.HTMLCanvasElement.prototype.getContext;
+        window.HTMLCanvasElement.prototype.getContext = function (type, ...args) {
+            return type === 'webgl2' ? null : original.call(this, type, ...args);
         };
     });
-
-    expect(mobileRenderStats.profile).toBe(true);
-    expect(mobileRenderStats.lightProfile).toBe('mobile-safe');
-    expect(mobileRenderStats.shadows).toBe(false);
-    expect(mobileRenderStats.spotlights).toBeLessThanOrEqual(6);
+    await page.goto('./');
+    await page.getByRole('button', { name: /Explorar museo/ }).click();
+    await expect(page.getByRole('alert')).toContainText('La visita 3D no está disponible');
+    await page.getByRole('button', { name: 'Volver a la portada' }).click();
+    if (isMobile) await page.getByRole('button', { name: /Menú/ }).click();
+    await page.getByRole('link', { name: 'Obras', exact: true }).click();
+    await expect(page.locator('.ed-work')).toHaveCount(29);
 });
 
-test('mobile multitouch keeps movement and look independent', async ({ page, isMobile }) => {
-    test.skip(!isMobile, 'Multitouch controls are only expected in mobile project.');
-
-    await page.locator('#start-walking').click();
-    await expect(page.locator('#mobile-joystick')).toBeVisible();
-
-    const stats = await page.evaluate(() => {
-        const joystick = document.getElementById('mobile-joystick');
-        const lookArea = document.getElementById('mobile-look-area');
-        const rect = joystick.getBoundingClientRect();
-        const centerX = rect.left + rect.width / 2;
-        const centerY = rect.top + rect.height / 2;
-        const lookX = Math.min(window.innerWidth - 96, rect.right + 260);
-        const lookY = Math.max(160, window.innerHeight * 0.36);
-
-        const makeTouch = (identifier, target, clientX, clientY) => ({
-            identifier,
-            target,
-            clientX,
-            clientY,
-            pageX: clientX,
-            pageY: clientY,
-            screenX: clientX,
-            screenY: clientY,
-        });
-        const dispatchTouch = (target, type, touches, targetTouches, changedTouches) => {
-            const event = new window.Event(type, { bubbles: true, cancelable: true });
-            Object.defineProperties(event, {
-                touches: { value: touches },
-                targetTouches: { value: targetTouches },
-                changedTouches: { value: changedTouches },
-            });
-            target.dispatchEvent(event);
-        };
-        const movementActive = () => window.app.controls.moveForward
-            || window.app.controls.moveBackward
-            || window.app.controls.moveLeft
-            || window.app.controls.moveRight;
-
-        const moveStart = makeTouch(11, joystick, centerX, centerY);
-        const moveForward = makeTouch(11, joystick, centerX, centerY - 36);
-        dispatchTouch(joystick, 'touchstart', [moveStart], [moveStart], [moveStart]);
-        dispatchTouch(joystick, 'touchmove', [moveForward], [moveForward], [moveForward]);
-
-        const yawBefore = window.app.controls.targetRotationY;
-        const lookStart = makeTouch(22, lookArea, lookX, lookY);
-        const lookMoved = makeTouch(22, lookArea, lookX + 90, lookY + 14);
-        dispatchTouch(lookArea, 'touchstart', [moveForward, lookStart], [lookStart], [lookStart]);
-        dispatchTouch(lookArea, 'touchmove', [moveForward, lookMoved], [lookMoved], [lookMoved]);
-
-        const moveContinuesWhileLooking = window.app.controls.moveForward;
-        const yawDelta = Math.abs(window.app.controls.targetRotationY - yawBefore);
-        dispatchTouch(lookArea, 'touchend', [moveForward], [], [lookMoved]);
-        const moveContinuesAfterLookEnds = window.app.controls.moveForward;
-        dispatchTouch(joystick, 'touchend', [], [], [moveForward]);
-        const movementResetAfterMoveEnds = !movementActive();
-
-        const lookStartFirst = makeTouch(33, lookArea, lookX, lookY);
-        const moveStartSecond = makeTouch(44, joystick, centerX, centerY);
-        const moveRightSecond = makeTouch(44, joystick, centerX + 38, centerY);
-        dispatchTouch(lookArea, 'touchstart', [lookStartFirst], [lookStartFirst], [lookStartFirst]);
-        dispatchTouch(joystick, 'touchstart', [lookStartFirst, moveStartSecond], [moveStartSecond], [moveStartSecond]);
-        dispatchTouch(joystick, 'touchmove', [lookStartFirst, moveRightSecond], [moveRightSecond], [moveRightSecond]);
-        const joystickStartsWhileLooking = window.app.controls.moveRight;
-        dispatchTouch(joystick, 'touchend', [lookStartFirst], [], [moveRightSecond]);
-        const joystickResetsBeforeLookEnds = !movementActive();
-        dispatchTouch(lookArea, 'touchend', [], [], [lookStartFirst]);
-
-        return {
-            moveContinuesWhileLooking,
-            yawDelta,
-            moveContinuesAfterLookEnds,
-            movementResetAfterMoveEnds,
-            joystickStartsWhileLooking,
-            joystickResetsBeforeLookEnds,
+test('el recorrido tolera un adaptador enmascarado y permite recuperar el contexto', async ({ page, isMobile }) => {
+    test.skip(isMobile, 'Pérdida explícita del contexto de escritorio');
+    await page.addInitScript(() => {
+        const proto = window.WebGL2RenderingContext.prototype;
+        const original = proto.getExtension;
+        proto.getExtension = function (name) {
+            return name === 'WEBGL_debug_renderer_info' ? null : original.call(this, name);
         };
     });
-
-    expect(stats.moveContinuesWhileLooking).toBe(true);
-    expect(stats.yawDelta).toBeGreaterThan(0.1);
-    expect(stats.moveContinuesAfterLookEnds).toBe(true);
-    expect(stats.movementResetAfterMoveEnds).toBe(true);
-    expect(stats.joystickStartsWhileLooking).toBe(true);
-    expect(stats.joystickResetsBeforeLookEnds).toBe(true);
+    await page.goto('./');
+    await page.getByRole('button', { name: 'Explorar museo' }).click();
+    await page.getByRole('button', { name: 'Ayuda de navegación' }).click();
+    await page.getByRole('button', { name: 'Diagnóstico gráfico' }).click();
+    const report = JSON.parse(await page.locator('.visit__dialog pre').innerText());
+    expect(report.gpu.source).toBe('WebGL masked');
+    expect(report.gpu.backend).toBe('webgl2');
+    await page.getByRole('button', { name: 'Cerrar', exact: true }).click();
+    await page.locator('.visit canvas').evaluate((canvas) => {
+        canvas.getContext('webgl2').getExtension('WEBGL_lose_context').loseContext();
+    });
+    await expect(page.getByRole('alert')).toBeVisible();
+    await page.getByRole('button', { name: 'Reintentar' }).click();
+    await expect(page.locator('.visit__location')).toContainText('Vestíbulo');
 });

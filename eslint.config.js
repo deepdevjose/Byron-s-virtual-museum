@@ -28,7 +28,14 @@ const nodeGlobals = {
 
 export default [
     {
-        ignores: ['node_modules/**', 'playwright-report/**', 'test-results/**', 'docs/benchmarks/*.json'],
+        ignores: [
+            'node_modules/**',
+            'dist/**',
+            'output/**',
+            'playwright-report/**',
+            'test-results/**',
+            'docs/benchmarks/*.json',
+        ],
     },
     js.configs.recommended,
     {

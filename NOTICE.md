@@ -20,6 +20,6 @@ requires separate permission from the relevant rightsholders.
 
 ## Third-Party Services
 
-The application references Three.js from UNPKG and video delivery URLs from
-Cloudinary. Those services and libraries remain subject to their own licenses
-and terms.
+The current application bundles Three.js locally and references video delivery
+URLs from Cloudinary. The earlier edition uses Three.js from UNPKG. These
+services and libraries remain subject to their own licenses and terms.

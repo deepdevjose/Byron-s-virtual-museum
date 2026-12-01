@@ -1,0 +1,1241 @@
+{
+  "hardware": "HP EliteBook 840 G11, Intel Core Ultra 5 135U, Intel Graphics (MTL), Fedora 45, Linux 7.3.6-300.fc45.x86_64",
+  "scope": "Producción en localhost con Chromium acelerado. Pruebas de batería y con cargador conectado. Sin certificación de workstation ni móviles. Se registra por separado el objetivo de 45 FPS y el objetivo adicional de regularidad (p95 ≤22,2 ms). Los dos primeros casos documentan la calidad inicial con MSAA. Chromium final y Firefox desactivan MSAA en equilibrado/auto. Firefox usa red nativa y los tiempos de carga son específicos de ese enlace. Se identifican las revisiones indicadas en los hashes de build.",
+  "cases": [
+    {
+      "case": "balanced",
+      "powerSource": "battery",
+      "capturedUTC": "2026-12-01T16:49:35.312Z",
+      "powerAndCpuTemperature": {
+        "start": {
+          "cpuPackageCelsius": 69,
+          "acOnline": "0"
+        },
+        "end": {
+          "cpuPackageCelsius": 74,
+          "acOnline": "0"
+        }
+      },
+      "browser": "chromium 151.0.7922.34",
+      "renderer": "ANGLE (Intel, Mesa Intel(R) Graphics (MTL), OpenGL ES 3.2)",
+      "rendererCorroborated": true,
+      "rendererLabelGeneric": false,
+      "viewportCSS": [
+        1920,
+        1080
+      ],
+      "network": "CDP, 12 Mbps, 100 ms, caché fría",
+      "warmupMs": 15000,
+      "runDurationMs": 30000,
+      "targets": {
+        "fpsMin": 45,
+        "p95MaxMs": 22.2,
+        "coldClickToReadyMaxMs": 5000,
+        "transferBudgetBytes": 5000000
+      },
+      "runs": [
+        {
+          "fps": 40.76,
+          "p95Ms": 49.3,
+          "p99Ms": 54.9,
+          "frames": 1223,
+          "effectiveProfile": "balanced",
+          "drawingBuffer": [
+            1920,
+            1080
+          ],
+          "meetsFpsTarget": false,
+          "meetsFramePacingGoal": false,
+          "meetsIntelTarget": false
+        },
+        {
+          "fps": 39.93,
+          "p95Ms": 50,
+          "p99Ms": 66.7,
+          "frames": 1198,
+          "effectiveProfile": "balanced",
+          "drawingBuffer": [
+            1920,
+            1080
+          ],
+          "meetsFpsTarget": false,
+          "meetsFramePacingGoal": false,
+          "meetsIntelTarget": false
+        },
+        {
+          "fps": 34.92,
+          "p95Ms": 33.4,
+          "p99Ms": 50,
+          "frames": 1048,
+          "effectiveProfile": "balanced",
+          "drawingBuffer": [
+            1920,
+            1080
+          ],
+          "meetsFpsTarget": false,
+          "meetsFramePacingGoal": false,
+          "meetsIntelTarget": false
+        }
+      ],
+      "fpsTargetPassedAllRuns": false,
+      "framePacingGoalPassedAllRuns": false,
+      "targetPassedAllRuns": false,
+      "clickToReadyMs": 3899.6,
+      "readyUnder5s": true,
+      "openingTransfer": {
+        "budgetBytes": {
+          "javascript": 550000,
+          "geometryGLB": 1300000,
+          "texturesKTX2": 450000,
+          "lightmapsEXR": 1200000,
+          "decoders": 600000,
+          "other": 900000
+        },
+        "transferredBytes": {
+          "javascript": 278674,
+          "geometryGLB": 1636944,
+          "texturesKTX2": 197954,
+          "lightmapsEXR": 1191962,
+          "decoders": 551046,
+          "other": 1054774
+        },
+        "totalReportedBytes": 4911354,
+        "requestCount": 20,
+        "cachedOrOpaqueCount": 0,
+        "opaqueExternalCount": 0,
+        "withinFirstViewTotal": true,
+        "scope": "Solicitudes de la navegación hasta la primera vista. Un GLB cuenta entero como geometría. Los decodificadores embebidos en un bundle se contabilizan con ese bundle. Medir el presupuesto con build de producción y caché fría."
+      },
+      "materialTextures": {
+        "textureCount": 18,
+        "estimatedBytes": 24782256,
+        "unknownCount": 0,
+        "lightmaps": [
+          {
+            "width": 640,
+            "height": 640,
+            "halfFloat": true,
+            "estimatedBytes": 3276800
+          }
+        ],
+        "scope": "Texturas referenciadas en materiales. Estimación de almacenamiento, excluye targets, profundidad, réplicas del driver y formatos desconocidos."
+      },
+      "drawsAtExit": 23,
+      "trianglesAtExit": 8816,
+      "gpuResourceCountsAtExit": {
+        "geometries": 50,
+        "textures": 22
+      },
+      "adaptiveTransitions": [
+        {
+          "atMs": 904.8999999985099,
+          "quality": "balanced",
+          "ratio": 1
+        }
+      ],
+      "browserErrors": [],
+      "assetSHA256": {
+        "/museum/world/court.glb": "1e8be88016daa1cdfe9350c7e23084116b6235561e91be714b9849461edde081",
+        "/museum/world/court.exr": "40620b71c94dc5d46417b45b681fccef093acaffe1f909af08faaa9146f979e4",
+        "/museum/world/atrium-probe.exr": "0896dd04e81be7f9bd03cabdeb8e78d0bf969719fd445014116e9a5cd3ed85ca",
+        "/museum/world/gallery-probe.exr": "3f5766a12fe16f9a2efe3e072996b79e82828e42e4d0f0ee24beceb54f1f6516",
+        "/assets/Visit-bOVekRN4.js": "1aa24cda88a44310f6e12c0a1d2dde66ae449ed485b2cf506f1d25516168056b",
+        "/assets/index-BtRv_kAI.js": "25b945f8e22f905a60afca4105a7bb5964104ff9b8483ff964c06cd7c010d735"
+      }
+    },
+    {
+      "case": "auto",
+      "powerSource": "battery",
+      "capturedUTC": "2026-12-01T16:51:26.662Z",
+      "powerAndCpuTemperature": {
+        "start": {
+          "cpuPackageCelsius": 69,
+          "acOnline": "0"
+        },
+        "end": {
+          "cpuPackageCelsius": 70,
+          "acOnline": "0"
+        }
+      },
+      "browser": "chromium 151.0.7922.34",
+      "renderer": "ANGLE (Intel, Mesa Intel(R) Graphics (MTL), OpenGL ES 3.2)",
+      "rendererCorroborated": true,
+      "rendererLabelGeneric": false,
+      "viewportCSS": [
+        1920,
+        1080
+      ],
+      "network": "CDP, 12 Mbps, 100 ms, caché fría",
+      "warmupMs": 15000,
+      "runDurationMs": 30000,
+      "targets": {
+        "fpsMin": 45,
+        "p95MaxMs": 22.2,
+        "coldClickToReadyMaxMs": 5000,
+        "transferBudgetBytes": 5000000
+      },
+      "runs": [
+        {
+          "fps": 41.1,
+          "p95Ms": 35.9,
+          "p99Ms": 50,
+          "frames": 1234,
+          "effectiveProfile": "light",
+          "drawingBuffer": [
+            1382,
+            777
+          ],
+          "meetsFpsTarget": false,
+          "meetsFramePacingGoal": false,
+          "meetsIntelTarget": false
+        },
+        {
+          "fps": 40.28,
+          "p95Ms": 49.9,
+          "p99Ms": 50.1,
+          "frames": 1209,
+          "effectiveProfile": "light",
+          "drawingBuffer": [
+            1382,
+            777
+          ],
+          "meetsFpsTarget": false,
+          "meetsFramePacingGoal": false,
+          "meetsIntelTarget": false
+        },
+        {
+          "fps": 41.48,
+          "p95Ms": 38.8,
+          "p99Ms": 50.1,
+          "frames": 1245,
+          "effectiveProfile": "light",
+          "drawingBuffer": [
+            1382,
+            777
+          ],
+          "meetsFpsTarget": false,
+          "meetsFramePacingGoal": false,
+          "meetsIntelTarget": false
+        }
+      ],
+      "fpsTargetPassedAllRuns": false,
+      "framePacingGoalPassedAllRuns": false,
+      "targetPassedAllRuns": false,
+      "clickToReadyMs": 3929.3,
+      "readyUnder5s": true,
+      "openingTransfer": {
+        "budgetBytes": {
+          "javascript": 550000,
+          "geometryGLB": 1300000,
+          "texturesKTX2": 450000,
+          "lightmapsEXR": 1200000,
+          "decoders": 600000,
+          "other": 900000
+        },
+        "transferredBytes": {
+          "javascript": 278674,
+          "geometryGLB": 1636944,
+          "texturesKTX2": 197954,
+          "lightmapsEXR": 1191962,
+          "decoders": 551046,
+          "other": 1054774
+        },
+        "totalReportedBytes": 4911354,
+        "requestCount": 20,
+        "cachedOrOpaqueCount": 0,
+        "opaqueExternalCount": 0,
+        "withinFirstViewTotal": true,
+        "scope": "Solicitudes de la navegación hasta la primera vista. Un GLB cuenta entero como geometría. Los decodificadores embebidos en un bundle se contabilizan con ese bundle. Medir el presupuesto con build de producción y caché fría."
+      },
+      "materialTextures": {
+        "textureCount": 18,
+        "estimatedBytes": 24782256,
+        "unknownCount": 0,
+        "lightmaps": [
+          {
+            "width": 640,
+            "height": 640,
+            "halfFloat": true,
+            "estimatedBytes": 3276800
+          }
+        ],
+        "scope": "Texturas referenciadas en materiales. Estimación de almacenamiento, excluye targets, profundidad, réplicas del driver y formatos desconocidos."
+      },
+      "drawsAtExit": 23,
+      "trianglesAtExit": 8816,
+      "gpuResourceCountsAtExit": {
+        "geometries": 50,
+        "textures": 22
+      },
+      "adaptiveTransitions": [
+        {
+          "atMs": 872.2000000011176,
+          "quality": "balanced",
+          "ratio": 1
+        },
+        {
+          "atMs": 9957.200000001118,
+          "quality": "light",
+          "ratio": 0.72
+        }
+      ],
+      "browserErrors": [],
+      "assetSHA256": {
+        "/assets/index-BtRv_kAI.js": "25b945f8e22f905a60afca4105a7bb5964104ff9b8483ff964c06cd7c010d735",
+        "/assets/Visit-bOVekRN4.js": "1aa24cda88a44310f6e12c0a1d2dde66ae449ed485b2cf506f1d25516168056b",
+        "/museum/world/court.glb": "1e8be88016daa1cdfe9350c7e23084116b6235561e91be714b9849461edde081",
+        "/museum/world/court.exr": "40620b71c94dc5d46417b45b681fccef093acaffe1f909af08faaa9146f979e4",
+        "/museum/world/atrium-probe.exr": "0896dd04e81be7f9bd03cabdeb8e78d0bf969719fd445014116e9a5cd3ed85ca",
+        "/museum/world/gallery-probe.exr": "3f5766a12fe16f9a2efe3e072996b79e82828e42e4d0f0ee24beceb54f1f6516",
+        "/museum/world/travertine.ktx2": "c3c10349cea4409a84e8f37b427b07950317d24e8b0f1cbeb1a5c5cdce0f2d0e",
+        "/museum/world/stone-floor.ktx2": "17b52e68ffa6235142f07fa31a8866b76bf697691f7ab1f6f357f9560fe35214"
+      }
+    },
+    {
+      "case": "final-balanced",
+      "powerSource": "battery",
+      "capturedUTC": "2026-12-01T16:58:59.198Z",
+      "powerAndCpuTemperature": {
+        "start": {
+          "cpuPackageCelsius": 69,
+          "acOnline": "0"
+        },
+        "end": {
+          "cpuPackageCelsius": 69,
+          "acOnline": "0"
+        }
+      },
+      "browser": "chromium 151.0.7922.34",
+      "renderer": "ANGLE (Intel, Mesa Intel(R) Graphics (MTL), OpenGL ES 3.2)",
+      "rendererCorroborated": true,
+      "rendererLabelGeneric": false,
+      "viewportCSS": [
+        1920,
+        1080
+      ],
+      "network": "CDP, 12 Mbps, 100 ms, caché fría",
+      "warmupMs": 15000,
+      "runDurationMs": 30000,
+      "targets": {
+        "fpsMin": 45,
+        "p95MaxMs": 22.2,
+        "coldClickToReadyMaxMs": 5000,
+        "transferBudgetBytes": 5000000
+      },
+      "runs": [
+        {
+          "fps": 36.43,
+          "p95Ms": 33.4,
+          "p99Ms": 50,
+          "frames": 1094,
+          "effectiveProfile": "balanced",
+          "drawingBuffer": [
+            1920,
+            1080
+          ],
+          "meetsFpsTarget": false,
+          "meetsFramePacingGoal": false,
+          "meetsIntelTarget": false
+        },
+        {
+          "fps": 37.98,
+          "p95Ms": 35.5,
+          "p99Ms": 50,
+          "frames": 1140,
+          "effectiveProfile": "balanced",
+          "drawingBuffer": [
+            1920,
+            1080
+          ],
+          "meetsFpsTarget": false,
+          "meetsFramePacingGoal": false,
+          "meetsIntelTarget": false
+        },
+        {
+          "fps": 36.73,
+          "p95Ms": 33.4,
+          "p99Ms": 50,
+          "frames": 1103,
+          "effectiveProfile": "balanced",
+          "drawingBuffer": [
+            1920,
+            1080
+          ],
+          "meetsFpsTarget": false,
+          "meetsFramePacingGoal": false,
+          "meetsIntelTarget": false
+        }
+      ],
+      "fpsTargetPassedAllRuns": false,
+      "framePacingGoalPassedAllRuns": false,
+      "targetPassedAllRuns": false,
+      "clickToReadyMs": 3765.5,
+      "readyUnder5s": true,
+      "openingTransfer": {
+        "budgetBytes": {
+          "javascript": 550000,
+          "geometryGLB": 1300000,
+          "texturesKTX2": 450000,
+          "lightmapsEXR": 1200000,
+          "decoders": 600000,
+          "other": 900000
+        },
+        "transferredBytes": {
+          "javascript": 280685,
+          "geometryGLB": 1636944,
+          "texturesKTX2": 197954,
+          "lightmapsEXR": 1191962,
+          "decoders": 551046,
+          "other": 1054802
+        },
+        "totalReportedBytes": 4913393,
+        "requestCount": 20,
+        "cachedOrOpaqueCount": 0,
+        "opaqueExternalCount": 0,
+        "withinFirstViewTotal": true,
+        "scope": "Solicitudes de la navegación hasta la primera vista. Un GLB cuenta entero como geometría. Los decodificadores embebidos en un bundle se contabilizan con ese bundle. Medir el presupuesto con build de producción y caché fría."
+      },
+      "materialTextures": {
+        "textureCount": 18,
+        "estimatedBytes": 24782256,
+        "unknownCount": 0,
+        "lightmaps": [
+          {
+            "width": 640,
+            "height": 640,
+            "halfFloat": true,
+            "estimatedBytes": 3276800
+          }
+        ],
+        "scope": "Texturas referenciadas en materiales. Estimación de almacenamiento, excluye targets, profundidad, réplicas del driver y formatos desconocidos."
+      },
+      "drawsAtExit": 23,
+      "trianglesAtExit": 8816,
+      "gpuResourceCountsAtExit": {
+        "geometries": 50,
+        "textures": 22
+      },
+      "adaptiveTransitions": [
+        {
+          "atMs": 882.8000000007451,
+          "quality": "balanced",
+          "ratio": 1
+        }
+      ],
+      "browserErrors": [],
+      "assetSHA256": {
+        "/assets/index-CA8OkDwv.js": "fb5b586c6bcd158474c04ba3c7d695164e4a48a98a9e882a4010aa43514c230c",
+        "/assets/Visit-Og2B2eRH.js": "99de0b85933bc1090783707cca01785ff9ef7a1a81d26b161d3398b5852c9f0a",
+        "/museum/world/court.glb": "1e8be88016daa1cdfe9350c7e23084116b6235561e91be714b9849461edde081",
+        "/museum/world/court.exr": "40620b71c94dc5d46417b45b681fccef093acaffe1f909af08faaa9146f979e4",
+        "/museum/world/atrium-probe.exr": "0896dd04e81be7f9bd03cabdeb8e78d0bf969719fd445014116e9a5cd3ed85ca",
+        "/museum/world/gallery-probe.exr": "3f5766a12fe16f9a2efe3e072996b79e82828e42e4d0f0ee24beceb54f1f6516",
+        "/museum/world/travertine.ktx2": "c3c10349cea4409a84e8f37b427b07950317d24e8b0f1cbeb1a5c5cdce0f2d0e",
+        "/museum/world/stone-floor.ktx2": "17b52e68ffa6235142f07fa31a8866b76bf697691f7ab1f6f357f9560fe35214"
+      }
+    },
+    {
+      "case": "final-auto",
+      "powerSource": "battery",
+      "capturedUTC": "2026-12-01T16:57:07.152Z",
+      "powerAndCpuTemperature": {
+        "start": {
+          "cpuPackageCelsius": 73,
+          "acOnline": "0"
+        },
+        "end": {
+          "cpuPackageCelsius": 74,
+          "acOnline": "0"
+        }
+      },
+      "browser": "chromium 151.0.7922.34",
+      "renderer": "ANGLE (Intel, Mesa Intel(R) Graphics (MTL), OpenGL ES 3.2)",
+      "rendererCorroborated": true,
+      "rendererLabelGeneric": false,
+      "viewportCSS": [
+        1920,
+        1080
+      ],
+      "network": "CDP, 12 Mbps, 100 ms, caché fría",
+      "warmupMs": 15000,
+      "runDurationMs": 30000,
+      "targets": {
+        "fpsMin": 45,
+        "p95MaxMs": 22.2,
+        "coldClickToReadyMaxMs": 5000,
+        "transferBudgetBytes": 5000000
+      },
+      "runs": [
+        {
+          "fps": 46.66,
+          "p95Ms": 33.4,
+          "p99Ms": 50,
+          "frames": 1400,
+          "effectiveProfile": "light",
+          "drawingBuffer": [
+            1152,
+            648
+          ],
+          "meetsFpsTarget": true,
+          "meetsFramePacingGoal": false,
+          "meetsIntelTarget": false
+        },
+        {
+          "fps": 46.89,
+          "p95Ms": 33.4,
+          "p99Ms": 50,
+          "frames": 1407,
+          "effectiveProfile": "light",
+          "drawingBuffer": [
+            1152,
+            648
+          ],
+          "meetsFpsTarget": true,
+          "meetsFramePacingGoal": false,
+          "meetsIntelTarget": false
+        },
+        {
+          "fps": 47.23,
+          "p95Ms": 33.4,
+          "p99Ms": 50,
+          "frames": 1417,
+          "effectiveProfile": "light",
+          "drawingBuffer": [
+            1152,
+            648
+          ],
+          "meetsFpsTarget": true,
+          "meetsFramePacingGoal": false,
+          "meetsIntelTarget": false
+        }
+      ],
+      "fpsTargetPassedAllRuns": true,
+      "framePacingGoalPassedAllRuns": false,
+      "targetPassedAllRuns": false,
+      "clickToReadyMs": 3746.2,
+      "readyUnder5s": true,
+      "openingTransfer": {
+        "budgetBytes": {
+          "javascript": 550000,
+          "geometryGLB": 1300000,
+          "texturesKTX2": 450000,
+          "lightmapsEXR": 1200000,
+          "decoders": 600000,
+          "other": 900000
+        },
+        "transferredBytes": {
+          "javascript": 280685,
+          "geometryGLB": 1636944,
+          "texturesKTX2": 197954,
+          "lightmapsEXR": 1191962,
+          "decoders": 551046,
+          "other": 1054802
+        },
+        "totalReportedBytes": 4913393,
+        "requestCount": 20,
+        "cachedOrOpaqueCount": 0,
+        "opaqueExternalCount": 0,
+        "withinFirstViewTotal": true,
+        "scope": "Solicitudes de la navegación hasta la primera vista. Un GLB cuenta entero como geometría. Los decodificadores embebidos en un bundle se contabilizan con ese bundle. Medir el presupuesto con build de producción y caché fría."
+      },
+      "materialTextures": {
+        "textureCount": 18,
+        "estimatedBytes": 24782256,
+        "unknownCount": 0,
+        "lightmaps": [
+          {
+            "width": 640,
+            "height": 640,
+            "halfFloat": true,
+            "estimatedBytes": 3276800
+          }
+        ],
+        "scope": "Texturas referenciadas en materiales. Estimación de almacenamiento, excluye targets, profundidad, réplicas del driver y formatos desconocidos."
+      },
+      "drawsAtExit": 23,
+      "trianglesAtExit": 8816,
+      "gpuResourceCountsAtExit": {
+        "geometries": 50,
+        "textures": 22
+      },
+      "adaptiveTransitions": [
+        {
+          "atMs": 837.4000000003725,
+          "quality": "balanced",
+          "ratio": 1
+        },
+        {
+          "atMs": 9863.300000000745,
+          "quality": "balanced",
+          "ratio": 0.85
+        },
+        {
+          "atMs": 30951.900000000373,
+          "quality": "light",
+          "ratio": 0.72
+        },
+        {
+          "atMs": 37000.70000000112,
+          "quality": "light",
+          "ratio": 0.6
+        }
+      ],
+      "browserErrors": [],
+      "assetSHA256": {
+        "/assets/index-CA8OkDwv.js": "fb5b586c6bcd158474c04ba3c7d695164e4a48a98a9e882a4010aa43514c230c",
+        "/assets/Visit-Og2B2eRH.js": "99de0b85933bc1090783707cca01785ff9ef7a1a81d26b161d3398b5852c9f0a",
+        "/museum/world/court.glb": "1e8be88016daa1cdfe9350c7e23084116b6235561e91be714b9849461edde081",
+        "/museum/world/court.exr": "40620b71c94dc5d46417b45b681fccef093acaffe1f909af08faaa9146f979e4",
+        "/museum/world/atrium-probe.exr": "0896dd04e81be7f9bd03cabdeb8e78d0bf969719fd445014116e9a5cd3ed85ca",
+        "/museum/world/gallery-probe.exr": "3f5766a12fe16f9a2efe3e072996b79e82828e42e4d0f0ee24beceb54f1f6516",
+        "/museum/world/travertine.ktx2": "c3c10349cea4409a84e8f37b427b07950317d24e8b0f1cbeb1a5c5cdce0f2d0e",
+        "/museum/world/stone-floor.ktx2": "17b52e68ffa6235142f07fa31a8866b76bf697691f7ab1f6f357f9560fe35214"
+      }
+    },
+    {
+      "case": "firefox",
+      "powerSource": "battery",
+      "capturedUTC": "2026-12-01T17:00:57.479Z",
+      "powerAndCpuTemperature": {
+        "start": {
+          "cpuPackageCelsius": 77,
+          "acOnline": "0"
+        },
+        "end": {
+          "cpuPackageCelsius": 69,
+          "acOnline": "0"
+        }
+      },
+      "browser": "firefox 153.0",
+      "renderer": "Intel(R) HD Graphics, or similar",
+      "rendererCorroborated": false,
+      "rendererLabelGeneric": true,
+      "viewportCSS": [
+        1920,
+        1080
+      ],
+      "network": "Nativa, velocidad desconocida",
+      "warmupMs": 15000,
+      "runDurationMs": 30000,
+      "targets": {
+        "fpsMin": 45,
+        "p95MaxMs": 22.2,
+        "coldClickToReadyMaxMs": 5000,
+        "transferBudgetBytes": 5000000
+      },
+      "runs": [
+        {
+          "fps": 42.24,
+          "p95Ms": 35,
+          "p99Ms": 41,
+          "frames": 1268,
+          "effectiveProfile": "light",
+          "drawingBuffer": [
+            1382,
+            777
+          ],
+          "meetsFpsTarget": false,
+          "meetsFramePacingGoal": false,
+          "meetsIntelTarget": false
+        },
+        {
+          "fps": 33.78,
+          "p95Ms": 40,
+          "p99Ms": 44,
+          "frames": 1014,
+          "effectiveProfile": "light",
+          "drawingBuffer": [
+            1152,
+            648
+          ],
+          "meetsFpsTarget": false,
+          "meetsFramePacingGoal": false,
+          "meetsIntelTarget": false
+        },
+        {
+          "fps": 34.53,
+          "p95Ms": 34,
+          "p99Ms": 37,
+          "frames": 1036,
+          "effectiveProfile": "light",
+          "drawingBuffer": [
+            1152,
+            648
+          ],
+          "meetsFpsTarget": false,
+          "meetsFramePacingGoal": false,
+          "meetsIntelTarget": false
+        }
+      ],
+      "fpsTargetPassedAllRuns": false,
+      "framePacingGoalPassedAllRuns": false,
+      "targetPassedAllRuns": false,
+      "clickToReadyMs": 1636,
+      "readyUnder5s": true,
+      "openingTransfer": {
+        "budgetBytes": {
+          "javascript": 550000,
+          "geometryGLB": 1300000,
+          "texturesKTX2": 450000,
+          "lightmapsEXR": 1200000,
+          "decoders": 600000,
+          "other": 900000
+        },
+        "transferredBytes": {
+          "javascript": 280685,
+          "geometryGLB": 1636944,
+          "texturesKTX2": 197954,
+          "lightmapsEXR": 1191962,
+          "decoders": 551046,
+          "other": 1054802
+        },
+        "totalReportedBytes": 4913393,
+        "requestCount": 20,
+        "cachedOrOpaqueCount": 0,
+        "opaqueExternalCount": 0,
+        "withinFirstViewTotal": true,
+        "scope": "Solicitudes de la navegación hasta la primera vista. Un GLB cuenta entero como geometría. Los decodificadores embebidos en un bundle se contabilizan con ese bundle. Medir el presupuesto con build de producción y caché fría."
+      },
+      "materialTextures": {
+        "textureCount": 18,
+        "estimatedBytes": 25568736,
+        "unknownCount": 0,
+        "lightmaps": [
+          {
+            "width": 640,
+            "height": 640,
+            "halfFloat": true,
+            "estimatedBytes": 3276800
+          }
+        ],
+        "scope": "Texturas referenciadas en materiales. Estimación de almacenamiento, excluye targets, profundidad, réplicas del driver y formatos desconocidos."
+      },
+      "drawsAtExit": 23,
+      "trianglesAtExit": 8816,
+      "gpuResourceCountsAtExit": {
+        "geometries": 50,
+        "textures": 22
+      },
+      "adaptiveTransitions": [
+        {
+          "atMs": 844,
+          "quality": "balanced",
+          "ratio": 1
+        },
+        {
+          "atMs": 7642,
+          "quality": "balanced",
+          "ratio": 0.85
+        },
+        {
+          "atMs": 28709,
+          "quality": "light",
+          "ratio": 0.72
+        },
+        {
+          "atMs": 49819,
+          "quality": "light",
+          "ratio": 0.6
+        }
+      ],
+      "browserErrors": [],
+      "assetSHA256": {
+        "/assets/index-CA8OkDwv.js": "fb5b586c6bcd158474c04ba3c7d695164e4a48a98a9e882a4010aa43514c230c",
+        "/assets/Visit-Og2B2eRH.js": "99de0b85933bc1090783707cca01785ff9ef7a1a81d26b161d3398b5852c9f0a",
+        "/museum/world/court.glb": "1e8be88016daa1cdfe9350c7e23084116b6235561e91be714b9849461edde081",
+        "/museum/world/court.exr": "40620b71c94dc5d46417b45b681fccef093acaffe1f909af08faaa9146f979e4",
+        "/museum/world/atrium-probe.exr": "0896dd04e81be7f9bd03cabdeb8e78d0bf969719fd445014116e9a5cd3ed85ca",
+        "/museum/world/gallery-probe.exr": "3f5766a12fe16f9a2efe3e072996b79e82828e42e4d0f0ee24beceb54f1f6516",
+        "/museum/world/travertine.ktx2": "c3c10349cea4409a84e8f37b427b07950317d24e8b0f1cbeb1a5c5cdce0f2d0e",
+        "/museum/world/stone-floor.ktx2": "17b52e68ffa6235142f07fa31a8866b76bf697691f7ab1f6f357f9560fe35214"
+      }
+    },
+    {
+      "case": "final-balanced-ac",
+      "powerSource": "AC",
+      "capturedUTC": "2026-12-01T23:15:23.269Z",
+      "powerAndCpuTemperature": {
+        "start": {
+          "cpuPackageCelsius": 67,
+          "acOnline": "1"
+        },
+        "end": {
+          "cpuPackageCelsius": 68,
+          "acOnline": "1"
+        }
+      },
+      "browser": "chromium 151.0.7922.34",
+      "renderer": "ANGLE (Intel, Mesa Intel(R) Graphics (MTL), OpenGL ES 3.2)",
+      "rendererCorroborated": true,
+      "rendererLabelGeneric": false,
+      "viewportCSS": [
+        1920,
+        1080
+      ],
+      "network": "CDP, 12 Mbps, 100 ms, caché fría",
+      "warmupMs": 15000,
+      "runDurationMs": 30000,
+      "targets": {
+        "fpsMin": 45,
+        "p95MaxMs": 22.2,
+        "coldClickToReadyMaxMs": 5000,
+        "transferBudgetBytes": 5000000
+      },
+      "runs": [
+        {
+          "fps": 40.8,
+          "p95Ms": 50,
+          "p99Ms": 54.1,
+          "frames": 1225,
+          "effectiveProfile": "balanced",
+          "drawingBuffer": [
+            1920,
+            1080
+          ],
+          "meetsFpsTarget": false,
+          "meetsFramePacingGoal": false,
+          "meetsIntelTarget": false
+        },
+        {
+          "fps": 37.41,
+          "p95Ms": 49.9,
+          "p99Ms": 50.1,
+          "frames": 1123,
+          "effectiveProfile": "balanced",
+          "drawingBuffer": [
+            1920,
+            1080
+          ],
+          "meetsFpsTarget": false,
+          "meetsFramePacingGoal": false,
+          "meetsIntelTarget": false
+        },
+        {
+          "fps": 50.02,
+          "p95Ms": 33.4,
+          "p99Ms": 50,
+          "frames": 1501,
+          "effectiveProfile": "balanced",
+          "drawingBuffer": [
+            1920,
+            1080
+          ],
+          "meetsFpsTarget": true,
+          "meetsFramePacingGoal": false,
+          "meetsIntelTarget": false
+        }
+      ],
+      "fpsTargetPassedAllRuns": false,
+      "framePacingGoalPassedAllRuns": false,
+      "targetPassedAllRuns": false,
+      "clickToReadyMs": 4011.1,
+      "readyUnder5s": true,
+      "openingTransfer": {
+        "budgetBytes": {
+          "javascript": 550000,
+          "geometryGLB": 1300000,
+          "texturesKTX2": 450000,
+          "lightmapsEXR": 1200000,
+          "decoders": 600000,
+          "other": 900000
+        },
+        "transferredBytes": {
+          "javascript": 280685,
+          "geometryGLB": 1636944,
+          "texturesKTX2": 197954,
+          "lightmapsEXR": 1191962,
+          "decoders": 551046,
+          "other": 1054802
+        },
+        "totalReportedBytes": 4913393,
+        "requestCount": 20,
+        "cachedOrOpaqueCount": 0,
+        "opaqueExternalCount": 0,
+        "withinFirstViewTotal": true,
+        "scope": "Solicitudes de la navegación hasta la primera vista. Un GLB cuenta entero como geometría. Los decodificadores embebidos en un bundle se contabilizan con ese bundle. Medir el presupuesto con build de producción y caché fría."
+      },
+      "materialTextures": {
+        "textureCount": 18,
+        "estimatedBytes": 24782256,
+        "unknownCount": 0,
+        "lightmaps": [
+          {
+            "width": 640,
+            "height": 640,
+            "halfFloat": true,
+            "estimatedBytes": 3276800
+          }
+        ],
+        "scope": "Texturas referenciadas en materiales. Estimación de almacenamiento, excluye targets, profundidad, réplicas del driver y formatos desconocidos."
+      },
+      "drawsAtExit": 23,
+      "trianglesAtExit": 8816,
+      "gpuResourceCountsAtExit": {
+        "geometries": 50,
+        "textures": 22
+      },
+      "adaptiveTransitions": [
+        {
+          "atMs": 1089.8999999985099,
+          "quality": "balanced",
+          "ratio": 1
+        }
+      ],
+      "browserErrors": [],
+      "assetSHA256": {
+        "/assets/index-CA8OkDwv.js": "fb5b586c6bcd158474c04ba3c7d695164e4a48a98a9e882a4010aa43514c230c",
+        "/assets/Visit-Og2B2eRH.js": "99de0b85933bc1090783707cca01785ff9ef7a1a81d26b161d3398b5852c9f0a",
+        "/museum/world/court.glb": "1e8be88016daa1cdfe9350c7e23084116b6235561e91be714b9849461edde081",
+        "/museum/world/court.exr": "40620b71c94dc5d46417b45b681fccef093acaffe1f909af08faaa9146f979e4",
+        "/museum/world/atrium-probe.exr": "0896dd04e81be7f9bd03cabdeb8e78d0bf969719fd445014116e9a5cd3ed85ca",
+        "/museum/world/gallery-probe.exr": "3f5766a12fe16f9a2efe3e072996b79e82828e42e4d0f0ee24beceb54f1f6516",
+        "/museum/world/travertine.ktx2": "c3c10349cea4409a84e8f37b427b07950317d24e8b0f1cbeb1a5c5cdce0f2d0e",
+        "/museum/world/stone-floor.ktx2": "17b52e68ffa6235142f07fa31a8866b76bf697691f7ab1f6f357f9560fe35214"
+      }
+    },
+    {
+      "case": "final-auto-ac",
+      "powerSource": "AC",
+      "capturedUTC": "2026-12-01T23:17:14.630Z",
+      "powerAndCpuTemperature": {
+        "start": {
+          "cpuPackageCelsius": 72,
+          "acOnline": "1"
+        },
+        "end": {
+          "cpuPackageCelsius": 81,
+          "acOnline": "1"
+        }
+      },
+      "browser": "chromium 151.0.7922.34",
+      "renderer": "ANGLE (Intel, Mesa Intel(R) Graphics (MTL), OpenGL ES 3.2)",
+      "rendererCorroborated": true,
+      "rendererLabelGeneric": false,
+      "viewportCSS": [
+        1920,
+        1080
+      ],
+      "network": "CDP, 12 Mbps, 100 ms, caché fría",
+      "warmupMs": 15000,
+      "runDurationMs": 30000,
+      "targets": {
+        "fpsMin": 45,
+        "p95MaxMs": 22.2,
+        "coldClickToReadyMaxMs": 5000,
+        "transferBudgetBytes": 5000000
+      },
+      "runs": [
+        {
+          "fps": 49.81,
+          "p95Ms": 33.4,
+          "p99Ms": 33.4,
+          "frames": 1495,
+          "effectiveProfile": "light",
+          "drawingBuffer": [
+            1382,
+            777
+          ],
+          "meetsFpsTarget": true,
+          "meetsFramePacingGoal": false,
+          "meetsIntelTarget": false
+        },
+        {
+          "fps": 51.17,
+          "p95Ms": 33.4,
+          "p99Ms": 33.4,
+          "frames": 1536,
+          "effectiveProfile": "light",
+          "drawingBuffer": [
+            1152,
+            648
+          ],
+          "meetsFpsTarget": true,
+          "meetsFramePacingGoal": false,
+          "meetsIntelTarget": false
+        },
+        {
+          "fps": 52.37,
+          "p95Ms": 33.4,
+          "p99Ms": 33.4,
+          "frames": 1572,
+          "effectiveProfile": "light",
+          "drawingBuffer": [
+            1152,
+            648
+          ],
+          "meetsFpsTarget": true,
+          "meetsFramePacingGoal": false,
+          "meetsIntelTarget": false
+        }
+      ],
+      "fpsTargetPassedAllRuns": true,
+      "framePacingGoalPassedAllRuns": false,
+      "targetPassedAllRuns": false,
+      "clickToReadyMs": 3732,
+      "readyUnder5s": true,
+      "openingTransfer": {
+        "budgetBytes": {
+          "javascript": 550000,
+          "geometryGLB": 1300000,
+          "texturesKTX2": 450000,
+          "lightmapsEXR": 1200000,
+          "decoders": 600000,
+          "other": 900000
+        },
+        "transferredBytes": {
+          "javascript": 280685,
+          "geometryGLB": 1636944,
+          "texturesKTX2": 197954,
+          "lightmapsEXR": 1191962,
+          "decoders": 551046,
+          "other": 1054802
+        },
+        "totalReportedBytes": 4913393,
+        "requestCount": 20,
+        "cachedOrOpaqueCount": 0,
+        "opaqueExternalCount": 0,
+        "withinFirstViewTotal": true,
+        "scope": "Solicitudes de la navegación hasta la primera vista. Un GLB cuenta entero como geometría. Los decodificadores embebidos en un bundle se contabilizan con ese bundle. Medir el presupuesto con build de producción y caché fría."
+      },
+      "materialTextures": {
+        "textureCount": 18,
+        "estimatedBytes": 24782256,
+        "unknownCount": 0,
+        "lightmaps": [
+          {
+            "width": 640,
+            "height": 640,
+            "halfFloat": true,
+            "estimatedBytes": 3276800
+          }
+        ],
+        "scope": "Texturas referenciadas en materiales. Estimación de almacenamiento, excluye targets, profundidad, réplicas del driver y formatos desconocidos."
+      },
+      "drawsAtExit": 23,
+      "trianglesAtExit": 8816,
+      "gpuResourceCountsAtExit": {
+        "geometries": 50,
+        "textures": 22
+      },
+      "adaptiveTransitions": [
+        {
+          "atMs": 840.5,
+          "quality": "balanced",
+          "ratio": 1
+        },
+        {
+          "atMs": 9901.79999999702,
+          "quality": "balanced",
+          "ratio": 0.85
+        },
+        {
+          "atMs": 31032.60000000149,
+          "quality": "light",
+          "ratio": 0.72
+        },
+        {
+          "atMs": 52155.79999999702,
+          "quality": "light",
+          "ratio": 0.6
+        }
+      ],
+      "browserErrors": [],
+      "assetSHA256": {
+        "/assets/index-CA8OkDwv.js": "fb5b586c6bcd158474c04ba3c7d695164e4a48a98a9e882a4010aa43514c230c",
+        "/assets/Visit-Og2B2eRH.js": "99de0b85933bc1090783707cca01785ff9ef7a1a81d26b161d3398b5852c9f0a",
+        "/museum/world/court.glb": "1e8be88016daa1cdfe9350c7e23084116b6235561e91be714b9849461edde081",
+        "/museum/world/atrium-probe.exr": "0896dd04e81be7f9bd03cabdeb8e78d0bf969719fd445014116e9a5cd3ed85ca",
+        "/museum/world/court.exr": "40620b71c94dc5d46417b45b681fccef093acaffe1f909af08faaa9146f979e4",
+        "/museum/world/gallery-probe.exr": "3f5766a12fe16f9a2efe3e072996b79e82828e42e4d0f0ee24beceb54f1f6516",
+        "/museum/world/travertine.ktx2": "c3c10349cea4409a84e8f37b427b07950317d24e8b0f1cbeb1a5c5cdce0f2d0e",
+        "/museum/world/stone-floor.ktx2": "17b52e68ffa6235142f07fa31a8866b76bf697691f7ab1f6f357f9560fe35214"
+      }
+    },
+    {
+      "case": "firefox-ac",
+      "powerSource": "AC",
+      "capturedUTC": "2026-12-01T23:19:04.474Z",
+      "powerAndCpuTemperature": {
+        "start": {
+          "cpuPackageCelsius": 75,
+          "acOnline": "1"
+        },
+        "end": {
+          "cpuPackageCelsius": 78,
+          "acOnline": "1"
+        }
+      },
+      "browser": "firefox 153.0",
+      "renderer": "Intel(R) HD Graphics, or similar",
+      "rendererCorroborated": false,
+      "rendererLabelGeneric": true,
+      "viewportCSS": [
+        1920,
+        1080
+      ],
+      "network": "Nativa, velocidad desconocida",
+      "warmupMs": 15000,
+      "runDurationMs": 30000,
+      "targets": {
+        "fpsMin": 45,
+        "p95MaxMs": 22.2,
+        "coldClickToReadyMaxMs": 5000,
+        "transferBudgetBytes": 5000000
+      },
+      "runs": [
+        {
+          "fps": 33.83,
+          "p95Ms": 36,
+          "p99Ms": 40,
+          "frames": 1015,
+          "effectiveProfile": "light",
+          "drawingBuffer": [
+            1152,
+            648
+          ],
+          "meetsFpsTarget": false,
+          "meetsFramePacingGoal": false,
+          "meetsIntelTarget": false
+        },
+        {
+          "fps": 34.21,
+          "p95Ms": 34,
+          "p99Ms": 37,
+          "frames": 1027,
+          "effectiveProfile": "light",
+          "drawingBuffer": [
+            1152,
+            648
+          ],
+          "meetsFpsTarget": false,
+          "meetsFramePacingGoal": false,
+          "meetsIntelTarget": false
+        },
+        {
+          "fps": 34.06,
+          "p95Ms": 35,
+          "p99Ms": 39,
+          "frames": 1022,
+          "effectiveProfile": "light",
+          "drawingBuffer": [
+            1152,
+            648
+          ],
+          "meetsFpsTarget": false,
+          "meetsFramePacingGoal": false,
+          "meetsIntelTarget": false
+        }
+      ],
+      "fpsTargetPassedAllRuns": false,
+      "framePacingGoalPassedAllRuns": false,
+      "targetPassedAllRuns": false,
+      "clickToReadyMs": 1190,
+      "readyUnder5s": true,
+      "openingTransfer": {
+        "budgetBytes": {
+          "javascript": 550000,
+          "geometryGLB": 1300000,
+          "texturesKTX2": 450000,
+          "lightmapsEXR": 1200000,
+          "decoders": 600000,
+          "other": 900000
+        },
+        "transferredBytes": {
+          "javascript": 280685,
+          "geometryGLB": 1636944,
+          "texturesKTX2": 197954,
+          "lightmapsEXR": 1191962,
+          "decoders": 551046,
+          "other": 1054802
+        },
+        "totalReportedBytes": 4913393,
+        "requestCount": 20,
+        "cachedOrOpaqueCount": 0,
+        "opaqueExternalCount": 0,
+        "withinFirstViewTotal": true,
+        "scope": "Solicitudes de la navegación hasta la primera vista. Un GLB cuenta entero como geometría. Los decodificadores embebidos en un bundle se contabilizan con ese bundle. Medir el presupuesto con build de producción y caché fría."
+      },
+      "materialTextures": {
+        "textureCount": 18,
+        "estimatedBytes": 25568736,
+        "unknownCount": 0,
+        "lightmaps": [
+          {
+            "width": 640,
+            "height": 640,
+            "halfFloat": true,
+            "estimatedBytes": 3276800
+          }
+        ],
+        "scope": "Texturas referenciadas en materiales. Estimación de almacenamiento, excluye targets, profundidad, réplicas del driver y formatos desconocidos."
+      },
+      "drawsAtExit": 23,
+      "trianglesAtExit": 8816,
+      "gpuResourceCountsAtExit": {
+        "geometries": 50,
+        "textures": 22
+      },
+      "adaptiveTransitions": [
+        {
+          "atMs": 881,
+          "quality": "balanced",
+          "ratio": 1
+        },
+        {
+          "atMs": 7471,
+          "quality": "balanced",
+          "ratio": 0.85
+        },
+        {
+          "atMs": 13493,
+          "quality": "light",
+          "ratio": 0.72
+        },
+        {
+          "atMs": 34594,
+          "quality": "light",
+          "ratio": 0.6
+        }
+      ],
+      "browserErrors": [],
+      "assetSHA256": {
+        "/assets/index-CA8OkDwv.js": "fb5b586c6bcd158474c04ba3c7d695164e4a48a98a9e882a4010aa43514c230c",
+        "/assets/Visit-Og2B2eRH.js": "99de0b85933bc1090783707cca01785ff9ef7a1a81d26b161d3398b5852c9f0a",
+        "/museum/world/court.glb": "1e8be88016daa1cdfe9350c7e23084116b6235561e91be714b9849461edde081",
+        "/museum/world/court.exr": "40620b71c94dc5d46417b45b681fccef093acaffe1f909af08faaa9146f979e4",
+        "/museum/world/atrium-probe.exr": "0896dd04e81be7f9bd03cabdeb8e78d0bf969719fd445014116e9a5cd3ed85ca",
+        "/museum/world/gallery-probe.exr": "3f5766a12fe16f9a2efe3e072996b79e82828e42e4d0f0ee24beceb54f1f6516",
+        "/museum/world/travertine.ktx2": "c3c10349cea4409a84e8f37b427b07950317d24e8b0f1cbeb1a5c5cdce0f2d0e",
+        "/museum/world/stone-floor.ktx2": "17b52e68ffa6235142f07fa31a8866b76bf697691f7ab1f6f357f9560fe35214"
+      }
+    }
+  ],
+  "i915Snapshots": {
+    "battery": {
+      "source": "/sys/class/drm/card1/gt/gt0, muestreo cada 5 s durante un tramo de las pruebas finales Chromium",
+      "scope": "La frecuencia instantánea y los indicadores de límite de potencia no demuestran causalidad de los tiempos de cuadro.",
+      "start": "2026-12-01T16:56:01.283678+00:00",
+      "end": "2026-12-01T16:58:31.297562+00:00",
+      "count": 31,
+      "pl1PowerLimited": 31,
+      "thermalThrottle": 0,
+      "activeMHzMin": 0,
+      "activeMHzMedian": 350,
+      "activeMHzMax": 600,
+      "rpsMaxMHz": 1900
+    },
+    "AC": {
+      "source": "/sys/class/drm/card1/gt/gt0, muestreo cada 5 s durante un tramo de las pruebas finales Chromium",
+      "scope": "La frecuencia instantánea y los indicadores de límite de potencia no demuestran causalidad de los tiempos de cuadro.",
+      "start": "2026-12-01T23:13:50.490784+00:00",
+      "end": "2026-12-01T23:16:20.520836+00:00",
+      "count": 31,
+      "pl1PowerLimited": 31,
+      "thermalThrottle": 0,
+      "activeMHzMin": 200,
+      "activeMHzMedian": 400,
+      "activeMHzMax": 700,
+      "rpsMaxMHz": 1900
+    }
+  }
+}

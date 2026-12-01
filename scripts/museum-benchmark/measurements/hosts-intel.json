@@ -1,0 +1,131 @@
+{
+  "scope": "GLB de control de 21 kB, dos hosts secuenciales; no certifica el edificio.",
+  "recorded": "2026-12-01T16:43:05.442Z",
+  "codeBase": "cc79e39fcfe69d7e74d2bfdb489675a931e90af4",
+  "warmupMs": 15000,
+  "sampleDurationMs": 30000,
+  "device": "HP EliteBook 840 G11, Intel Core Ultra 5 135U, Mesa Intel Graphics MTL (i915)",
+  "power": "En batería, sesión de desarrollo con otras tareas activas.",
+  "frameClock": "En esta captura el host nativo recibió el timestamp rAF y R3F usó performance.now(); el runner actual unifica ambos en performance.now().",
+  "interactionChecks": [
+    "DOM y raycast abren ficha",
+    "pausa y retorno",
+    "destino interrumpido",
+    "cinco ciclos de recursos estables después del primer calentamiento"
+  ],
+  "interpretation": "Ambos hosts completaron el control funcional. El orden, la carga de fondo y el reloj impiden atribuir la dispersión al adaptador.",
+  "results": [
+    {
+      "host": "native",
+      "gpu": "ANGLE (Intel, Mesa Intel(R) Graphics (MTL), OpenGL ES 3.2)",
+      "rendererVersion": "183",
+      "browser": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/151.0.0.0 Safari/537.36",
+      "runs": [
+        {
+          "fps": 50.91,
+          "p95Ms": 33.4,
+          "p99Ms": 33.4,
+          "frames": 1528
+        },
+        {
+          "fps": 42.11,
+          "p95Ms": 34.4,
+          "p99Ms": 50.1,
+          "frames": 1264
+        },
+        {
+          "fps": 42.35,
+          "p95Ms": 38.7,
+          "p99Ms": 50.1,
+          "frames": 1271
+        }
+      ],
+      "drawingBuffer": [
+        1920,
+        1080
+      ],
+      "resourcesByCycle": [
+        {
+          "geometries": 11,
+          "textures": 1
+        },
+        {
+          "geometries": 7,
+          "textures": 1
+        },
+        {
+          "geometries": 7,
+          "textures": 1
+        },
+        {
+          "geometries": 7,
+          "textures": 1
+        },
+        {
+          "geometries": 7,
+          "textures": 1
+        },
+        {
+          "geometries": 7,
+          "textures": 1
+        }
+      ]
+    },
+    {
+      "host": "r3f",
+      "gpu": "ANGLE (Intel, Mesa Intel(R) Graphics (MTL), OpenGL ES 3.2)",
+      "rendererVersion": "183",
+      "browser": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/151.0.0.0 Safari/537.36",
+      "runs": [
+        {
+          "fps": 41.1,
+          "p95Ms": 41.8,
+          "p99Ms": 48.4,
+          "frames": 1233
+        },
+        {
+          "fps": 40.35,
+          "p95Ms": 39.4,
+          "p99Ms": 48.2,
+          "frames": 1211
+        },
+        {
+          "fps": 44.41,
+          "p95Ms": 34.6,
+          "p99Ms": 48.8,
+          "frames": 1333
+        }
+      ],
+      "drawingBuffer": [
+        1920,
+        1080
+      ],
+      "resourcesByCycle": [
+        {
+          "geometries": 11,
+          "textures": 1
+        },
+        {
+          "geometries": 7,
+          "textures": 1
+        },
+        {
+          "geometries": 7,
+          "textures": 1
+        },
+        {
+          "geometries": 7,
+          "textures": 1
+        },
+        {
+          "geometries": 7,
+          "textures": 1
+        },
+        {
+          "geometries": 7,
+          "textures": 1
+        }
+      ]
+    }
+  ]
+}

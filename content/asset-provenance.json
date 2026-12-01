@@ -1,0 +1,936 @@
+{
+  "schemaVersion": 1,
+  "workingScope": "Inventario de la edición profesional y sus medios de demostración local. Campos nulos indican información pendiente. Los perfiles se heredan por recurso y sus campos se pueden sobrescribir en cada registro. Una fecha validUntil nula en un permiso aprobado indica vigencia abierta.",
+  "rightsProfiles": {
+    "inherited": {
+      "creator": null,
+      "rightsHolder": null,
+      "acquiredAt": null,
+      "licenseIdOrTerms": null,
+      "evidenceRef": null,
+      "permittedUses": [],
+      "restrictions": [
+        "El aviso NOTICE.md excluye las obras y sus reproducciones de la licencia MIT del código. La publicación requiere evidencia del titular."
+      ],
+      "validUntil": null,
+      "attributionText": null,
+      "reviewedBy": null,
+      "reviewedAt": null
+    },
+    "remote": {
+      "creator": null,
+      "rightsHolder": null,
+      "acquiredAt": null,
+      "licenseIdOrTerms": null,
+      "evidenceRef": null,
+      "permittedUses": [],
+      "restrictions": [
+        "Una URL de Cloudinary identifica el recurso; por sí sola no acredita derechos de publicación o de animación."
+      ],
+      "validUntil": null,
+      "attributionText": null,
+      "reviewedBy": null,
+      "reviewedAt": null
+    },
+    "authored": {
+      "creator": "Equipo del Museo Virtual Byron Gálvez",
+      "rightsHolder": null,
+      "acquiredAt": null,
+      "licenseIdOrTerms": null,
+      "evidenceRef": null,
+      "permittedUses": [],
+      "restrictions": [
+        "Recurso generado para esta edición. Pendiente de asignación explícita de condiciones de publicación."
+      ],
+      "validUntil": null,
+      "attributionText": "Producción 3D del Museo Virtual Byron Gálvez.",
+      "reviewedBy": null,
+      "reviewedAt": null
+    }
+  },
+  "assets": [
+    {
+      "assetId": "audio-ambient-sound",
+      "kind": "audio",
+      "artworkIds": [],
+      "pathOrDeliveryUrl": "src/assets/audio/ambient_sound.mp3",
+      "sourceUri": "repo:src/assets/audio/ambient_sound.mp3",
+      "rightsProfile": "inherited",
+      "status": "pending",
+      "sha256": "fe49482619e0f8c2c05f62f60a5f26855f5e9c6b6fbca5cc44b38dec18fa8bc1"
+    },
+    {
+      "assetId": "audio-byron",
+      "kind": "audio",
+      "artworkIds": [
+        "byron-galvez"
+      ],
+      "pathOrDeliveryUrl": "src/assets/audio/byron.mp3",
+      "sourceUri": "repo:src/assets/audio/byron.mp3",
+      "rightsProfile": "inherited",
+      "status": "pending",
+      "sha256": "332e5dce4bbcee4b5b8f13882bcb04fd14e5e38ecfa4c9234726a18aa9ef6ac9"
+    },
+    {
+      "assetId": "photo-jose",
+      "kind": "photo",
+      "artworkIds": [],
+      "pathOrDeliveryUrl": "src/assets/credits/jose.png",
+      "sourceUri": "repo:src/assets/credits/jose.png",
+      "rightsProfile": "inherited",
+      "status": "pending",
+      "sha256": "8c52e374cc3e9f3795b8854f7b281ffb04f7138302337fab0d7e45717e0f3e2c"
+    },
+    {
+      "assetId": "image-amanecer-byron",
+      "kind": "image",
+      "artworkIds": [
+        "amanecer"
+      ],
+      "pathOrDeliveryUrl": "src/assets/images/Amanecer - Byron.jpeg",
+      "sourceUri": "repo:src/assets/images/Amanecer - Byron.jpeg",
+      "rightsProfile": "inherited",
+      "status": "pending",
+      "sha256": "b16fd7b44c051b334bf201ecdd8fad15b692e385a376f2cbcf466c4b618234c8"
+    },
+    {
+      "assetId": "image-bailarina-byron",
+      "kind": "image",
+      "artworkIds": [
+        "bailarina"
+      ],
+      "pathOrDeliveryUrl": "src/assets/images/Bailarina - Byron.jpg",
+      "sourceUri": "repo:src/assets/images/Bailarina - Byron.jpg",
+      "rightsProfile": "inherited",
+      "status": "pending",
+      "sha256": "14cf453c05bfd36d406d573020463434d8b40928df279157122921e5e038f6f7"
+    },
+    {
+      "assetId": "image-baile-byron",
+      "kind": "image",
+      "artworkIds": [
+        "baile"
+      ],
+      "pathOrDeliveryUrl": "src/assets/images/Baile - Byron.jpg",
+      "sourceUri": "repo:src/assets/images/Baile - Byron.jpg",
+      "rightsProfile": "inherited",
+      "status": "pending",
+      "sha256": "59b1fba4ef11a82e57a88a7fe1e1a6e26c6478818bd131c530243eedc13ea1e3"
+    },
+    {
+      "assetId": "image-byron-byron",
+      "kind": "image",
+      "artworkIds": [],
+      "pathOrDeliveryUrl": "src/assets/images/Byron - Byron.jpg",
+      "sourceUri": "repo:src/assets/images/Byron - Byron.jpg",
+      "rightsProfile": "inherited",
+      "status": "pending",
+      "sha256": "f178f1f6eba23f0de010593c903a349feef975a5b5a7d31aed248a1595902a37"
+    },
+    {
+      "assetId": "image-byron2",
+      "kind": "image",
+      "artworkIds": [
+        "byron-galvez"
+      ],
+      "pathOrDeliveryUrl": "src/assets/images/Byron2.png",
+      "sourceUri": "repo:src/assets/images/Byron2.png",
+      "rightsProfile": "inherited",
+      "status": "pending",
+      "sha256": "92092e067c2b2afc20f3c693821f53fe8a85b94ef52d355991102a853e6b3e0a"
+    },
+    {
+      "assetId": "image-compositoras-byron",
+      "kind": "image",
+      "artworkIds": [
+        "compositoras",
+        "galería-sur-1"
+      ],
+      "pathOrDeliveryUrl": "src/assets/images/Compositoras - Byron.jpg",
+      "sourceUri": "repo:src/assets/images/Compositoras - Byron.jpg",
+      "rightsProfile": "inherited",
+      "status": "pending",
+      "sha256": "67042fda9d6890b5b41104266446cea478f8a7811e624329975f2f311cf7b39a"
+    },
+    {
+      "assetId": "image-copas-byron",
+      "kind": "image",
+      "artworkIds": [
+        "copas",
+        "galería-norte-2"
+      ],
+      "pathOrDeliveryUrl": "src/assets/images/Copas - Byron.jpg",
+      "sourceUri": "repo:src/assets/images/Copas - Byron.jpg",
+      "rightsProfile": "inherited",
+      "status": "pending",
+      "sha256": "78231847e4a24cb40ede39213ef872c34574c226a1e35d5d8b9584905194134b"
+    },
+    {
+      "assetId": "image-escultura-de-pie-byron",
+      "kind": "image",
+      "artworkIds": [
+        "escultura-de-pie"
+      ],
+      "pathOrDeliveryUrl": "src/assets/images/Escultura de pie - Byron.jpg",
+      "sourceUri": "repo:src/assets/images/Escultura de pie - Byron.jpg",
+      "rightsProfile": "inherited",
+      "status": "pending",
+      "sha256": "ffbb8c507077a8913c0366e13be041e1648e920a6ee469dcf53aa1c83d6abb98"
+    },
+    {
+      "assetId": "image-escultura-sentada-byron",
+      "kind": "image",
+      "artworkIds": [
+        "escultura-sentada"
+      ],
+      "pathOrDeliveryUrl": "src/assets/images/Escultura sentada - Byron.jpg",
+      "sourceUri": "repo:src/assets/images/Escultura sentada - Byron.jpg",
+      "rightsProfile": "inherited",
+      "status": "pending",
+      "sha256": "8a727535d44c0c98b03b19818d80c066c40e3d8ac72538cf3a6a963af4f0c7bb"
+    },
+    {
+      "assetId": "image-flautista-byron",
+      "kind": "image",
+      "artworkIds": [
+        "flautistas"
+      ],
+      "pathOrDeliveryUrl": "src/assets/images/Flautista - Byron.jpg",
+      "sourceUri": "repo:src/assets/images/Flautista - Byron.jpg",
+      "rightsProfile": "inherited",
+      "status": "pending",
+      "sha256": "b87dbbf529bcc432d9cdafb3166984cb3755fabfb3c14f947b75a65dff418ef1"
+    },
+    {
+      "assetId": "image-flautistas-byron",
+      "kind": "image",
+      "artworkIds": [],
+      "pathOrDeliveryUrl": "src/assets/images/Flautistas - Byron.jpg",
+      "sourceUri": "repo:src/assets/images/Flautistas - Byron.jpg",
+      "rightsProfile": "inherited",
+      "status": "pending",
+      "sha256": "b87dbbf529bcc432d9cdafb3166984cb3755fabfb3c14f947b75a65dff418ef1"
+    },
+    {
+      "assetId": "image-frutas-byron",
+      "kind": "image",
+      "artworkIds": [
+        "frutas"
+      ],
+      "pathOrDeliveryUrl": "src/assets/images/Frutas - Byron.jpg",
+      "sourceUri": "repo:src/assets/images/Frutas - Byron.jpg",
+      "rightsProfile": "inherited",
+      "status": "pending",
+      "sha256": "ab4bbcb2b868e465a8363519d5083844e79e070eea8acf5d1d826f6bf7dd1f7f"
+    },
+    {
+      "assetId": "image-luz-byron",
+      "kind": "image",
+      "artworkIds": [
+        "luz",
+        "paisaje-nocturno"
+      ],
+      "pathOrDeliveryUrl": "src/assets/images/Luz - Byron.jpg",
+      "sourceUri": "repo:src/assets/images/Luz - Byron.jpg",
+      "rightsProfile": "inherited",
+      "status": "pending",
+      "sha256": "ff6fafa778669ac67245daa10670f335cc2e8d28a5aed0dfe625685a69000798"
+    },
+    {
+      "assetId": "image-maquillaje-byron",
+      "kind": "image",
+      "artworkIds": [
+        "maquillaje"
+      ],
+      "pathOrDeliveryUrl": "src/assets/images/Maquillaje - Byron.jpg",
+      "sourceUri": "repo:src/assets/images/Maquillaje - Byron.jpg",
+      "rightsProfile": "inherited",
+      "status": "pending",
+      "sha256": "6d0195ae68ae330e29b13f58c19f216e6d8e2a66a1b5436b8b6e289126f701d3"
+    },
+    {
+      "assetId": "image-mosaico-homenaje-a-la-mujer-byron",
+      "kind": "image",
+      "artworkIds": [
+        "mosaico-homenaje-a-la-mujer"
+      ],
+      "pathOrDeliveryUrl": "src/assets/images/Mosaico Homenaje a la Mujer - Byron .jpg",
+      "sourceUri": "repo:src/assets/images/Mosaico Homenaje a la Mujer - Byron .jpg",
+      "rightsProfile": "inherited",
+      "status": "pending",
+      "sha256": "de3f6a0d07e53d9bcca60f3d6c56e5cec5d5b8fa7cc4ff92ae314b8b0dc8fc7d"
+    },
+    {
+      "assetId": "image-mujer-veladora-byron",
+      "kind": "image",
+      "artworkIds": [
+        "mujer-veladora"
+      ],
+      "pathOrDeliveryUrl": "src/assets/images/Mujer Veladora - Byron.jpg",
+      "sourceUri": "repo:src/assets/images/Mujer Veladora - Byron.jpg",
+      "rightsProfile": "inherited",
+      "status": "pending",
+      "sha256": "1707b12c59265ec5f4b0098630235c35a0f574299714c6bb80508e1cc3941a68"
+    },
+    {
+      "assetId": "image-mujeres-byron",
+      "kind": "image",
+      "artworkIds": [
+        "mujeres",
+        "galería-norte-1"
+      ],
+      "pathOrDeliveryUrl": "src/assets/images/Mujeres - Byron.jpg",
+      "sourceUri": "repo:src/assets/images/Mujeres - Byron.jpg",
+      "rightsProfile": "inherited",
+      "status": "pending",
+      "sha256": "ace75753b2c02f019e221612ecde131c43526c9a5c48dc404506c2de33bee773"
+    },
+    {
+      "assetId": "image-musicos-byron",
+      "kind": "image",
+      "artworkIds": [
+        "musicos"
+      ],
+      "pathOrDeliveryUrl": "src/assets/images/Musicos - Byron.jpg",
+      "sourceUri": "repo:src/assets/images/Musicos - Byron.jpg",
+      "rightsProfile": "inherited",
+      "status": "pending",
+      "sha256": "e09f609a252da0533db818a7276eb7cb0686077a7b7eb36107918add291cb269"
+    },
+    {
+      "assetId": "image-musicosm-byron",
+      "kind": "image",
+      "artworkIds": [
+        "musicos-en-marcha"
+      ],
+      "pathOrDeliveryUrl": "src/assets/images/MusicosM - Byron.jpg",
+      "sourceUri": "repo:src/assets/images/MusicosM - Byron.jpg",
+      "rightsProfile": "inherited",
+      "status": "pending",
+      "sha256": "3443779a55ca75f37fa90db3f2bc3e61a50126fb1842d47d2456066969e07ca8"
+    },
+    {
+      "assetId": "image-naturaleza-muerta-byron",
+      "kind": "image",
+      "artworkIds": [
+        "naturaleza-muerta"
+      ],
+      "pathOrDeliveryUrl": "src/assets/images/Naturaleza Muerta - Byron.jpg",
+      "sourceUri": "repo:src/assets/images/Naturaleza Muerta - Byron.jpg",
+      "rightsProfile": "inherited",
+      "status": "pending",
+      "sha256": "2ec751be5332fc407bc00bc2a57396b16e06d3c6c1aee3eaab80e98e1e58e1fc"
+    },
+    {
+      "assetId": "image-rocas-y-cielo-byron",
+      "kind": "image",
+      "artworkIds": [
+        "rocas-y-cielo"
+      ],
+      "pathOrDeliveryUrl": "src/assets/images/Rocas y Cielo - Byron.jpg",
+      "sourceUri": "repo:src/assets/images/Rocas y Cielo - Byron.jpg",
+      "rightsProfile": "inherited",
+      "status": "pending",
+      "sha256": "09f24cc3cff532ada159b541b96d283f9efef4d87592ed7122e6f347e3676448"
+    },
+    {
+      "assetId": "image-vanidad-byron",
+      "kind": "image",
+      "artworkIds": [
+        "vanidad"
+      ],
+      "pathOrDeliveryUrl": "src/assets/images/Vanidad - Byron.jpg",
+      "sourceUri": "repo:src/assets/images/Vanidad - Byron.jpg",
+      "rightsProfile": "inherited",
+      "status": "pending",
+      "sha256": "bd8c23053a76048a4f9413fa2ff6b9932ff3076f8d439e684dc3c3662f704015"
+    },
+    {
+      "assetId": "image-vela-byron",
+      "kind": "image",
+      "artworkIds": [
+        "vela"
+      ],
+      "pathOrDeliveryUrl": "src/assets/images/Vela - Byron.jpg",
+      "sourceUri": "repo:src/assets/images/Vela - Byron.jpg",
+      "rightsProfile": "inherited",
+      "status": "pending",
+      "sha256": "d91527e2462c41450ed49e6c1f137ede24c62356cdfc5106d399d603c24c595d"
+    },
+    {
+      "assetId": "image-vela2-byron",
+      "kind": "image",
+      "artworkIds": [
+        "vela-2"
+      ],
+      "pathOrDeliveryUrl": "src/assets/images/Vela2 - Byron.jpg",
+      "sourceUri": "repo:src/assets/images/Vela2 - Byron.jpg",
+      "rightsProfile": "inherited",
+      "status": "pending",
+      "sha256": "0d12787ddc66c9dae3c6da0a7be7fa334208cb0ea106a09ec1df7b35e9471dad"
+    },
+    {
+      "assetId": "image-veladoras-byron",
+      "kind": "image",
+      "artworkIds": [],
+      "pathOrDeliveryUrl": "src/assets/images/Veladoras - Byron.jpg",
+      "sourceUri": "repo:src/assets/images/Veladoras - Byron.jpg",
+      "rightsProfile": "inherited",
+      "status": "pending",
+      "sha256": "3fb6ece8c09f6b5826dcb498a1fd66721d241425b5f37c2be10bb7e4596fc6e3"
+    },
+    {
+      "assetId": "image-velitas-byron",
+      "kind": "image",
+      "artworkIds": [
+        "veladoras"
+      ],
+      "pathOrDeliveryUrl": "src/assets/images/Velitas - Byron.jpg",
+      "sourceUri": "repo:src/assets/images/Velitas - Byron.jpg",
+      "rightsProfile": "inherited",
+      "status": "pending",
+      "sha256": "3fb6ece8c09f6b5826dcb498a1fd66721d241425b5f37c2be10bb7e4596fc6e3"
+    },
+    {
+      "assetId": "image-violincello-byron",
+      "kind": "image",
+      "artworkIds": [
+        "violoncello",
+        "galería-sur-2"
+      ],
+      "pathOrDeliveryUrl": "src/assets/images/Violincello - Byron.jpg",
+      "sourceUri": "repo:src/assets/images/Violincello - Byron.jpg",
+      "rightsProfile": "inherited",
+      "status": "pending",
+      "sha256": "76445644cfd42bd02dc98a93317bca37e40799eb09fc2f8c169541e1e8115b44"
+    },
+    {
+      "assetId": "video-v1777926846-copeo-byron-raebfq-mp4",
+      "kind": "video",
+      "artworkIds": [
+        "copas",
+        "galería-norte-2"
+      ],
+      "pathOrDeliveryUrl": "https://res.cloudinary.com/dk6fga5vq/video/upload/v1777926846/Copeo_-_Byron_raebfq.mp4?_s=public-apps",
+      "sourceUri": "https://res.cloudinary.com/dk6fga5vq/video/upload/v1777926846/Copeo_-_Byron_raebfq.mp4?_s=public-apps",
+      "rightsProfile": "remote",
+      "status": "pending",
+      "sha256": null,
+      "verification": "URL de entrega registrada en el catálogo. Contenido y titularidad del video pendientes de revisión."
+    },
+    {
+      "assetId": "video-v1777926848-bailarina-byron-lx1i1t-mp4",
+      "kind": "video",
+      "artworkIds": [
+        "bailarina"
+      ],
+      "pathOrDeliveryUrl": "https://res.cloudinary.com/dk6fga5vq/video/upload/v1777926848/Bailarina_-_Byron_lx1i1t.mp4?_s=public-apps",
+      "sourceUri": "https://res.cloudinary.com/dk6fga5vq/video/upload/v1777926848/Bailarina_-_Byron_lx1i1t.mp4?_s=public-apps",
+      "rightsProfile": "remote",
+      "status": "pending",
+      "sha256": null,
+      "verification": "URL de entrega registrada en el catálogo. Contenido y titularidad del video pendientes de revisión."
+    },
+    {
+      "assetId": "video-v1777926849-escultura-de-pie-byron-dpzf4q-mp4",
+      "kind": "video",
+      "artworkIds": [
+        "escultura-de-pie"
+      ],
+      "pathOrDeliveryUrl": "https://res.cloudinary.com/dk6fga5vq/video/upload/v1777926849/Escultura_de_pie_-_Byron_dpzf4q.mp4?_s=public-apps",
+      "sourceUri": "https://res.cloudinary.com/dk6fga5vq/video/upload/v1777926849/Escultura_de_pie_-_Byron_dpzf4q.mp4?_s=public-apps",
+      "rightsProfile": "remote",
+      "status": "pending",
+      "sha256": null,
+      "verification": "URL de entrega registrada en el catálogo. Contenido y titularidad del video pendientes de revisión."
+    },
+    {
+      "assetId": "video-v1777926851-amanecer-byron-zqpo89-mp4",
+      "kind": "video",
+      "artworkIds": [
+        "amanecer"
+      ],
+      "pathOrDeliveryUrl": "https://res.cloudinary.com/dk6fga5vq/video/upload/v1777926851/Amanecer_-_Byron_zqpo89.mp4?_s=public-apps",
+      "sourceUri": "https://res.cloudinary.com/dk6fga5vq/video/upload/v1777926851/Amanecer_-_Byron_zqpo89.mp4?_s=public-apps",
+      "rightsProfile": "remote",
+      "status": "pending",
+      "sha256": null,
+      "verification": "URL de entrega registrada en el catálogo. Contenido y titularidad del video pendientes de revisión."
+    },
+    {
+      "assetId": "video-v1777926853-byron-byron-he6x9i-mp4",
+      "kind": "video",
+      "artworkIds": [
+        "byron-galvez"
+      ],
+      "pathOrDeliveryUrl": "https://res.cloudinary.com/dk6fga5vq/video/upload/v1777926853/Byron_-_Byron_he6x9i.mp4?_s=public-apps",
+      "sourceUri": "https://res.cloudinary.com/dk6fga5vq/video/upload/v1777926853/Byron_-_Byron_he6x9i.mp4?_s=public-apps",
+      "rightsProfile": "remote",
+      "status": "pending",
+      "sha256": null,
+      "verification": "URL de entrega registrada en el catálogo. Contenido y titularidad del video pendientes de revisión."
+    },
+    {
+      "assetId": "video-v1777926853-escultura-sentada-byron-tetaq4-mp4",
+      "kind": "video",
+      "artworkIds": [
+        "escultura-sentada"
+      ],
+      "pathOrDeliveryUrl": "https://res.cloudinary.com/dk6fga5vq/video/upload/v1777926853/Escultura_sentada_-_Byron_tetaq4.mp4?_s=public-apps",
+      "sourceUri": "https://res.cloudinary.com/dk6fga5vq/video/upload/v1777926853/Escultura_sentada_-_Byron_tetaq4.mp4?_s=public-apps",
+      "rightsProfile": "remote",
+      "status": "pending",
+      "sha256": null,
+      "verification": "URL de entrega registrada en el catálogo. Contenido y titularidad del video pendientes de revisión."
+    },
+    {
+      "assetId": "video-v1777926855-flautista-byron-lqgf13-mp4",
+      "kind": "video",
+      "artworkIds": [
+        "flautistas"
+      ],
+      "pathOrDeliveryUrl": "https://res.cloudinary.com/dk6fga5vq/video/upload/v1777926855/Flautista_-_Byron_lqgf13.mp4?_s=public-apps",
+      "sourceUri": "https://res.cloudinary.com/dk6fga5vq/video/upload/v1777926855/Flautista_-_Byron_lqgf13.mp4?_s=public-apps",
+      "rightsProfile": "remote",
+      "status": "pending",
+      "sha256": null,
+      "verification": "URL de entrega registrada en el catálogo. Contenido y titularidad del video pendientes de revisión."
+    },
+    {
+      "assetId": "video-v1777926857-baile-byron-hkjfnm-mp4",
+      "kind": "video",
+      "artworkIds": [
+        "baile"
+      ],
+      "pathOrDeliveryUrl": "https://res.cloudinary.com/dk6fga5vq/video/upload/v1777926857/Baile_-_Byron_hkjfnm.mp4?_s=public-apps",
+      "sourceUri": "https://res.cloudinary.com/dk6fga5vq/video/upload/v1777926857/Baile_-_Byron_hkjfnm.mp4?_s=public-apps",
+      "rightsProfile": "remote",
+      "status": "pending",
+      "sha256": null,
+      "verification": "URL de entrega registrada en el catálogo. Contenido y titularidad del video pendientes de revisión."
+    },
+    {
+      "assetId": "video-v1777926860-frutas-byron-nzpsmh-mp4",
+      "kind": "video",
+      "artworkIds": [
+        "frutas"
+      ],
+      "pathOrDeliveryUrl": "https://res.cloudinary.com/dk6fga5vq/video/upload/v1777926860/Frutas_-_Byron_nzpsmh.mp4?_s=public-apps",
+      "sourceUri": "https://res.cloudinary.com/dk6fga5vq/video/upload/v1777926860/Frutas_-_Byron_nzpsmh.mp4?_s=public-apps",
+      "rightsProfile": "remote",
+      "status": "pending",
+      "sha256": null,
+      "verification": "URL de entrega registrada en el catálogo. Contenido y titularidad del video pendientes de revisión."
+    },
+    {
+      "assetId": "video-v1777926860-maquillaje-byron-wtn3uu-mp4",
+      "kind": "video",
+      "artworkIds": [
+        "maquillaje"
+      ],
+      "pathOrDeliveryUrl": "https://res.cloudinary.com/dk6fga5vq/video/upload/v1777926860/Maquillaje_-_Byron_wtn3uu.mp4?_s=public-apps",
+      "sourceUri": "https://res.cloudinary.com/dk6fga5vq/video/upload/v1777926860/Maquillaje_-_Byron_wtn3uu.mp4?_s=public-apps",
+      "rightsProfile": "remote",
+      "status": "pending",
+      "sha256": null,
+      "verification": "URL de entrega registrada en el catálogo. Contenido y titularidad del video pendientes de revisión."
+    },
+    {
+      "assetId": "video-v1777926861-compositoras-byron-tgzgmj-mp4",
+      "kind": "video",
+      "artworkIds": [
+        "compositoras",
+        "galería-sur-1"
+      ],
+      "pathOrDeliveryUrl": "https://res.cloudinary.com/dk6fga5vq/video/upload/v1777926861/Compositoras_-_Byron_tgzgmj.mp4?_s=public-apps",
+      "sourceUri": "https://res.cloudinary.com/dk6fga5vq/video/upload/v1777926861/Compositoras_-_Byron_tgzgmj.mp4?_s=public-apps",
+      "rightsProfile": "remote",
+      "status": "pending",
+      "sha256": null,
+      "verification": "URL de entrega registrada en el catálogo. Contenido y titularidad del video pendientes de revisión."
+    },
+    {
+      "assetId": "video-v1777926861-mosaico-byron-d3sk6j-mp4",
+      "kind": "video",
+      "artworkIds": [
+        "mosaico-homenaje-a-la-mujer"
+      ],
+      "pathOrDeliveryUrl": "https://res.cloudinary.com/dk6fga5vq/video/upload/v1777926861/Mosaico_-_Byron_d3sk6j.mp4?_s=public-apps",
+      "sourceUri": "https://res.cloudinary.com/dk6fga5vq/video/upload/v1777926861/Mosaico_-_Byron_d3sk6j.mp4?_s=public-apps",
+      "rightsProfile": "remote",
+      "status": "pending",
+      "sha256": null,
+      "verification": "URL de entrega registrada en el catálogo. Contenido y titularidad del video pendientes de revisión."
+    },
+    {
+      "assetId": "video-v1777926863-luz-byron-kqaedc-mp4",
+      "kind": "video",
+      "artworkIds": [
+        "luz",
+        "paisaje-nocturno"
+      ],
+      "pathOrDeliveryUrl": "https://res.cloudinary.com/dk6fga5vq/video/upload/v1777926863/Luz_-_Byron_kqaedc.mp4?_s=public-apps",
+      "sourceUri": "https://res.cloudinary.com/dk6fga5vq/video/upload/v1777926863/Luz_-_Byron_kqaedc.mp4?_s=public-apps",
+      "rightsProfile": "remote",
+      "status": "pending",
+      "sha256": null,
+      "verification": "URL de entrega registrada en el catálogo. Contenido y titularidad del video pendientes de revisión."
+    },
+    {
+      "assetId": "video-v1777926865-mujeres-byron-sgfd4t-mp4",
+      "kind": "video",
+      "artworkIds": [
+        "mujeres",
+        "galería-norte-1"
+      ],
+      "pathOrDeliveryUrl": "https://res.cloudinary.com/dk6fga5vq/video/upload/v1777926865/Mujeres_-_Byron_sgfd4t.mp4?_s=public-apps",
+      "sourceUri": "https://res.cloudinary.com/dk6fga5vq/video/upload/v1777926865/Mujeres_-_Byron_sgfd4t.mp4?_s=public-apps",
+      "rightsProfile": "remote",
+      "status": "pending",
+      "sha256": null,
+      "verification": "URL de entrega registrada en el catálogo. Contenido y titularidad del video pendientes de revisión."
+    },
+    {
+      "assetId": "video-v1777926869-naturaleza-muerta-byron-oy2kxd-mp4",
+      "kind": "video",
+      "artworkIds": [
+        "naturaleza-muerta"
+      ],
+      "pathOrDeliveryUrl": "https://res.cloudinary.com/dk6fga5vq/video/upload/v1777926869/Naturaleza_muerta_-_Byron_oy2kxd.mp4?_s=public-apps",
+      "sourceUri": "https://res.cloudinary.com/dk6fga5vq/video/upload/v1777926869/Naturaleza_muerta_-_Byron_oy2kxd.mp4?_s=public-apps",
+      "rightsProfile": "remote",
+      "status": "pending",
+      "sha256": null,
+      "verification": "URL de entrega registrada en el catálogo. Contenido y titularidad del video pendientes de revisión."
+    },
+    {
+      "assetId": "video-v1777926870-vanidad-byron-zpl8mj-mp4",
+      "kind": "video",
+      "artworkIds": [
+        "vanidad"
+      ],
+      "pathOrDeliveryUrl": "https://res.cloudinary.com/dk6fga5vq/video/upload/v1777926870/Vanidad_-_Byron_zpl8mj.mp4?_s=public-apps",
+      "sourceUri": "https://res.cloudinary.com/dk6fga5vq/video/upload/v1777926870/Vanidad_-_Byron_zpl8mj.mp4?_s=public-apps",
+      "rightsProfile": "remote",
+      "status": "pending",
+      "sha256": null,
+      "verification": "URL de entrega registrada en el catálogo. Contenido y titularidad del video pendientes de revisión."
+    },
+    {
+      "assetId": "video-v1777926871-mujer-veladora-byron-rqayjy-mp4",
+      "kind": "video",
+      "artworkIds": [
+        "mujer-veladora"
+      ],
+      "pathOrDeliveryUrl": "https://res.cloudinary.com/dk6fga5vq/video/upload/v1777926871/Mujer_Veladora_-_Byron_rqayjy.mp4?_s=public-apps",
+      "sourceUri": "https://res.cloudinary.com/dk6fga5vq/video/upload/v1777926871/Mujer_Veladora_-_Byron_rqayjy.mp4?_s=public-apps",
+      "rightsProfile": "remote",
+      "status": "pending",
+      "sha256": null,
+      "verification": "URL de entrega registrada en el catálogo. Contenido y titularidad del video pendientes de revisión."
+    },
+    {
+      "assetId": "video-v1777926871-musicosm-byron-gse5l1-mp4",
+      "kind": "video",
+      "artworkIds": [
+        "musicos-en-marcha"
+      ],
+      "pathOrDeliveryUrl": "https://res.cloudinary.com/dk6fga5vq/video/upload/v1777926871/MusicosM_-_Byron_gse5l1.mp4?_s=public-apps",
+      "sourceUri": "https://res.cloudinary.com/dk6fga5vq/video/upload/v1777926871/MusicosM_-_Byron_gse5l1.mp4?_s=public-apps",
+      "rightsProfile": "remote",
+      "status": "pending",
+      "sha256": null,
+      "verification": "URL de entrega registrada en el catálogo. Contenido y titularidad del video pendientes de revisión."
+    },
+    {
+      "assetId": "video-v1777926873-musicos-byron-cndmhx-mp4",
+      "kind": "video",
+      "artworkIds": [
+        "musicos"
+      ],
+      "pathOrDeliveryUrl": "https://res.cloudinary.com/dk6fga5vq/video/upload/v1777926873/Musicos_-_Byron_cndmhx.mp4?_s=public-apps",
+      "sourceUri": "https://res.cloudinary.com/dk6fga5vq/video/upload/v1777926873/Musicos_-_Byron_cndmhx.mp4?_s=public-apps",
+      "rightsProfile": "remote",
+      "status": "pending",
+      "sha256": null,
+      "verification": "URL de entrega registrada en el catálogo. Contenido y titularidad del video pendientes de revisión."
+    },
+    {
+      "assetId": "video-v1777926876-vela-byron-jtvnaz-mp4",
+      "kind": "video",
+      "artworkIds": [
+        "vela"
+      ],
+      "pathOrDeliveryUrl": "https://res.cloudinary.com/dk6fga5vq/video/upload/v1777926876/Vela_-_Byron_jtvnaz.mp4?_s=public-apps",
+      "sourceUri": "https://res.cloudinary.com/dk6fga5vq/video/upload/v1777926876/Vela_-_Byron_jtvnaz.mp4?_s=public-apps",
+      "rightsProfile": "remote",
+      "status": "pending",
+      "sha256": null,
+      "verification": "URL de entrega registrada en el catálogo. Contenido y titularidad del video pendientes de revisión."
+    },
+    {
+      "assetId": "video-v1777926877-rocas-y-cielo-byron-gnizwy-mp4",
+      "kind": "video",
+      "artworkIds": [
+        "rocas-y-cielo"
+      ],
+      "pathOrDeliveryUrl": "https://res.cloudinary.com/dk6fga5vq/video/upload/v1777926877/Rocas_y_cielo_-_Byron_gnizwy.mp4?_s=public-apps",
+      "sourceUri": "https://res.cloudinary.com/dk6fga5vq/video/upload/v1777926877/Rocas_y_cielo_-_Byron_gnizwy.mp4?_s=public-apps",
+      "rightsProfile": "remote",
+      "status": "pending",
+      "sha256": null,
+      "verification": "URL de entrega registrada en el catálogo. Contenido y titularidad del video pendientes de revisión."
+    },
+    {
+      "assetId": "video-v1777926877-vela2-byron-vhrqfe-mp4",
+      "kind": "video",
+      "artworkIds": [
+        "vela-2"
+      ],
+      "pathOrDeliveryUrl": "https://res.cloudinary.com/dk6fga5vq/video/upload/v1777926877/Vela2_-_Byron_vhrqfe.mp4?_s=public-apps",
+      "sourceUri": "https://res.cloudinary.com/dk6fga5vq/video/upload/v1777926877/Vela2_-_Byron_vhrqfe.mp4?_s=public-apps",
+      "rightsProfile": "remote",
+      "status": "pending",
+      "sha256": null,
+      "verification": "URL de entrega registrada en el catálogo. Contenido y titularidad del video pendientes de revisión."
+    },
+    {
+      "assetId": "video-v1777926880-violincelo-byron-a47xkg-mp4",
+      "kind": "video",
+      "artworkIds": [
+        "violoncello",
+        "galería-sur-2"
+      ],
+      "pathOrDeliveryUrl": "https://res.cloudinary.com/dk6fga5vq/video/upload/v1777926880/Violincelo_-_Byron_a47xkg.mp4?_s=public-apps",
+      "sourceUri": "https://res.cloudinary.com/dk6fga5vq/video/upload/v1777926880/Violincelo_-_Byron_a47xkg.mp4?_s=public-apps",
+      "rightsProfile": "remote",
+      "status": "pending",
+      "sha256": null,
+      "verification": "URL de entrega registrada en el catálogo. Contenido y titularidad del video pendientes de revisión."
+    },
+    {
+      "assetId": "video-v1777926881-velitas-byron-s1ue7p-mp4",
+      "kind": "video",
+      "artworkIds": [
+        "veladoras"
+      ],
+      "pathOrDeliveryUrl": "https://res.cloudinary.com/dk6fga5vq/video/upload/v1777926881/Velitas_-_Byron_s1ue7p.mp4?_s=public-apps",
+      "sourceUri": "https://res.cloudinary.com/dk6fga5vq/video/upload/v1777926881/Velitas_-_Byron_s1ue7p.mp4?_s=public-apps",
+      "rightsProfile": "remote",
+      "status": "pending",
+      "sha256": null,
+      "verification": "URL de entrega registrada en el catálogo. Contenido y titularidad del video pendientes de revisión."
+    },
+    {
+      "assetId": "image-delivery-amanecer",
+      "kind": "image",
+      "artworkIds": [
+        "amanecer"
+      ],
+      "pathOrDeliveryUrl": "public/museum/world/amanecer.webp",
+      "sourceUri": "repo:src/assets/images/Amanecer - Byron.jpeg",
+      "rightsProfile": "inherited",
+      "status": "pending",
+      "sha256": "43be69e6c3057195377b40d56e87c65567d5ca4ab242b0aab5d23a65bab0bf7c",
+      "derivedFrom": "image-amanecer-byron",
+      "transform": "Pillow · WebP, lado máximo 720 px · authoring/finish.py"
+    },
+    {
+      "assetId": "image-delivery-compositoras",
+      "kind": "image",
+      "artworkIds": [
+        "compositoras"
+      ],
+      "pathOrDeliveryUrl": "public/museum/world/compositoras.webp",
+      "sourceUri": "repo:src/assets/images/Compositoras - Byron.jpg",
+      "rightsProfile": "inherited",
+      "status": "pending",
+      "sha256": "510e0b7d85f652ab555d57edb57e62ae32a99416155a905907f4d93f876bc0f7",
+      "derivedFrom": "image-compositoras-byron",
+      "transform": "Pillow · WebP, lado máximo 720 px · authoring/finish.py"
+    },
+    {
+      "assetId": "lightmap-court-exr",
+      "kind": "lightmap",
+      "artworkIds": [],
+      "pathOrDeliveryUrl": "public/museum/world/court.exr",
+      "sourceUri": "repo:authoring/architecture.py",
+      "rightsProfile": "authored",
+      "status": "pending",
+      "sha256": "40620b71c94dc5d46417b45b681fccef093acaffe1f909af08faaa9146f979e4",
+      "transform": "Generación y acabado según authoring/architecture.py y authoring/finish.py"
+    },
+    {
+      "assetId": "architecture-court-glb",
+      "kind": "architecture",
+      "artworkIds": [],
+      "pathOrDeliveryUrl": "public/museum/world/court.glb",
+      "sourceUri": "repo:authoring/architecture.py",
+      "rightsProfile": "authored",
+      "status": "pending",
+      "sha256": "1e8be88016daa1cdfe9350c7e23084116b6235561e91be714b9849461edde081",
+      "transform": "Generación y acabado según authoring/architecture.py y authoring/finish.py"
+    },
+    {
+      "assetId": "image-delivery-maquillaje",
+      "kind": "image",
+      "artworkIds": [
+        "maquillaje"
+      ],
+      "pathOrDeliveryUrl": "public/museum/world/maquillaje.webp",
+      "sourceUri": "repo:src/assets/images/Maquillaje - Byron.jpg",
+      "rightsProfile": "inherited",
+      "status": "pending",
+      "sha256": "faadd5a7eff19bbf6830df31d0d7f0e4df5f04e63adcf2e3bbd96031bf30044f",
+      "derivedFrom": "image-maquillaje-byron",
+      "transform": "Pillow · WebP, lado máximo 720 px · authoring/finish.py"
+    },
+    {
+      "assetId": "image-delivery-mujeres",
+      "kind": "image",
+      "artworkIds": [
+        "mujeres"
+      ],
+      "pathOrDeliveryUrl": "public/museum/world/mujeres.webp",
+      "sourceUri": "repo:src/assets/images/Mujeres - Byron.jpg",
+      "rightsProfile": "inherited",
+      "status": "pending",
+      "sha256": "c3c41be17e9b2c9f08a7daac6dcbdc71d4830f204af042feede2264c3387d153",
+      "derivedFrom": "image-mujeres-byron",
+      "transform": "Pillow · WebP, lado máximo 720 px · authoring/finish.py"
+    },
+    {
+      "assetId": "material-stone-floor-ktx2",
+      "kind": "material",
+      "artworkIds": [],
+      "pathOrDeliveryUrl": "public/museum/world/stone-floor.ktx2",
+      "sourceUri": "repo:authoring/finish.py",
+      "rightsProfile": "authored",
+      "status": "pending",
+      "sha256": "17b52e68ffa6235142f07fa31a8866b76bf697691f7ab1f6f357f9560fe35214",
+      "transform": "Generación y acabado según authoring/finish.py"
+    },
+    {
+      "assetId": "material-stone-floor-webp",
+      "kind": "material",
+      "artworkIds": [],
+      "pathOrDeliveryUrl": "public/museum/world/stone-floor.webp",
+      "sourceUri": "repo:authoring/finish.py",
+      "rightsProfile": "authored",
+      "status": "pending",
+      "sha256": "ef9a8217200b011a29636d9bab0647d450a1d07d470fb5b4636f8421bec946aa",
+      "transform": "Generación y acabado según authoring/finish.py"
+    },
+    {
+      "assetId": "material-travertine-ktx2",
+      "kind": "material",
+      "artworkIds": [],
+      "pathOrDeliveryUrl": "public/museum/world/travertine.ktx2",
+      "sourceUri": "repo:authoring/finish.py",
+      "rightsProfile": "authored",
+      "status": "pending",
+      "sha256": "c3c10349cea4409a84e8f37b427b07950317d24e8b0f1cbeb1a5c5cdce0f2d0e",
+      "transform": "Generación y acabado según authoring/finish.py"
+    },
+    {
+      "assetId": "material-travertine-webp",
+      "kind": "material",
+      "artworkIds": [],
+      "pathOrDeliveryUrl": "public/museum/world/travertine.webp",
+      "sourceUri": "repo:authoring/finish.py",
+      "rightsProfile": "authored",
+      "status": "pending",
+      "sha256": "ef4e164d8fb19a64980ddd33981dcebc2494316f215d363f3fc9444ab1478a34",
+      "transform": "Generación y acabado según authoring/finish.py"
+    },
+    {
+      "assetId": "image-delivery-veladoras",
+      "kind": "image",
+      "artworkIds": [
+        "veladoras"
+      ],
+      "pathOrDeliveryUrl": "public/museum/world/veladoras.webp",
+      "sourceUri": "repo:src/assets/images/Velitas - Byron.jpg",
+      "rightsProfile": "inherited",
+      "status": "pending",
+      "sha256": "23ae57ed2cfc32012bfc33a993d80bae7382e01c98ad703bc78fbe73102d6dc0",
+      "derivedFrom": "image-velitas-byron",
+      "transform": "Pillow · WebP, lado máximo 720 px · authoring/finish.py"
+    },
+    {
+      "assetId": "decoder-basis-js",
+      "kind": "decoder",
+      "artworkIds": [],
+      "pathOrDeliveryUrl": "node_modules/three/examples/jsm/libs/basis/basis_transcoder.js",
+      "sourceUri": "repo:node_modules/three/examples/jsm/libs/basis/README.md",
+      "rightsProfile": "inherited",
+      "creator": "Basis Universal authors",
+      "licenseIdOrTerms": "Apache-2.0",
+      "evidenceRef": "https://github.com/BinomialLLC/basis_universal/blob/master/LICENSE",
+      "restrictions": [
+        "Conservar la licencia Apache 2.0 y avisos de terceros aplicables en la distribución."
+      ],
+      "status": "pending",
+      "sha256": "8478b5b6d6b74e7d3082b89f6417321d8d1dc0307f2b30d4484bb11b441696a1"
+    },
+    {
+      "assetId": "decoder-basis-wasm",
+      "kind": "decoder",
+      "artworkIds": [],
+      "pathOrDeliveryUrl": "node_modules/three/examples/jsm/libs/basis/basis_transcoder.wasm",
+      "sourceUri": "repo:node_modules/three/examples/jsm/libs/basis/README.md",
+      "rightsProfile": "inherited",
+      "creator": "Basis Universal authors",
+      "licenseIdOrTerms": "Apache-2.0",
+      "evidenceRef": "https://github.com/BinomialLLC/basis_universal/blob/master/LICENSE",
+      "restrictions": [
+        "Conservar la licencia Apache 2.0 y avisos de terceros aplicables en la distribución."
+      ],
+      "status": "pending",
+      "sha256": "6cf17dc889352c42e9acf8897107978d127005fe3386c36a0e3845e27967630a"
+    },
+    {
+      "assetId": "fixture-comparison",
+      "kind": "benchmark",
+      "artworkIds": [],
+      "pathOrDeliveryUrl": "museum/diagnostics/fixture.glb",
+      "sourceUri": "repo:scripts/museum-benchmark/make-fixture.py",
+      "rightsProfile": "authored",
+      "status": "pending",
+      "sha256": "168aadca3db8a3fddbce8f35ed2cee2b9137c3afebf34a40165c12d8e7469e8d",
+      "distribution": "benchmark-only"
+    },
+    {
+      "assetId": "reflection-atrium-exr",
+      "kind": "reflection-probe",
+      "artworkIds": [],
+      "pathOrDeliveryUrl": "public/museum/world/atrium-probe.exr",
+      "sourceUri": "repo:authoring/architecture.py",
+      "rightsProfile": "authored",
+      "status": "pending",
+      "sha256": "0896dd04e81be7f9bd03cabdeb8e78d0bf969719fd445014116e9a5cd3ed85ca",
+      "sourceLocationWorld": [
+        0,
+        1.1,
+        1.5
+      ],
+      "transform": "Captura panorámica equirectangular original del escenario procedural, en Cycles, resolución 256 × 128, OpenEXR RGB HalfFloat lineal. Copia de entrega mediante authoring/finish.py."
+    },
+    {
+      "assetId": "reflection-gallery-exr",
+      "kind": "reflection-probe",
+      "artworkIds": [],
+      "pathOrDeliveryUrl": "public/museum/world/gallery-probe.exr",
+      "sourceUri": "repo:authoring/architecture.py",
+      "rightsProfile": "authored",
+      "status": "pending",
+      "sha256": "3f5766a12fe16f9a2efe3e072996b79e82828e42e4d0f0ee24beceb54f1f6516",
+      "sourceLocationWorld": [
+        0,
+        1.2,
+        -13
+      ],
+      "transform": "Captura panorámica equirectangular original del escenario procedural, en Cycles, resolución 256 × 128, OpenEXR RGB HalfFloat lineal. Copia de entrega mediante authoring/finish.py."
+    }
+  ]
+}

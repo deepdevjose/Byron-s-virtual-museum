@@ -9,7 +9,7 @@ on:
 
 jobs:
     validate:
-        name: Validate static museum
+        name: Validate museum preview
         runs-on: ubuntu-latest
 
         steps:
@@ -37,5 +37,5 @@ jobs:
             - name: Check formatting
               run: npm run format
 
-            - name: Run browser tests
+            - name: Build and test the museum preview
               run: npm run test:e2e

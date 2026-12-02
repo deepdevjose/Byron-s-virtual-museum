@@ -10,16 +10,18 @@ export default defineConfig({
     workers: 1,
     reporter: [['list'], ['html', { open: 'never' }]],
     use: {
-        baseURL: 'http://127.0.0.1:8000',
+        baseURL: 'http://127.0.0.1:8180/museo/',
         trace: 'on-first-retry',
+        reducedMotion: 'reduce',
         screenshot: 'only-on-failure',
         video: 'off',
     },
     webServer: {
-        command: 'npm run dev -- --silent',
-        url: 'http://127.0.0.1:8000',
-        reuseExistingServer: !process.env.CI,
-        timeout: 30_000,
+        command:
+            'npm run build -- --outDir node_modules/.cache/museum-e2e && npm run preview -- --outDir node_modules/.cache/museum-e2e --base /museo/ --port 8180 --strictPort',
+        url: 'http://127.0.0.1:8180/museo/',
+        reuseExistingServer: false,
+        timeout: 60_000,
     },
     projects: [
         {

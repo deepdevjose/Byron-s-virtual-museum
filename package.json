@@ -5,13 +5,16 @@
   "description": "Static WebGL museum experience dedicated to the work of Byron Galvez.",
   "type": "module",
   "scripts": {
-    "dev": "http-server . -p 8000 -c-1",
-    "validate": "node scripts/validate-artworks.js && node scripts/check-js-syntax.js && node scripts/smoke-test.js",
+    "dev": "vite",
+    "validate": "node scripts/validate-artworks.js && node scripts/release/provenance.mjs && node scripts/check-js-syntax.js && node scripts/smoke-test.js",
     "lint": "eslint .",
     "format": "prettier --check README.md CHANGELOG.md NOTICE.md .github/workflows/ci.yml eslint.config.js playwright.config.js scripts/check-js-syntax.js scripts/smoke-test.js scripts/validate-artworks.js tests/e2e/museum.spec.js docs/12-testing-and-validation.md docs/tables/performance-metrics.md docs/benchmarks/performance-report.md docs/benchmarks/*.json",
     "format:write": "prettier --write README.md CHANGELOG.md NOTICE.md .github/workflows/ci.yml eslint.config.js playwright.config.js scripts/check-js-syntax.js scripts/smoke-test.js scripts/validate-artworks.js tests/e2e/museum.spec.js docs/12-testing-and-validation.md docs/tables/performance-metrics.md docs/benchmarks/performance-report.md docs/benchmarks/*.json",
     "test:e2e": "playwright test",
-    "test": "npm run validate && npm run lint && npm run test:e2e"
+    "test": "npm run validate && npm run lint && npm run test:e2e",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host 127.0.0.1",
+    "build:release": "node scripts/release/provenance.mjs --release && npm run build"
   },
   "repository": {
     "type": "git",
@@ -32,8 +35,19 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.62.1",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@types/three": "0.183.1",
     "eslint": "^10.8.1",
     "http-server": "^14.1.1",
-    "prettier": "^3.9.6"
+    "prettier": "^3.9.6",
+    "typescript": "5.9.3",
+    "vite": "7.3.8"
+  },
+  "dependencies": {
+    "@react-three/fiber": "9.8.2",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "three": "0.183.2"
   }
 }

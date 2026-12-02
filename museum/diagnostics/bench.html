@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="es">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width,initial-scale=1" />
+        <title>Comparación de renderizado · Laboratorio</title>
+        <style>
+            * {
+                box-sizing: border-box;
+            }
+            body {
+                background: #27241e;
+                color: #fff;
+                font: 14px system-ui;
+                margin: 0;
+            }
+            main {
+                position: fixed;
+                inset: 0;
+            }
+            main canvas {
+                display: block;
+                width: 100%;
+                height: 100%;
+            }
+            aside {
+                position: absolute;
+                bottom: 12px;
+                left: 12px;
+                background: #161514e0;
+                padding: 12px;
+                max-width: 92%;
+            }
+            button {
+                font: inherit;
+                padding: 0.45em;
+            }
+            output {
+                display: block;
+                margin-top: 0.4em;
+            }
+            pre {
+                max-height: 10em;
+                overflow: auto;
+            }
+        </style>
+    </head>
+    <body>
+        <main id="scene"></main>
+        <aside>
+            <button id="inspect">Ficha</button> <button id="pause">Pausa</button>
+            <button id="replace">Cambiar destino</button> <button id="cycle">Ciclo de sala</button>
+            <button id="run">Medir recorrido</button
+            ><output role="status" id="status">Preparando escena de control…</output>
+        </aside>
+        <script type="module" src="./bench.tsx"></script>
+    </body>
+</html>

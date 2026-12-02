@@ -1,0 +1,33 @@
+{
+  "version": 2,
+  "skills": {
+    "3d-high-resolution-textures": {
+      "source": "MengTo/Skills",
+      "commit": "ed2b99cf64df306e24bd718c5e213450cc41a586",
+      "sourceType": "github",
+      "skillPath": "agent-skills/3d/3d-high-resolution-textures/SKILL.md",
+      "computedHash": "678350e5031eae11e29b4a51063b46cdc91b6a83826dcbc9abe66904209dcff7"
+    },
+    "3d-sky-rays": {
+      "source": "MengTo/Skills",
+      "commit": "ed2b99cf64df306e24bd718c5e213450cc41a586",
+      "sourceType": "github",
+      "skillPath": "agent-skills/3d/3d-sky-rays/SKILL.md",
+      "computedHash": "4ca173cb2c8e1f14c2ed4860494c92c70788731edc4eefc83a793679dbaa26b4"
+    },
+    "3d-virtual-tour": {
+      "source": "MengTo/Skills",
+      "commit": "ed2b99cf64df306e24bd718c5e213450cc41a586",
+      "sourceType": "github",
+      "skillPath": "agent-skills/3d/3d-virtual-tour/SKILL.md",
+      "computedHash": "4505ab619699b0f5158bb01a9cf8c611d82eced4c9b38dca74409fe6d1358e97"
+    },
+    "frontend-design": {
+      "source": "anthropics/skills",
+      "commit": "e4bb5d960d87126ff3b3a8af1a104b7db67560ba",
+      "sourceType": "github",
+      "skillPath": "skills/frontend-design/SKILL.md",
+      "computedHash": "83485963700bcf11d5bf78118facb301676b69d918fee2e45a95e7f1a2840f6c"
+    }
+  }
+}

@@ -3,3 +3,6 @@ playwright-report/
 test-results/
 .cache/
 npm-debug.log*
+dist/
+output/playwright/
+__pycache__/

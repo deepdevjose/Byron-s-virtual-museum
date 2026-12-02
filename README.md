@@ -1,228 +1,58 @@
-# Byron Gálvez Virtual Museum
+# Museo Virtual Byron Gálvez
 
-![CI](https://github.com/deepdevjose/Byron-s-virtual-museum/actions/workflows/ci.yml/badge.svg)
+Visita en español dedicada a la pintura de Byron Gálvez. La portada presenta _Velitas_ y da acceso al catálogo de 29 fichas, a la exploración libre y al recorrido guiado. El primer espacio navegable enlaza un patio con tragaluz y una sala dedicada a la figura humana.
 
-Byron Gálvez Virtual Museum es una experiencia de museografía digital y arte tecnológico dedicada al universo pictórico de Byron Gálvez. El proyecto utiliza código, espacio WebGL, luz, audio, movimiento, proximidad e interfaz como recursos de mediación, no solo como infraestructura técnica.
+## Abrir la vista previa local
 
-La experiencia conserva la forma de una galería 3D navegable, pero su propósito es interpretativo: explorar el color como fuerza emocional, la textura como materia pictórica, la geometría como tensión, el cuerpo como presencia simbólica y la luz como una forma de revelar lo invisible.
+Con Node.js 22.12 o posterior de la rama 22:
 
-![Vista general de Byron Gálvez Virtual Museum](docs/figures/museum-overview.png)
-
-## Demo
-
-URL de despliegue: [Ver proyecto](https://deepdevjose.github.io/Byron-s-virtual-museum/)
-
-## Visión Artística Y Curatorial
-
-Este museo no es únicamente un contenedor de imágenes. Es una experiencia de museografía digital donde la tecnología participa en la construcción de sentido:
-
-- La abstracción y la figuración se entienden como un campo continuo, no como categorías separadas.
-- El color se presenta como estructura, atmósfera y presión emocional.
-- La textura, el volumen y la profundidad se enfatizan mediante lectura cercana y tratamiento material.
-- La luz revela relaciones entre cuerpo, ritual, sombra y memoria.
-- La figura femenina aparece como sensualidad, ternura, misterio, ceremonia y presencia simbólica.
-- La experiencia articula la tensión entre lo apolíneo y lo dionisiaco: geometría, ritmo, sensualidad y fuerza cromática.
-- La lectura reconoce resonancias con raíces populares mexicanas, tradiciones prehispánicas, Rufino Tamayo, el expresionismo, el cubismo, Picasso, Wilfredo Lam, el arte africano y la pintura mexicana moderna.
-- Byron Gálvez se presenta como pintor, escultor y grabador; por eso la galería digital atiende imagen, materia, cuerpo y volumen.
-
-Consulta [`docs/curatorial-vision.md`](docs/curatorial-vision.md) para conocer la estructura curatorial completa.
-
-## Características De La Experiencia
-
-- Exploración libre en primera persona con teclado, mouse y pointer lock.
-- Controles móviles con joystick, área de mirada y botón de acción.
-- Galería 3D procedimental con piso, muros, techo, tragaluz, mobiliario e iluminación.
-- Salas temáticas: entrada sagrada, abstracción/figuración, color/textura/profundidad, mujeres/ritual/sensualidad, luz/invisible, paisaje/espacio interior y tecnología como recurso curatorial.
-- Catálogo de obra en `src/data/artworks.json` con lecturas formales, simbólicas, emocionales y de interacción.
-- Obras enmarcadas con texturas de imagen y fichas generadas dentro de la escena.
-- Raycasting al centro de pantalla para selección, proximidad y frases de mediación.
-- Panel lateral y modal de obra en pantalla completa con lectura por secciones.
-- Modo para explorar superficie y textura con acercamiento sobre la imagen.
-- Recorrido guiado por salas temáticas y conceptos artísticos.
-- Textos de sala con aparición y salida suave.
-- Respuesta sutil de foco y audio ambiental al aproximarse a las obras.
-- Modal de créditos y secuencia de cierre del recorrido guiado.
-- Contador FPS y scripts de validación.
-
-## Tecnologías
-
-La solución técnica se mantiene ligera para que la obra, la luz y el encuentro espacial sean el centro de la experiencia:
-
-- Three.js r128
-- WebGL
-- JavaScript con ES modules
-- HTML
-- CSS
-- JSON para datos de obra
-- Cloudinary para entrega externa de videos
-- Node.js para scripts de validación
-
-Consulta [`docs/tables/technologies.md`](docs/tables/technologies.md) para ver la tabla técnica completa.
-
-## Instalación
-
-Este es un proyecto web estático. No requiere backend, bundler ni proceso de build para ejecutarse.
-
-La instalación con npm es únicamente para herramientas de desarrollo, validación, formato, linting y pruebas de navegador:
-
-```bash
-npm install
-npx playwright install
-```
-
-Clona el repositorio y levanta un servidor HTTP local desde la raíz:
-
-```bash
+```sh
+npm ci
 npm run dev
 ```
 
-Abre:
+Abrir **http://127.0.0.1:8000/**. Para revisar exactamente los archivos de distribución:
 
-```text
-http://localhost:8000
+```sh
+npm run build
+npm run preview -- --port 4173
 ```
 
-Se recomienda usar servidor HTTP porque la aplicación carga `src/data/artworks.json`.
+Abrir **http://127.0.0.1:4173/**. La compilación de revisión contiene medios de la colección para evaluación local. El manifiesto y la verificación `npm run build:release` controlan la preparación de una distribución pública. [Procedencia de los recursos](content/asset-provenance.json) · [Aviso de derechos](NOTICE.md).
 
-## Comandos De Desarrollo
+La calidad automática ajusta la resolución durante la visita. Para revisar el acabado del suelo con reflejos y suavizado al iniciar, abrir **http://127.0.0.1:4173/?quality=high**. [Captura del vestíbulo](docs/review/vestibulo.jpg) · [Umbral](docs/review/umbral.jpg) · [Primera sala](docs/review/sala.jpg).
 
-```bash
-npm run dev
+## Durante la visita
+
+- Caminar con WASD o las flechas. Arrastrar para mirar o hacer doble clic para capturar el puntero. Escape libera el puntero.
+- En móvil, usar el círculo para caminar y arrastrar en el espacio libre para mirar.
+- Seleccionar una pintura para abrir su ficha. El plano también permite elegir una sala o consultar sus obras con teclado.
+- El recorrido guiado se puede pausar, avanzar o volver a empezar. El ajuste de movimiento reducido inicia la visita guiada en pausa.
+- En **Ayuda de navegación → Diagnóstico gráfico** se puede ver el backend, consultar el perfil y descargar el informe de la visita.
+
+## Desarrollo y validación
+
+```sh
 npm run validate
 npm run lint
 npm run format
-npm run test:e2e
+npx playwright install chromium
 npm test
 ```
 
-## Build
+La suite de navegador compila la edición de revisión y la sirve en un puerto local independiente. Para repetir el benchmark de la sala en un equipo Intel o NVIDIA, abrir primero la compilación de producción en el puerto 4173 y ejecutar en ese equipo:
 
-No hay proceso de build configurado. El proyecto está diseñado para ejecutarse como archivos estáticos; npm solo administra herramientas de desarrollo.
-
-## Validación
-
-```bash
-npm run validate
-npm test
+```sh
+node scripts/museum-benchmark/visit.mjs --target=intel --quality=auto
+node scripts/museum-benchmark/visit.mjs --target=rtx --quality=high
 ```
 
-La integración continua ejecuta validación de catálogo, sintaxis JavaScript, smoke test estático, ESLint, Prettier y pruebas Playwright en cada push o pull request.
+Los dos comandos corresponden a equipos distintos. La consola indica la ruta del informe en el directorio temporal del equipo. Las mediciones incluyen el renderer informado por el contexto activo.
 
-También hay scripts de benchmark y verificación en `scripts/` para uso desde consola del navegador. Las plantillas para registrar resultados formales están en [`docs/benchmarks/performance-report.md`](docs/benchmarks/performance-report.md).
+Para una prueba en un teléfono físico dentro de la misma red privada, sustituir `IP_LAN` por la dirección local del equipo que sirve la compilación y ejecutar `npm run preview -- --host IP_LAN --port 4174`. En el teléfono, abrir `http://IP_LAN:4174/?benchmark=1&quality=light`, pulsar **Explorar museo** y mantener la pestaña visible durante dos minutos. Abrir después **Ayuda de navegación → Diagnóstico gráfico → Descargar informe**. [Protocolo para las dos orientaciones y la prueba térmica](scripts/museum-benchmark/README.md).
 
-## Estructura Del Proyecto
+La interfaz editorial está en `museum/editorial/`, la navegación en `museum/visit/`, la escena en `museum/world/` y la instrumentación en `museum/diagnostics/`. Blender genera los recursos de arquitectura a partir de `authoring/`. Los registros curatoriales e imágenes de origen se conservan en `src/`.
 
-```text
-Byron-s-virtual-museum/
-├── index.html
-├── README.md
-├── package.json
-├── playwright.config.js
-├── .github/
-│   └── workflows/
-│       └── ci.yml
-├── docs/
-│   └── benchmarks/
-├── scripts/
-│   ├── check-js-syntax.js
-│   ├── benchmark-lod.js
-│   ├── benchmark-occlusion.js
-│   ├── benchmark-shadows.js
-│   ├── smoke-test.js
-│   ├── validate-artworks.js
-│   └── verify-frustum-culling.js
-└── src/
-    ├── assets/
-    │   ├── audio/
-    │   ├── credits/
-    │   └── images/
-    ├── css/
-    │   └── style.css
-    ├── data/
-    │   └── artworks.json
-    └── js/
-        ├── config.js
-        ├── main.js
-        └── modules/
-            ├── Core/
-            ├── Curatorial/
-            ├── Interaction/
-            ├── Player/
-            ├── Tour/
-            ├── UI/
-            ├── Utils/
-            └── World/
-```
+[Decisiones de arquitectura de la edición profesional](docs/18-engineering-decisions.md) · [Visión curatorial](docs/curatorial-vision.md). Los capítulos que describen la aplicación estática r128 documentan la edición anterior.
 
-## Índice De Documentación
-
-- [`docs/curatorial-vision.md`](docs/curatorial-vision.md)
-- [`docs/00-article-plan.md`](docs/00-article-plan.md)
-- [`docs/01-project-overview.md`](docs/01-project-overview.md)
-- [`docs/02-problem-statement.md`](docs/02-problem-statement.md)
-- [`docs/03-objectives.md`](docs/03-objectives.md)
-- [`docs/04-system-architecture.md`](docs/04-system-architecture.md)
-- [`docs/05-methodology.md`](docs/05-methodology.md)
-- [`docs/06-implementation.md`](docs/06-implementation.md)
-- [`docs/07-gallery-and-artwork-model.md`](docs/07-gallery-and-artwork-model.md)
-- [`docs/08-cloudinary-video-integration.md`](docs/08-cloudinary-video-integration.md)
-- [`docs/09-ui-ux-design.md`](docs/09-ui-ux-design.md)
-- [`docs/10-guided-tour.md`](docs/10-guided-tour.md)
-- [`docs/11-performance-optimization.md`](docs/11-performance-optimization.md)
-- [`docs/12-testing-and-validation.md`](docs/12-testing-and-validation.md)
-- [`docs/13-results.md`](docs/13-results.md)
-- [`docs/14-discussion.md`](docs/14-discussion.md)
-- [`docs/15-limitations.md`](docs/15-limitations.md)
-- [`docs/16-future-work.md`](docs/16-future-work.md)
-- [`docs/17-maintenance-guide.md`](docs/17-maintenance-guide.md)
-- [`docs/18-engineering-decisions.md`](docs/18-engineering-decisions.md)
-- [`docs/code-documentation.md`](docs/code-documentation.md)
-- [`docs/tables/repository-metrics.md`](docs/tables/repository-metrics.md)
-- [`docs/benchmarks/performance-report.md`](docs/benchmarks/performance-report.md)
-
-## Videos En Cloudinary
-
-Los videos animados de las obras se entregan desde Cloudinary para no almacenar archivos pesados en el repositorio. Los registros de obra incluyen URLs de entrega en `src/data/artworks.json`, y el modal crea el elemento de video solo cuando el visitante abre una obra.
-
-Como mejora futura se recomienda estandarizar transformaciones de Cloudinary como:
-
-```text
-q_auto,f_auto,w_1280
-```
-
-## Estado Del Proyecto
-
-Implementado:
-
-- Galería 3D.
-- Controles de exploración libre.
-- Carga de catálogo de obra.
-- Interacción con obras y modal de detalle.
-- Modal de créditos.
-- Recorrido guiado.
-- Soporte para videos externos en Cloudinary.
-- Lectura de textura y ampliación de imagen.
-- Textos de sala y mediación por proximidad.
-- Documentación curatorial y técnica.
-
-Pendiente:
-
-- Mediciones formales de rendimiento.
-- Optimización integral de URLs de Cloudinary.
-- Subtítulos y transcripciones para medios.
-- Revisión amplia de accesibilidad.
-- Matriz de pruebas en navegadores y dispositivos móviles.
-
-## Créditos
-
-- Desarrollo: José Manuel Cortés Cerón
-- Obra artística: Byron Gálvez
-- Tecnologías: Three.js, WebGL, JavaScript, HTML, CSS, Cloudinary
-
-## Derechos Y Uso
-
-Las obras visuales presentadas pertenecen a sus autores o titulares de derechos. Este museo virtual tiene fines educativos, culturales y de difusión.
-
-## Licencia
-
-El código fuente y la documentación del proyecto se publican bajo licencia MIT. Las obras, imágenes, audio, video y materiales culturales no están cubiertos por esa licencia; consulta [`LICENSE`](LICENSE) y [`NOTICE.md`](NOTICE.md).
+Obra artística de Byron Gálvez. Desarrollo del museo por José Manuel Cortés Cerón. El código se distribuye según la [licencia del proyecto](LICENSE).

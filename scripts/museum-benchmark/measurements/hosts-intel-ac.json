@@ -1,0 +1,193 @@
+{
+  "scope": "GLB de control con cámara y entrada compartidas; una serie se ejecuta por adaptador en orden nativo, R3F en la misma sesión. El edificio real se mide por separado.",
+  "recorded": "2026-12-01T23:22:53.838Z",
+  "baseCommit": "cc79e39fcfe69d7e74d2bfdb489675a931e90af4",
+  "sourceSHA256": {
+    "museum/diagnostics/fixture.glb": "168aadca3db8a3fddbce8f35ed2cee2b9137c3afebf34a40165c12d8e7469e8d",
+    "museum/diagnostics/bench.tsx": "5b12e6f03ef062cd17a1a10d79a8ff96bd1884f4b1f7441b6ed3b1165edd2e9b",
+    "museum/diagnostics/gpu.ts": "c31c1dcc157e8aad7dd9b6d5900b857d44bbd5226791817011095a24c942ac46",
+    "package-lock.json": "65237e446dcc4f76345be27e691615ea57aec94d5ef29721dc37b0cd64b7787d"
+  },
+  "hardware": {
+    "cpu": "Intel(R) Core(TM) Ultra 5 135U",
+    "machine": "HP EliteBook 840 14 inch G11 Notebook PC",
+    "initialPower": "AC",
+    "power": "AC",
+    "platform": "linux",
+    "kernel": "7.3.6-300.fc45.x86_64"
+  },
+  "warmupMs": 15000,
+  "durationMsPerRun": 30000,
+  "viewportCSS": [
+    1920,
+    1080
+  ],
+  "deviceScaleFactor": 1,
+  "frameClock": "Ambos hosts toman performance.now() al comienzo de su callback. Misma función tick, resolución, cámara y escena.",
+  "checksPassed": [
+    "Ficha DOM y raycast",
+    "Pausa y retorno",
+    "Sustitución de un destino pendiente",
+    "Cinco ciclos de descarga y recarga con recursos estables tras el primero"
+  ],
+  "results": [
+    {
+      "host": "native",
+      "browser": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/151.0.0.0 Safari/537.36",
+      "renderer": {
+        "engine": "WebGLRenderer",
+        "threeRevision": "183",
+        "backend": "webgl2",
+        "requestedPowerPreference": "high-performance",
+        "contextPowerPreference": "high-performance",
+        "antialiasContext": true,
+        "renderer": "ANGLE (Intel, Mesa Intel(R) Graphics (MTL), OpenGL ES 3.2)",
+        "vendor": "Google Inc. (Intel)",
+        "source": "WEBGL_debug_renderer_info",
+        "softwareRenderer": null,
+        "compressionExtensions": [
+          "WEBGL_compressed_texture_astc",
+          "WEBGL_compressed_texture_etc",
+          "WEBGL_compressed_texture_etc1",
+          "WEBGL_compressed_texture_s3tc",
+          "WEBGL_compressed_texture_s3tc_srgb"
+        ],
+        "maxTextureSize": 16384
+      },
+      "timestamp": "2026-12-01T23:21:07.408Z",
+      "drawingBuffer": [
+        1920,
+        1080
+      ],
+      "drawCallsAtExit": 5,
+      "trianglesAtExit": 60,
+      "runs": [
+        {
+          "fps": 50.96,
+          "p95Ms": 27.3,
+          "p99Ms": 31.1,
+          "frames": 1529
+        },
+        {
+          "fps": 51.55,
+          "p95Ms": 27.5,
+          "p99Ms": 29,
+          "frames": 1547
+        },
+        {
+          "fps": 51.45,
+          "p95Ms": 26.9,
+          "p99Ms": 28.3,
+          "frames": 1544
+        }
+      ],
+      "medianFpsAcrossRuns": 51.45,
+      "medianP95AcrossRunsMs": 27.3,
+      "resourcesByCycle": [
+        {
+          "geometries": 11,
+          "textures": 1
+        },
+        {
+          "geometries": 7,
+          "textures": 1
+        },
+        {
+          "geometries": 7,
+          "textures": 1
+        },
+        {
+          "geometries": 7,
+          "textures": 1
+        },
+        {
+          "geometries": 7,
+          "textures": 1
+        },
+        {
+          "geometries": 7,
+          "textures": 1
+        }
+      ]
+    },
+    {
+      "host": "r3f",
+      "browser": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/151.0.0.0 Safari/537.36",
+      "renderer": {
+        "engine": "WebGLRenderer",
+        "threeRevision": "183",
+        "backend": "webgl2",
+        "requestedPowerPreference": "high-performance",
+        "contextPowerPreference": "high-performance",
+        "antialiasContext": true,
+        "renderer": "ANGLE (Intel, Mesa Intel(R) Graphics (MTL), OpenGL ES 3.2)",
+        "vendor": "Google Inc. (Intel)",
+        "source": "WEBGL_debug_renderer_info",
+        "softwareRenderer": null,
+        "compressionExtensions": [
+          "WEBGL_compressed_texture_astc",
+          "WEBGL_compressed_texture_etc",
+          "WEBGL_compressed_texture_etc1",
+          "WEBGL_compressed_texture_s3tc",
+          "WEBGL_compressed_texture_s3tc_srgb"
+        ],
+        "maxTextureSize": 16384
+      },
+      "timestamp": "2026-12-01T23:22:53.702Z",
+      "drawingBuffer": [
+        1920,
+        1080
+      ],
+      "drawCallsAtExit": 5,
+      "trianglesAtExit": 60,
+      "runs": [
+        {
+          "fps": 51.7,
+          "p95Ms": 25.8,
+          "p99Ms": 28.5,
+          "frames": 1552
+        },
+        {
+          "fps": 50.7,
+          "p95Ms": 27.8,
+          "p99Ms": 32.8,
+          "frames": 1521
+        },
+        {
+          "fps": 51.39,
+          "p95Ms": 27.8,
+          "p99Ms": 29.4,
+          "frames": 1542
+        }
+      ],
+      "medianFpsAcrossRuns": 51.39,
+      "medianP95AcrossRunsMs": 27.8,
+      "resourcesByCycle": [
+        {
+          "geometries": 11,
+          "textures": 1
+        },
+        {
+          "geometries": 7,
+          "textures": 1
+        },
+        {
+          "geometries": 7,
+          "textures": 1
+        },
+        {
+          "geometries": 7,
+          "textures": 1
+        },
+        {
+          "geometries": 7,
+          "textures": 1
+        },
+        {
+          "geometries": 7,
+          "textures": 1
+        }
+      ]
+    }
+  ]
+}

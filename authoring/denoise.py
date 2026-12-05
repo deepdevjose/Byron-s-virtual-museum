@@ -1,4 +1,4 @@
-"""Offline HDR denoising with Intel Open Image Denoise's lightmap filter."""
+"""Offline HDR denoising with Intel Open Image Denoise."""
 
 import ctypes as c
 import numpy as np
@@ -19,6 +19,7 @@ def denoise_atlas(pixels):
     new = bind("oidnNewDevice", ptr, c.c_int)
     commit = bind("oidnCommitDevice", None, ptr)
     create = bind("oidnNewFilter", ptr, ptr, string)
+    option = bind("oidnSetFilterBool", None, ptr, string, c.c_bool)
     image = bind(
         "oidnSetSharedFilterImage", None, ptr, string, ptr, c.c_int, size, size, size, size, size
     )
@@ -29,18 +30,29 @@ def denoise_atlas(pixels):
     release_d = bind("oidnReleaseDevice", None, ptr)
     device = new(1)  # OIDN_DEVICE_TYPE_CPU
     commit(device)
-    filt = create(device, b"RTLightmap")
     src = np.ascontiguousarray(pixels, dtype=np.float32)
     dst = np.empty_like(src)
     try:
-        for name, array in [(b"color", src), (b"output", dst)]:
-            image(filt, name, ptr(array.ctypes.data), 3, src.shape[1], src.shape[0], 0, 0, 0)
-        ready(filt)
-        run(filt)
-        message = string()
-        if error(device, c.byref(message)):
-            raise RuntimeError(message.value)
-        return dst
+        # Some Blender distributions bundle the RT network but omit RTLightmap weights.
+        for model in (b"RTLightmap", b"RT"):
+            filt = create(device, model)
+            try:
+                if model == b"RT":
+                    option(filt, b"hdr", True)
+                for name, array in [(b"color", src), (b"output", dst)]:
+                    image(filt, name, ptr(array.ctypes.data), 3, src.shape[1], src.shape[0], 0, 0, 0)
+                ready(filt)
+                message = string()
+                if error(device, c.byref(message)):
+                    if model == b"RTLightmap" and b"unsupported" in (message.value or b""):
+                        continue
+                    raise RuntimeError(message.value)
+                run(filt)
+                if error(device, c.byref(message)):
+                    raise RuntimeError(message.value)
+                print("HDR atlas denoiser:", model.decode())
+                return dst
+            finally:
+                release_f(filt)
     finally:
-        release_f(filt)
         release_d(device)

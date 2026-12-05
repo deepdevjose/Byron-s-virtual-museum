@@ -24,6 +24,9 @@ import {
     type Scene,
     type WebGLRenderer,
 } from 'three';
+import catalogue from '../../src/data/artworks.json';
+import { buildExterior } from './exterior';
+import { buildWings, wingFloorAt, wingMounts, wingPoses, wingRoomAt } from './wings';
 import { polishedFloor, type FloorQuality } from './polishedFloor';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { EXRLoader } from 'three/addons/loaders/EXRLoader.js';
@@ -34,14 +37,24 @@ import transcoderBinary from 'three/examples/jsm/libs/basis/basis_transcoder.was
 
 type Point = [number, number, number];
 type Pose = { position: Point; target: Point };
-export const poses: Record<'entry' | 'threshold' | 'gallery', Pose> = {
+export const poses = {
+    ...wingPoses,
+    promenade: { position: [6, 1.65, -11.8], target: [20, 2.2, -11.8] },
+    stair: { position: [9.9, 3.9, -3.35], target: [11.85, 4.5, -5.3] },
+    upperPromenade: { position: [11.8, 6.15, -11.8], target: [22, 6.4, -11.8] },
+    outside: { position: [0.8, 0.9, 27.8], target: [0, 2.5, 7.4] },
     entry: { position: [2.8, 1.65, 6.0], target: [-1.12, 2.72, -2.6] },
     threshold: { position: [0, 1.65, -7.25], target: [0, 1.83, -17.8] },
     gallery: { position: [2.52, 1.65, -9.3], target: [-1.32, 1.82, -16.38] },
-};
+} satisfies Record<string, Pose>;
 
-export function roomAt(_x: number, z: number) {
-    return z < -7.75 ? 'gallery' : 'atrium';
+export function roomAt(x: number, z: number, eyeY = 1.65) {
+    const wing = wingRoomAt(x, z, eyeY - 1.65);
+    if (wing === 'promenade' && eyeY > 4.8) return 'upperPromenade';
+    if (wing) return wing;
+    if (z > 8) return 'outside';
+    if (Math.abs(x) < 1.9 && z >= -8.2 && z <= -7.0) return 'threshold';
+    return z < -7.75 ? 'gallery' : 'entry';
 }
 
 function hitsBench(x: number, z: number, cx: number, cz: number, yaw: number, length: number) {
@@ -63,6 +76,22 @@ export function canWalk(x: number, z: number) {
         !hitsBench(x, z, 0, -14.5, Math.PI / 2, 2.45) &&
         !hitsBench(x, z, -5.38, 2.9, -1.04, 2.5)
     );
+}
+
+// Return floor elevation so the same collision query supports steps and stacked rooms.
+export function floorAt(x: number, z: number, previousFloor: number): number | null {
+    const wing = wingFloorAt(x, z, previousFloor);
+    if (wing !== null) return wing;
+    if (previousFloor > 0.45) return null;
+    if (z >= 7.35 && z <= 33.5) {
+        const width = z < 8.75 ? 1.52 : z < 17 ? 7.52 : 8.85;
+        const clearOfColumns = Math.hypot(Math.abs(x)-5.08, z-8.16) > .96;
+        if (Math.abs(x) <= width && clearOfColumns) {
+            return -0.75 * Math.max(0, Math.min(1, (z - 11) / 6));
+        }
+    }
+    if (Math.abs(z + 11.8) <= 1.22 && x >= 4.36 && x <= 5.2) return 0;
+    return canWalk(x, z) ? 0 : null;
 }
 
 type Placement = { id: string; title: string; position: Point; yaw: number; width: number; height: number };
@@ -107,17 +136,21 @@ const placements: Placement[] = [
     {
         id: 'compositoras',
         title: 'Compositoras',
-        position: [4.62, 1.94, -14.1],
+        position: [4.62, 1.94, -15.45],
         yaw: -Math.PI / 2,
         width: 2.65,
         height: 2.65 * 0.588,
     },
 ];
 export const artworkStops: Record<string, Pose> = Object.fromEntries(
-    placements.map((p) => [
+    [...placements, ...wingMounts].map((p) => [
         p.id,
         {
-            position: [p.position[0] + 3 * Math.sin(p.yaw), 1.65, p.position[2] + 3 * Math.cos(p.yaw)] as Point,
+            position: [
+                p.position[0] + 3 * Math.sin(p.yaw),
+                p.position[1] > 4.5 ? 6.15 : 1.65,
+                p.position[2] + 3 * Math.cos(p.yaw),
+            ] as Point,
             target: p.position,
         },
     ]),
@@ -241,7 +274,12 @@ function makeSky() {
     return sky;
 }
 
-export type MuseumWorld = { targets: Object3D[]; setQuality: (quality: FloorQuality) => void; dispose: () => void };
+export type MuseumWorld = {
+    updateView: (x: number, z: number, eyeY: number) => void;
+    targets: Object3D[];
+    setQuality: (quality: FloorQuality) => void;
+    dispose: () => void;
+};
 export async function buildWorld(
     scene: Scene,
     renderer: WebGLRenderer,
@@ -269,12 +307,16 @@ export async function buildWorld(
     const hdrTargets =
         renderer.extensions.has('EXT_color_buffer_float') || renderer.extensions.has('EXT_color_buffer_half_float');
     const reflection = polishedFloor(root, hdrTargets);
+    let disposed = false;
     const dispose = () => {
+        disposed = true;
         reflection.dispose();
         scene.remove(root);
         scene.background = originals;
         root.traverse((object) => {
             if (!(object instanceof Mesh)) return;
+            if ('isInstancedMesh' in object && 'dispose' in object && typeof object.dispose === 'function')
+                object.dispose();
             object.geometry.dispose();
             const materials = Array.isArray(object.material) ? object.material : [object.material];
             for (const m of materials) {
@@ -399,6 +441,46 @@ export async function buildWorld(
             root.add(work.group);
             targets.push(work.target);
         }
+        const exterior = buildExterior();
+        const wings = buildWings(stone, floor);
+        root.add(exterior, wings);
+        // Request the neighbouring wing when it first comes into reach. Keep the
+        // courtyard's opening load independent of the size of the full catalogue.
+        const pending = new Set<string>();
+        const retryAfter = new Map<string, number>();
+        const records = new Map(catalogue.map((item) => [item.id, item]));
+        async function loadMount(mount: (typeof wingMounts)[number]) {
+            const record = records.get(mount.id)!;
+            pending.add(mount.id);
+            try {
+                const texture = await fallback
+                    .loadAsync(base + mount.id + '.webp')
+                    .catch(() => fallback.loadAsync(import.meta.env.BASE_URL + record.image.slice(2)));
+                if (disposed) {
+                    texture.dispose();
+                    return;
+                }
+                remember(texture);
+                const aspect = texture.image.width / texture.image.height;
+                const width = Math.min(mount.maxWidth, mount.maxHeight * aspect);
+                const work = hangWork({ ...mount, title: record.title, width, height: width / aspect }, texture);
+                wings.add(work.group);
+                targets.push(work.target);
+            } catch {
+                retryAfter.set(mount.id, performance.now() + 15000);
+                pending.delete(mount.id);
+            }
+        }
+        function updateView(x: number, z: number, eyeY: number) {
+            exterior.visible = z > -7 || eyeY > 3;
+            wings.visible = x > 4 || z < -7 || z > 8;
+            if (x < 4 && (z > -7 || x < 1)) return;
+            for (const mount of wingMounts) {
+                if (pending.has(mount.id) || Math.abs(mount.position[1] - eyeY) > 3) continue;
+                if (Math.hypot(x - mount.position[0], z - mount.position[2]) > 20) continue;
+                if ((retryAfter.get(mount.id) ?? 0) <= performance.now()) void loadMount(mount);
+            }
+        }
         addArchitectureLabels(root);
         const key = new DirectionalLight('#fff0ca', 2.3);
         key.position.set(-5, 12, 5);
@@ -407,7 +489,7 @@ export async function buildWorld(
         remember(sky);
         scene.background = sky;
         scene.add(root);
-        return { targets, setQuality: reflection.setQuality, dispose };
+        return { targets, updateView, setQuality: reflection.setQuality, dispose };
     } catch (error) {
         dispose();
         throw error;

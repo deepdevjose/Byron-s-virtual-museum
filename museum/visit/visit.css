@@ -351,3 +351,159 @@
     flex: auto;
     padding: 0.55rem 0.68rem;
 }
+
+.visit__dialog--map {
+    width: min(850px, 94vw);
+    background: linear-gradient(140deg, #322a22, #201c18 60%);
+    box-shadow: 0 20px 80px #17130f80;
+}
+.visit__floor-switch {
+    display: flex;
+    gap: 5px;
+    width: fit-content;
+    margin: 18px 0;
+    padding: 3px;
+    border: 1px solid #c4b69b52;
+    border-radius: 5px;
+}
+.visit__floor-switch button {
+    min-height: 35px;
+    border: 0;
+    background: transparent;
+    font-size: 13px;
+    color: #d8c9b3;
+}
+.visit__floor-switch button[aria-pressed='true'] {
+    color: #2d241c;
+    background: #f0e5d2;
+}
+.visit__map-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1.65fr) minmax(142px, 1fr);
+    gap: clamp(16px, 3vw, 34px);
+    align-items: start;
+}
+.visit__map-figure {
+    margin: 0;
+}
+.visit__map-figure .visit__plan {
+    box-sizing: border-box;
+    height: min(43vh, 390px);
+    min-height: 200px;
+    margin-bottom: 8px;
+    padding: 8px;
+    background: radial-gradient(ellipse at 46% 45%, #393126, #1a1713 90%);
+    border: 1px solid #cfba8f33;
+    stroke-linejoin: round;
+}
+.visit__map-figure figcaption {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    color: #eadbc5;
+    font-size: 12px;
+}
+.visit__legend-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #fae1a4;
+}
+.visit__plan .forecourt {
+    fill: #474c38;
+    stroke: #b8af92;
+    stroke-dasharray: 0.35 0.22;
+}
+.visit__plan .visit__room-pin circle {
+    fill: #292116;
+    stroke: #d2bea2;
+    stroke-width: 0.1;
+}
+.visit__plan .visit__room-pin text {
+    fill: #f4e7cd;
+    font:
+        1.12px Arial,
+        sans-serif;
+}
+.visit__plan .visit__room-pin.active circle {
+    fill: #e7d2a8;
+}
+.visit__plan .visit__room-pin.active text {
+    fill: #261f15;
+}
+.visit__plan .visit__map-work {
+    fill: #f6b197;
+    stroke: none;
+}
+.visit__map-rooms {
+    display: grid;
+    align-content: start;
+    gap: 3px;
+}
+.visit__map-rooms button {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 36px;
+    padding: 0.4rem 0.45rem;
+    border-color: transparent;
+    background: transparent;
+    text-align: left;
+    font-size: 13px;
+}
+.visit__map-rooms button span {
+    display: inline-grid;
+    width: 1.45rem;
+    height: 1.45rem;
+    place-items: center;
+    flex: 0 0 auto;
+    border: 1px solid #99856a;
+    border-radius: 50%;
+    color: #f1e5cd;
+    font:
+        13px Georgia,
+        serif;
+}
+.visit__map-rooms button[aria-current='location'] span {
+    color: #30271c;
+    background: #e7d2a8;
+}
+.visit__map-rooms button:hover,
+.visit__list button:hover {
+    background: #f5e7cb13;
+    border-color: #cebc9a75;
+}
+.visit__map-artworks {
+    border-top: 1px solid #d4c19d3b;
+    margin-top: 20px;
+}
+.visit__map-artworks h4 {
+    color: #e4d4b9;
+    font-size: 13px;
+    font-weight: 500;
+    margin: 15px 0 7px;
+}
+.visit__tour time {
+    display: inline-block;
+    margin-left: 0.55rem;
+    color: #d8c6a7;
+    font-variant-numeric: tabular-nums;
+}
+@media (max-width: 590px) {
+    .visit__map-layout {
+        grid-template-columns: 1fr;
+        gap: 12px;
+    }
+    .visit__map-rooms {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 3px;
+    }
+    .visit__map-figure .visit__plan {
+        height: 32svh;
+        min-height: 130px;
+    }
+    .visit__map-rooms button {
+        font-size: 12px;
+        gap: 6px;
+    }
+}

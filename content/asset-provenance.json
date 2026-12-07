@@ -757,7 +757,7 @@
       "sourceUri": "repo:authoring/architecture.py",
       "rightsProfile": "authored",
       "status": "pending",
-      "sha256": "40620b71c94dc5d46417b45b681fccef093acaffe1f909af08faaa9146f979e4",
+      "sha256": "f48515517585b7b105875b6699a314fe4326eb2abfeae08166034e4570d005be",
       "transform": "Generación y acabado según authoring/architecture.py y authoring/finish.py"
     },
     {
@@ -768,7 +768,7 @@
       "sourceUri": "repo:authoring/architecture.py",
       "rightsProfile": "authored",
       "status": "pending",
-      "sha256": "1e8be88016daa1cdfe9350c7e23084116b6235561e91be714b9849461edde081",
+      "sha256": "7801634e3cc452d6f013ffcc7688640903884112888df290becf90d4f797ed65",
       "transform": "Generación y acabado según authoring/architecture.py y authoring/finish.py"
     },
     {
@@ -931,6 +931,354 @@
         -13
       ],
       "transform": "Captura panorámica equirectangular original del escenario procedural, en Cycles, resolución 256 × 128, OpenEXR RGB HalfFloat lineal. Copia de entrega mediante authoring/finish.py."
+    },
+    {
+      "assetId": "image-delivery-bailarina",
+      "kind": "image",
+      "artworkIds": [
+        "bailarina"
+      ],
+      "pathOrDeliveryUrl": "public/museum/world/bailarina.webp",
+      "sourceUri": "repo:src/assets/images/Bailarina - Byron.jpg",
+      "rightsProfile": "inherited",
+      "status": "pending",
+      "sha256": "c9319ef58b5e33c1c97d209e1c2ea8271bd2fd9ef2ded2f313b8452cc19dda22",
+      "derivedFrom": "image-bailarina-byron",
+      "transform": "Pillow · WebP, lado máximo 720 px · authoring/finish.py"
+    },
+    {
+      "assetId": "image-delivery-baile",
+      "kind": "image",
+      "artworkIds": [
+        "baile"
+      ],
+      "pathOrDeliveryUrl": "public/museum/world/baile.webp",
+      "sourceUri": "repo:src/assets/images/Baile - Byron.jpg",
+      "rightsProfile": "inherited",
+      "status": "pending",
+      "sha256": "6657237f94a2cdd5163145502030fc3cd2921ffdae855b2371a97f5c8c60f555",
+      "derivedFrom": "image-baile-byron",
+      "transform": "Pillow · WebP, lado máximo 720 px · authoring/finish.py"
+    },
+    {
+      "assetId": "image-delivery-naturaleza-muerta",
+      "kind": "image",
+      "artworkIds": [
+        "naturaleza-muerta"
+      ],
+      "pathOrDeliveryUrl": "public/museum/world/naturaleza-muerta.webp",
+      "sourceUri": "repo:src/assets/images/Naturaleza Muerta - Byron.jpg",
+      "rightsProfile": "inherited",
+      "status": "pending",
+      "sha256": "91808eb425b1209b717307b30422b10dbfb50e5204df0061cae995350a76f61d",
+      "derivedFrom": "image-naturaleza-muerta-byron",
+      "transform": "Pillow · WebP, lado máximo 720 px · authoring/finish.py"
+    },
+    {
+      "assetId": "image-delivery-vanidad",
+      "kind": "image",
+      "artworkIds": [
+        "vanidad"
+      ],
+      "pathOrDeliveryUrl": "public/museum/world/vanidad.webp",
+      "sourceUri": "repo:src/assets/images/Vanidad - Byron.jpg",
+      "rightsProfile": "inherited",
+      "status": "pending",
+      "sha256": "fc732f7eaa22c8d8cbc98e9e3966a4449c7a1600ed3d7bddfbb33ca2ac24f5cb",
+      "derivedFrom": "image-vanidad-byron",
+      "transform": "Pillow · WebP, lado máximo 720 px · authoring/finish.py"
+    },
+    {
+      "assetId": "image-delivery-flautistas",
+      "kind": "image",
+      "artworkIds": [
+        "flautistas"
+      ],
+      "pathOrDeliveryUrl": "public/museum/world/flautistas.webp",
+      "sourceUri": "repo:src/assets/images/Flautista - Byron.jpg",
+      "rightsProfile": "inherited",
+      "status": "pending",
+      "sha256": "9793c9a9f3ca6f7d3a16f5ea380b1a53f6ed0d8cbba22f33d9c35b66946d71d4",
+      "derivedFrom": "image-flautista-byron",
+      "transform": "Pillow · WebP, lado máximo 720 px · authoring/finish.py"
+    },
+    {
+      "assetId": "image-delivery-rocas-y-cielo",
+      "kind": "image",
+      "artworkIds": [
+        "rocas-y-cielo"
+      ],
+      "pathOrDeliveryUrl": "public/museum/world/rocas-y-cielo.webp",
+      "sourceUri": "repo:src/assets/images/Rocas y Cielo - Byron.jpg",
+      "rightsProfile": "inherited",
+      "status": "pending",
+      "sha256": "7731b0ae5a63b7b545144424c80039a4f0b66e91aa8bacf8caebbd7ba838cccf",
+      "derivedFrom": "image-rocas-y-cielo-byron",
+      "transform": "Pillow · WebP, lado máximo 720 px · authoring/finish.py"
+    },
+    {
+      "assetId": "image-delivery-vela",
+      "kind": "image",
+      "artworkIds": [
+        "vela"
+      ],
+      "pathOrDeliveryUrl": "public/museum/world/vela.webp",
+      "sourceUri": "repo:src/assets/images/Vela - Byron.jpg",
+      "rightsProfile": "inherited",
+      "status": "pending",
+      "sha256": "d62d9a5185d5d41bd695870db9dadde9a83bdceac74fdb171af2d4981a8a6193",
+      "derivedFrom": "image-vela-byron",
+      "transform": "Pillow · WebP, lado máximo 720 px · authoring/finish.py"
+    },
+    {
+      "assetId": "image-delivery-frutas",
+      "kind": "image",
+      "artworkIds": [
+        "frutas"
+      ],
+      "pathOrDeliveryUrl": "public/museum/world/frutas.webp",
+      "sourceUri": "repo:src/assets/images/Frutas - Byron.jpg",
+      "rightsProfile": "inherited",
+      "status": "pending",
+      "sha256": "e175c1a2a36571e447cbcbcd3394d612fb361181eda85eed4a06ad8a00d082db",
+      "derivedFrom": "image-frutas-byron",
+      "transform": "Pillow · WebP, lado máximo 720 px · authoring/finish.py"
+    },
+    {
+      "assetId": "image-delivery-luz",
+      "kind": "image",
+      "artworkIds": [
+        "luz"
+      ],
+      "pathOrDeliveryUrl": "public/museum/world/luz.webp",
+      "sourceUri": "repo:src/assets/images/Luz - Byron.jpg",
+      "rightsProfile": "inherited",
+      "status": "pending",
+      "sha256": "a0c2d8b54688cec612c7ef52cb5ce509e22422fdf2ac45b52bc6c5023b20f485",
+      "derivedFrom": "image-luz-byron",
+      "transform": "Pillow · WebP, lado máximo 720 px · authoring/finish.py"
+    },
+    {
+      "assetId": "image-delivery-mujer-veladora",
+      "kind": "image",
+      "artworkIds": [
+        "mujer-veladora"
+      ],
+      "pathOrDeliveryUrl": "public/museum/world/mujer-veladora.webp",
+      "sourceUri": "repo:src/assets/images/Mujer Veladora - Byron.jpg",
+      "rightsProfile": "inherited",
+      "status": "pending",
+      "sha256": "a86ad84de52f0e8c024866b7da9f58e54dc4c507f25a361b05ec5bdfe648bf13",
+      "derivedFrom": "image-mujer-veladora-byron",
+      "transform": "Pillow · WebP, lado máximo 720 px · authoring/finish.py"
+    },
+    {
+      "assetId": "image-delivery-violoncello",
+      "kind": "image",
+      "artworkIds": [
+        "violoncello"
+      ],
+      "pathOrDeliveryUrl": "public/museum/world/violoncello.webp",
+      "sourceUri": "repo:src/assets/images/Violincello - Byron.jpg",
+      "rightsProfile": "inherited",
+      "status": "pending",
+      "sha256": "6a6968be583b4ff14fb09beccad0ec9bbd1217448fa5879a14e6aa0caa2fa06c",
+      "derivedFrom": "image-violincello-byron",
+      "transform": "Pillow · WebP, lado máximo 720 px · authoring/finish.py"
+    },
+    {
+      "assetId": "image-delivery-musicos",
+      "kind": "image",
+      "artworkIds": [
+        "musicos"
+      ],
+      "pathOrDeliveryUrl": "public/museum/world/musicos.webp",
+      "sourceUri": "repo:src/assets/images/Musicos - Byron.jpg",
+      "rightsProfile": "inherited",
+      "status": "pending",
+      "sha256": "2fddccd1a6cd91b67cd6b279158b365a426102c17af971d0b6e88f6bcdbaf564",
+      "derivedFrom": "image-musicos-byron",
+      "transform": "Pillow · WebP, lado máximo 720 px · authoring/finish.py"
+    },
+    {
+      "assetId": "image-delivery-musicos-en-marcha",
+      "kind": "image",
+      "artworkIds": [
+        "musicos-en-marcha"
+      ],
+      "pathOrDeliveryUrl": "public/museum/world/musicos-en-marcha.webp",
+      "sourceUri": "repo:src/assets/images/MusicosM - Byron.jpg",
+      "rightsProfile": "inherited",
+      "status": "pending",
+      "sha256": "f9eb53420f3c8e91438f7481e3104331a82ad8ec55bc1df5029c8c605535811b",
+      "derivedFrom": "image-musicosm-byron",
+      "transform": "Pillow · WebP, lado máximo 720 px · authoring/finish.py"
+    },
+    {
+      "assetId": "image-delivery-copas",
+      "kind": "image",
+      "artworkIds": [
+        "copas"
+      ],
+      "pathOrDeliveryUrl": "public/museum/world/copas.webp",
+      "sourceUri": "repo:src/assets/images/Copas - Byron.jpg",
+      "rightsProfile": "inherited",
+      "status": "pending",
+      "sha256": "1bc3eaf27a1bc5becc335567d706d539c7f00576c9659f16e30d3b77995daa01",
+      "derivedFrom": "image-copas-byron",
+      "transform": "Pillow · WebP, lado máximo 720 px · authoring/finish.py"
+    },
+    {
+      "assetId": "image-delivery-escultura-de-pie",
+      "kind": "image",
+      "artworkIds": [
+        "escultura-de-pie"
+      ],
+      "pathOrDeliveryUrl": "public/museum/world/escultura-de-pie.webp",
+      "sourceUri": "repo:src/assets/images/Escultura de pie - Byron.jpg",
+      "rightsProfile": "inherited",
+      "status": "pending",
+      "sha256": "0aefd0a47d7d92df0c5019e5812ba801bbcbc4b5d2277834cd5c14149b83038f",
+      "derivedFrom": "image-escultura-de-pie-byron",
+      "transform": "Pillow · WebP, lado máximo 720 px · authoring/finish.py"
+    },
+    {
+      "assetId": "image-delivery-mosaico-homenaje-a-la-mujer",
+      "kind": "image",
+      "artworkIds": [
+        "mosaico-homenaje-a-la-mujer"
+      ],
+      "pathOrDeliveryUrl": "public/museum/world/mosaico-homenaje-a-la-mujer.webp",
+      "sourceUri": "repo:public/museum/world/mosaico-homenaje-a-la-mujer.webp",
+      "rightsProfile": "inherited",
+      "status": "pending",
+      "sha256": "9a24721a36988617096f0f702ba2c0ea6b270bf6748aa9f732d0b8ce9879bb1a"
+    },
+    {
+      "assetId": "image-delivery-mosaico-homenaje-a-la-mujer-720",
+      "kind": "image",
+      "artworkIds": [
+        "mosaico-homenaje-a-la-mujer"
+      ],
+      "pathOrDeliveryUrl": "public/museum/world/a.webp",
+      "sourceUri": "repo:src/assets/images/Mosaico Homenaje a la Mujer - Byron .jpg",
+      "rightsProfile": "inherited",
+      "status": "pending",
+      "sha256": "b2368d0f208f247cfaf44dd87ba9172cfe72a7ab72f52c423b00e1de7da43296",
+      "derivedFrom": "image-mosaico-homenaje-a-la-mujer-byron",
+      "transform": "Pillow · WebP, lado máximo 720 px · authoring/finish.py"
+    },
+    {
+      "assetId": "image-delivery-byron-galvez",
+      "kind": "image",
+      "artworkIds": [
+        "byron-galvez"
+      ],
+      "pathOrDeliveryUrl": "public/museum/world/byron-galvez.webp",
+      "sourceUri": "repo:src/assets/images/Byron2.png",
+      "rightsProfile": "inherited",
+      "status": "pending",
+      "sha256": "0d933f68ef79b072a262235969dda1ecffac4c01d76f02d099e9283e1e3610c9",
+      "derivedFrom": "image-byron2",
+      "transform": "Pillow · WebP, lado máximo 720 px · authoring/finish.py"
+    },
+    {
+      "assetId": "image-delivery-escultura-sentada",
+      "kind": "image",
+      "artworkIds": [
+        "escultura-sentada"
+      ],
+      "pathOrDeliveryUrl": "public/museum/world/escultura-sentada.webp",
+      "sourceUri": "repo:src/assets/images/Escultura sentada - Byron.jpg",
+      "rightsProfile": "inherited",
+      "status": "pending",
+      "sha256": "876a2ff429f3713e1185e0883925558e1b91e11e99e9917f11b113d641ae7194",
+      "derivedFrom": "image-escultura-sentada-byron",
+      "transform": "Pillow · WebP, lado máximo 720 px · authoring/finish.py"
+    },
+    {
+      "assetId": "image-delivery-vela-2",
+      "kind": "image",
+      "artworkIds": [
+        "vela-2"
+      ],
+      "pathOrDeliveryUrl": "public/museum/world/vela-2.webp",
+      "sourceUri": "repo:src/assets/images/Vela2 - Byron.jpg",
+      "rightsProfile": "inherited",
+      "status": "pending",
+      "sha256": "379ee4750befb3ca673a744d738d08a92372e45ed9398e5a770f821440e4a5e9",
+      "derivedFrom": "image-vela2-byron",
+      "transform": "Pillow · WebP, lado máximo 720 px · authoring/finish.py"
+    },
+    {
+      "assetId": "image-delivery-paisaje-nocturno",
+      "kind": "image",
+      "artworkIds": [
+        "paisaje-nocturno"
+      ],
+      "pathOrDeliveryUrl": "public/museum/world/paisaje-nocturno.webp",
+      "sourceUri": "repo:src/assets/images/Luz - Byron.jpg",
+      "rightsProfile": "inherited",
+      "status": "pending",
+      "sha256": "a0c2d8b54688cec612c7ef52cb5ce509e22422fdf2ac45b52bc6c5023b20f485",
+      "derivedFrom": "image-luz-byron",
+      "transform": "Pillow · WebP, lado máximo 720 px · authoring/finish.py"
+    },
+    {
+      "assetId": "image-delivery-galería-norte-1",
+      "kind": "image",
+      "artworkIds": [
+        "galería-norte-1"
+      ],
+      "pathOrDeliveryUrl": "public/museum/world/galería-norte-1.webp",
+      "sourceUri": "repo:src/assets/images/Mujeres - Byron.jpg",
+      "rightsProfile": "inherited",
+      "status": "pending",
+      "sha256": "c3c41be17e9b2c9f08a7daac6dcbdc71d4830f204af042feede2264c3387d153",
+      "derivedFrom": "image-mujeres-byron",
+      "transform": "Pillow · WebP, lado máximo 720 px · authoring/finish.py"
+    },
+    {
+      "assetId": "image-delivery-galería-norte-2",
+      "kind": "image",
+      "artworkIds": [
+        "galería-norte-2"
+      ],
+      "pathOrDeliveryUrl": "public/museum/world/galería-norte-2.webp",
+      "sourceUri": "repo:src/assets/images/Copas - Byron.jpg",
+      "rightsProfile": "inherited",
+      "status": "pending",
+      "sha256": "1bc3eaf27a1bc5becc335567d706d539c7f00576c9659f16e30d3b77995daa01",
+      "derivedFrom": "image-copas-byron",
+      "transform": "Pillow · WebP, lado máximo 720 px · authoring/finish.py"
+    },
+    {
+      "assetId": "image-delivery-galería-sur-1",
+      "kind": "image",
+      "artworkIds": [
+        "galería-sur-1"
+      ],
+      "pathOrDeliveryUrl": "public/museum/world/galería-sur-1.webp",
+      "sourceUri": "repo:src/assets/images/Compositoras - Byron.jpg",
+      "rightsProfile": "inherited",
+      "status": "pending",
+      "sha256": "510e0b7d85f652ab555d57edb57e62ae32a99416155a905907f4d93f876bc0f7",
+      "derivedFrom": "image-compositoras-byron",
+      "transform": "Pillow · WebP, lado máximo 720 px · authoring/finish.py"
+    },
+    {
+      "assetId": "image-delivery-galería-sur-2",
+      "kind": "image",
+      "artworkIds": [
+        "galería-sur-2"
+      ],
+      "pathOrDeliveryUrl": "public/museum/world/galería-sur-2.webp",
+      "sourceUri": "repo:src/assets/images/Violincello - Byron.jpg",
+      "rightsProfile": "inherited",
+      "status": "pending",
+      "sha256": "6a6968be583b4ff14fb09beccad0ec9bbd1217448fa5879a14e6aa0caa2fa06c",
+      "derivedFrom": "image-violincello-byron",
+      "transform": "Pillow · WebP, lado máximo 720 px · authoring/finish.py"
     }
   ]
 }

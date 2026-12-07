@@ -1,55 +1,216 @@
-import { useId } from 'react';
 import type { PerspectiveCamera } from 'three';
-import type { Place } from './navigation';
+import { artworkById } from '../editorial/collection';
+import { mosaicDepth, mosaicNearZ, mosaicWidth, poolDepth, poolWidth, poolZ, walkEndZ } from '../world/gardenPlan';
+import {
+    arc,
+    courtZ,
+    doorAngle,
+    entranceBays,
+    entranceGlassZ,
+    foyerBackZ,
+    gardens,
+    polar,
+    innerRadius,
+    outerBays,
+    rooms,
+    mounts,
+    tree,
+    portalWidth,
+    type Place,
+} from '../world/groundPlan';
+import { stops } from './navigation';
 
-export function FloorPlan({ camera, onGo }: { camera?: PerspectiveCamera; onGo: (place: Place) => void }) {
-    const id = useId();
-    const grid = id + '-tiles',
-        hatch = id + '-cut';
-    const jump = (event: React.MouseEvent, place: Place) => {
-        event.preventDefault();
-        onGo(place);
-    };
+const stopById = new Map(stops.map((stop) => [stop.id, stop]));
+export function stopForRoom(room: Place) {
+    return stopById.get(room)!;
+}
+
+type Props = {
+    camera?: PerspectiveCamera;
+    room: Place;
+    onGo: (place: Place) => void;
+    onArtwork: (id: string) => void;
+};
+export function FloorPlan({ camera, room, onGo, onArtwork }: Props) {
+    const destinations = [{ id: 'entry' as const, title: 'Vestíbulo' }, ...rooms];
+    function pin(x: number, z: number, n: number, active: boolean) {
+        return (
+            <g transform={`translate(${x} ${z})`} className={'visit__room-pin' + (active ? ' active' : '')}>
+                <circle r=".94" />
+                <text y=".38">{n}</text>
+            </g>
+        );
+    }
+    function link(id: Place, title: string, children: React.ReactNode) {
+        return (
+            <a
+                key={id}
+                href={'#' + id}
+                aria-label={'Ir a ' + title}
+                onClick={(e) => {
+                    e.preventDefault();
+                    onGo(id);
+                }}
+            >
+                {children}
+            </a>
+        );
+    }
     return (
-        <svg className="visit__plan" viewBox="-13 -21.5 26 32" aria-label="Plano de la planta baja">
-            <defs>
-                <pattern id={grid} width="1.2" height="1.2" patternUnits="userSpaceOnUse">
-                    <path d="M0 1.2V0h1.2" fill="none" stroke="#ac9272" strokeWidth=".04" />
-                </pattern>
-                <pattern id={hatch} width=".3" height=".3" patternUnits="userSpaceOnUse">
-                    <path d="M0 .3L.3 0" stroke="#ae9671" strokeWidth=".09" />
-                </pattern>
-            </defs>
-            <a href="#sala" aria-label="Ir a La figura humana" onClick={(e) => jump(e, 'gallery')}>
-                <path d="M-5.2 -19.55h10.4v12.3H-5.2z" fill={'url(#' + hatch + ')'} />
-                <rect x="-4.75" y="-19" width="9.5" height="11.5" />
-                <rect x="-4.75" y="-19" width="9.5" height="11.5" fill={'url(#' + grid + ')'} />
-                <path className="works" d="M-1.32 -18.85H1.32 M-4.6 -15.5v2.5 M4.6 -15.4v2.6" />
-                <rect className="bench" x="-.37" y="-15.7" width=".74" height="2.45" />
-                <text x="0" y="-10.7">
-                    Sala I
-                </text>
-            </a>
-            <a href="#vestibulo" aria-label="Ir al vestíbulo" onClick={(e) => jump(e, 'entry')}>
-                <circle cx="0" cy="0" r="8.45" fill={'url(#' + hatch + ')'} />
-                <circle cx="0" cy="0" r="8" />
-                <circle cx="0" cy="0" r="7.95" fill={'url(#' + grid + ')'} />
-                <circle className="skylight" cx="0" cy="0" r="4.2" />
-                <circle cx="-1.55" cy="-.25" r="1.6" className="tree" />
-                <path className="works" d="M-7.5 -2.6l-.35 1.9 M7.45 -2.8l-.7 -1.75" />
-                <text x="0" y="5.3">
-                    Vestíbulo
-                </text>
-            </a>
-            <path d="M-1.78 -8.6h3.56v1.52h-3.56z" className="door" />
-            <g transform="translate(9,-17)" className="compass">
-                <path d="M0 -1.2l-.36 1.1L0 -.32l.36.22z" />
-                <text y="1.5">N</text>
-            </g>
-            <g pointerEvents="none">
-                <circle cx={camera?.position.x} cy={camera?.position.z} r=".82" className="you-halo" />
-                <circle cx={camera?.position.x} cy={camera?.position.z} className="you" r=".36" />
-            </g>
-        </svg>
+        <>
+            <p className="visit__map-level">Planta baja</p>
+            <div className="visit__map-layout">
+                <figure className="visit__map-figure">
+                    <svg
+                        className="visit__plan"
+                        viewBox={camera && room === 'outside' ? `-19 -35 38 ${walkEndZ + 37}` : '-19 -35 38 44'}
+                        aria-label="Plano de planta baja"
+                    >
+                        {link(
+                            'outside',
+                            'Plaza de acceso',
+                            <g className="forecourt">
+                                <rect x="-9" y="8" width="18" height={walkEndZ - 8 + 0.5} className="forecourt" />
+                                <rect
+                                    x={-mosaicWidth / 2}
+                                    y={mosaicNearZ}
+                                    width={mosaicWidth}
+                                    height={mosaicDepth}
+                                    className="visit__mosaic"
+                                />
+                                <rect
+                                    x={-poolWidth / 2}
+                                    y={poolZ - poolDepth / 2}
+                                    width={poolWidth}
+                                    height={poolDepth}
+                                    className="skylight"
+                                />
+                            </g>,
+                        )}
+                        {gardens.map((g, i) => (
+                            <polygon key={i} className="tree" points={g.map((p) => p[0] + ',' + p[2]).join(' ')} />
+                        ))}
+                        {link(
+                            'entry',
+                            'Vestíbulo',
+                            <>
+                                <rect
+                                    x={-portalWidth / 2}
+                                    y={courtZ + 6}
+                                    width={portalWidth}
+                                    height={foyerBackZ - courtZ - 6}
+                                />
+                                <polygon
+                                    points={[
+                                        [entranceBays[0], foyerBackZ],
+                                        ...entranceBays.map((x) => [x, entranceGlassZ(x)]),
+                                        [entranceBays.at(-1), foyerBackZ],
+                                    ]
+                                        .map((p) => p.join(','))
+                                        .join(' ')}
+                                />
+                                <circle cx="0" cy={courtZ} r={innerRadius} />
+                                <circle className="skylight" cx="0" cy={courtZ} r={innerRadius * 0.49} />
+                                {Array.from({ length: 18 }, (_, i) => {
+                                    const edge = polar(innerRadius * 0.49, (i * Math.PI) / 9);
+                                    return (
+                                        <line
+                                            key={i}
+                                            className="visit__plan-rib"
+                                            x1={0}
+                                            y1={courtZ}
+                                            x2={edge[0]}
+                                            y2={edge[2]}
+                                        />
+                                    );
+                                })}
+                                <circle className="tree" cx={tree.x} cy={tree.z} r={tree.radius} />
+                                {pin(0, courtZ + 4.8, 1, room === 'entry')}
+                            </>,
+                        )}
+                        {rooms.map((r, i) => {
+                            const corners = [...outerBays(r), ...arc(innerRadius, r.end, r.start, 16)];
+                            const radius = 12.15;
+                            return link(
+                                r.id,
+                                r.title,
+                                <>
+                                    <polygon
+                                        className={'visit__plan-room' + (room === r.id ? ' current' : '')}
+                                        points={corners.map((p) => p[0] + ',' + p[2]).join(' ')}
+                                    />
+                                    <polyline
+                                        className="visit__plan-opening"
+                                        points={arc(innerRadius, r.angle - doorAngle, r.angle + doorAngle, 8)
+                                            .map((p) => p[0] + ',' + p[2])
+                                            .join(' ')}
+                                    />
+                                    <g
+                                        transform={`translate(${polar(13.6, r.angle)[0]} ${polar(13.6, r.angle)[2]}) rotate(${(-r.angle * 180) / Math.PI})`}
+                                    >
+                                        <rect className="bench" x="-1.16" y="-.31" width="2.32" height=".62" rx=".08" />
+                                    </g>
+                                    {pin(
+                                        radius * Math.sin(r.angle),
+                                        courtZ + radius * Math.cos(r.angle),
+                                        i + 2,
+                                        room === r.id,
+                                    )}
+                                </>,
+                            );
+                        })}
+                        {mounts.map((m) => (
+                            <circle
+                                key={m.id}
+                                className="visit__map-work"
+                                cx={m.position[0]}
+                                cy={m.position[2]}
+                                r=".18"
+                                pointerEvents="none"
+                            />
+                        ))}
+                        {camera && (
+                            <g pointerEvents="none">
+                                <circle cx={camera.position.x} cy={camera.position.z} r=".73" className="you-halo" />
+                                <circle cx={camera.position.x} cy={camera.position.z} r=".36" className="you" />
+                            </g>
+                        )}
+                    </svg>
+                    <figcaption>
+                        <i className="visit__legend-dot" />
+                        Tu ubicación · {stopForRoom(room).title}
+                    </figcaption>
+                </figure>
+                <div className="visit__map-rooms" aria-label="Destinos de planta baja">
+                    {destinations.map((s, i) => (
+                        <button
+                            key={s.id}
+                            onClick={() => onGo(s.id)}
+                            aria-current={s.id === room ? 'location' : undefined}
+                            aria-label={s.title}
+                        >
+                            <span aria-hidden="true">{i + 1}</span>
+                            {s.title}
+                        </button>
+                    ))}
+                    <button onClick={() => onGo('outside')}>Plaza de acceso</button>
+                </div>
+            </div>
+            <section className="visit__map-artworks" aria-label="Obras en exposición">
+                <h3>Obras en exposición</h3>
+                {rooms.map((r) => (
+                    <div key={r.id}>
+                        <h4>{r.title}</h4>
+                        <div className="visit__list">
+                            {r.works.map((id) => (
+                                <button key={id} onClick={() => onArtwork(id)}>
+                                    {artworkById.get(id)?.title}
+                                </button>
+                            ))}
+                        </div>
+                    </div>
+                ))}
+            </section>
+        </>
     );
 }

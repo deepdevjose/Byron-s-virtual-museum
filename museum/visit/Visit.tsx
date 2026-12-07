@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ACESFilmicToneMapping, PerspectiveCamera, Raycaster, Scene, Vector2, WebGLRenderer } from 'three';
-import { buildWorld, poses, roomAt, artworkStops } from '../world';
+import type { TimeMode } from '../world/daylight';
+import { buildWorld, poses, roomAt } from '../world';
 import { MuseumMark, VisitLoading } from '../editorial/VisitLoading';
 import { artworkById, assetUrl } from '../editorial/collection';
 import {
@@ -11,13 +12,33 @@ import {
     type Quality,
 } from '../diagnostics/gpu';
 import { Controls } from './Controls';
-import { FloorPlan } from './FloorPlan';
-import { placeCamera, sampleRoute, stops, type Place } from './navigation';
+import { FloorPlan, stopForRoom } from './FloorPlan';
+import { placeCamera, sampleRoute, stops, tourDuration, type Place } from './navigation';
 import './visit.css';
 
 type Props = { mode: 'free' | 'guided'; paused: boolean; onExit: () => void; onArtwork: (id: string) => void };
-type Drawer = 'map' | 'help' | 'diagnostics' | null;
-const names = { atrium: 'Vestíbulo', gallery: 'La figura humana' };
+type Drawer = 'map' | 'help' | 'settings' | 'diagnostics' | null;
+const timePreference = 'byron.visit.time';
+const timeLabels: Record<TimeMode, string> = { auto: 'Ciclo automático', day: 'Día', evening: 'Tarde', night: 'Noche' };
+function preferredTime(): TimeMode {
+    try {
+        const value = localStorage.getItem(timePreference);
+        if (value && Object.hasOwn(timeLabels, value)) return value as TimeMode;
+    } catch {
+        /* Storage is optional in a private browsing session. */
+    }
+    return 'auto';
+}
+function formatTime(seconds: number) {
+    const whole = Math.max(0, Math.floor(seconds));
+    return Math.floor(whole / 60) + ':' + String(whole % 60).padStart(2, '0');
+}
+function activeStop(progress: number) {
+    for (let i = stops.length - 1; i > 0; i--) {
+        if (progress >= stops[i].t) return i;
+    }
+    return 0;
+}
 const qualityModes: QualityMode[] = ['auto', 'high', 'balanced', 'light'];
 
 export default function Visit(props: Props) {
@@ -29,15 +50,19 @@ export default function Visit(props: Props) {
         camera: PerspectiveCamera;
         controls: Controls;
         scene: Scene;
+        previewTime: (mode: TimeMode) => void;
         diag: ReturnType<typeof startDiagnostics>;
     } | null>(null);
     const [attempt, retry] = useState(0);
     const [ready, setReady] = useState(false);
     const [error, setError] = useState(false);
     const [progress, setProgress] = useState(0);
-    const [room, setRoom] = useState<keyof typeof names>('atrium');
+    const [room, setRoom] = useState<Place>('outside');
+    const here = stopForRoom(room);
+    const [timeMode, setTimeMode] = useState<TimeMode>(preferredTime);
     const [drawer, setDrawer] = useState<Drawer>(null);
     const [current, setCurrent] = useState(0);
+    const [seconds, setSeconds] = useState(0);
     const [playing, setPlaying] = useState(
         () => props.mode === 'guided' && !matchMedia('(prefers-reduced-motion:reduce)').matches,
     );
@@ -48,8 +73,8 @@ export default function Visit(props: Props) {
     const [cut, setCut] = useState(false);
     const cutTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
     const travel = useRef(0);
-    const state = useRef({ props, drawer, playing });
-    state.current = { props, drawer, playing };
+    const state = useRef({ props, drawer, playing, timeMode });
+    state.current = { props, drawer, playing, timeMode };
 
     useEffect(() => {
         if (drawer) dialog.current?.showModal();
@@ -67,12 +92,19 @@ export default function Visit(props: Props) {
         let resize: ResizeObserver | undefined;
         const events = new AbortController();
         const scene = new Scene();
-        const camera = new PerspectiveCamera(60, 1, 0.06, 120);
+        const camera = new PerspectiveCamera(56, 1, 0.06, 120);
         const raycaster = new Raycaster();
         const pointer = new Vector2();
         const params = new URLSearchParams(location.search);
         let frameTime = 0,
             lastHover = 0;
+        document.addEventListener(
+            'visibilitychange',
+            () => {
+                frameTime = 0;
+            },
+            { signal: events.signal },
+        );
         const blocked = () =>
             state.current.drawer !== null || state.current.props.paused || document.hidden || contextLost;
         function hit(x: number, y: number) {
@@ -87,19 +119,22 @@ export default function Visit(props: Props) {
             setError(false);
             setReady(false);
             setProgress(0);
+            setCurrent(0);
+            setSeconds(0);
+            setHint(null);
             travel.current = 0;
-            // The high profile spends its GPU budget on polished stone and edge quality.
-            // Lower profiles keep the architectural light bake at the same exposure.
-            renderer = new WebGLRenderer({ ...rendererOptions, antialias: params.get('quality') === 'high' });
+            const forced = params.get('quality') as QualityMode;
+            const initial = qualityModes.includes(forced) ? forced : 'auto';
+            // Keep thin railings and foliage legible at desktop pixel densities.
+            const antialias = initial === 'high' || (initial !== 'light' && matchMedia('(pointer: fine)').matches);
+            renderer = new WebGLRenderer({ ...rendererOptions, antialias });
             renderer.toneMapping = ACESFilmicToneMapping;
             renderer.toneMappingExposure = 1;
             const canvas = renderer.domElement;
             canvas.setAttribute('aria-label', 'Vista del museo. Usa WASD para caminar y arrastra para mirar.');
             canvas.tabIndex = 0;
             host.append(canvas);
-            placeCamera(camera, poses.entry);
-            const forced = params.get('quality') as QualityMode;
-            const initial = qualityModes.includes(forced) ? forced : 'auto';
+            placeCamera(camera, params.get('benchmark') === '1' ? poses.entry : poses.outside);
             setMode(initial);
             let activeQuality: Quality = 'balanced';
             diag = startDiagnostics(renderer, {
@@ -136,6 +171,7 @@ export default function Visit(props: Props) {
                 return;
             }
             world.setQuality(activeQuality);
+            world.setTimeMode(state.current.timeMode);
             controls = new Controls(
                 canvas,
                 camera,
@@ -149,7 +185,17 @@ export default function Visit(props: Props) {
                 },
             );
             const device = diag;
-            runtime.current = { camera, controls, scene, diag };
+            runtime.current = {
+                camera,
+                controls,
+                scene,
+                diag,
+                previewTime(value) {
+                    world!.setTimeMode(value);
+                    renderer!.render(scene, camera);
+                },
+            };
+            world.updateView(camera.position.x, camera.position.z, camera.position.y);
             renderer.render(scene, camera);
             if (contextLost) return;
             device.markReady();
@@ -158,19 +204,24 @@ export default function Visit(props: Props) {
             const draw = (time: number) => {
                 if (stopped || contextLost) return;
                 raf = requestAnimationFrame(draw);
-                const dt = Math.min(0.05, Math.max(0, (time - frameTime) / 1000));
+                if (blocked()) {
+                    frameTime = 0;
+                    return;
+                }
+                const elapsed = frameTime ? Math.max(0, (time - frameTime) / 1000) : 0;
                 frameTime = time;
-                if (blocked()) return;
                 if (!device.beforeFrame(time)) {
                     if (state.current.props.mode === 'guided') {
                         if (state.current.playing) {
-                            travel.current = Math.min(1, travel.current + dt / 30);
+                            travel.current = Math.min(1, travel.current + Math.min(0.25, elapsed) / tourDuration);
                             sampleRoute(camera, travel.current);
                             if (travel.current >= 1) setPlaying(false);
                         }
-                        setCurrent(travel.current >= 1 ? 2 : travel.current >= 0.58 ? 1 : 0);
-                    } else controls?.update(dt);
+                        setCurrent(activeStop(travel.current));
+                        setSeconds(Math.floor(travel.current * tourDuration));
+                    } else controls?.update(Math.min(0.05, elapsed));
                 }
+                world!.updateView(camera.position.x, camera.position.z, camera.position.y, elapsed);
                 if (time - lastHover > 200) {
                     setRoom(roomAt(camera.position.x, camera.position.z));
                     setHint(hit(0, 0) ?? null);
@@ -215,12 +266,21 @@ export default function Visit(props: Props) {
         };
     }, [attempt, props.mode]);
 
+    function chooseTime(value: TimeMode) {
+        setTimeMode(value);
+        runtime.current?.previewTime(value);
+        try {
+            localStorage.setItem(timePreference, value);
+        } catch {
+            /* The choice still applies to this visit. */
+        }
+    }
     function closeDrawer() {
         setDrawer(null);
         requestAnimationFrame(() => returnFocus.current?.focus());
     }
     function openDrawer(which: Drawer) {
-        returnFocus.current = document.activeElement as HTMLElement;
+        if (!drawer) returnFocus.current = document.activeElement as HTMLElement;
         if (which === 'diagnostics') describe();
         runtime.current?.controls.reset();
         setDrawer(which);
@@ -233,6 +293,7 @@ export default function Visit(props: Props) {
         const r = runtime.current;
         if (!r) return;
         const stopIndex = stops.findIndex((s) => s.id === place);
+        if (stopIndex < 0) return;
         setPlaying(false);
         closeDrawer();
         r.controls.reset();
@@ -241,6 +302,7 @@ export default function Visit(props: Props) {
             placeCamera(r.camera, poses[place]);
             travel.current = stops[stopIndex].t;
             setCurrent(stopIndex);
+            setSeconds(Math.floor(travel.current * tourDuration));
             setRoom(roomAt(r.camera.position.x, r.camera.position.z));
             setCut(false);
         };
@@ -304,12 +366,13 @@ export default function Visit(props: Props) {
                         <div className="visit__location">
                             <MuseumMark />
                             <span>
-                                {room === 'atrium' ? 'Patio central' : 'Sala I'}
-                                <strong>{names[room]}</strong>
+                                {room === 'outside' ? 'Exterior' : 'Planta baja'}
+                                <strong>{here.title}</strong>
                             </span>
                         </div>
                         <nav aria-label="Controles de visita">
                             <button onClick={() => openDrawer('map')}>Plano</button>
+                            <button onClick={() => openDrawer('settings')}>Ajustes</button>
                             <button onClick={() => openDrawer('help')} aria-label="Ayuda de navegación">
                                 ?
                             </button>
@@ -354,7 +417,12 @@ export default function Visit(props: Props) {
                     )}
                     {props.mode === 'guided' && (
                         <div className="visit__tour">
-                            <small>Recorrido guiado · {current + 1} / 3</small>
+                            <small>
+                                Recorrido guiado · {current + 1} / {stops.length}{' '}
+                                <time>
+                                    {formatTime(seconds)} / {formatTime(tourDuration)}
+                                </time>
+                            </small>
                             <strong>{stops[current].detail}</strong>
                             <div>
                                 <button
@@ -374,7 +442,10 @@ export default function Visit(props: Props) {
                                 >
                                     {playing ? 'Pausar' : travel.current >= 1 ? 'Repetir' : 'Continuar'}
                                 </button>
-                                <button disabled={current === 2} onClick={() => go(stops[Math.min(2, current + 1)].id)}>
+                                <button
+                                    disabled={current === stops.length - 1}
+                                    onClick={() => go(stops[Math.min(stops.length - 1, current + 1)].id)}
+                                >
                                     Siguiente
                                 </button>
                             </div>
@@ -388,9 +459,15 @@ export default function Visit(props: Props) {
             <div className={'visit__fade' + (cut ? ' active' : '')} aria-hidden="true" />
             <dialog
                 ref={dialog}
-                className="visit__dialog"
+                className={'visit__dialog' + (drawer === 'map' ? ' visit__dialog--map' : '')}
                 aria-label={
-                    drawer === 'map' ? 'Plano del museo' : drawer === 'help' ? 'Navegación' : 'Diagnóstico gráfico'
+                    drawer === 'map'
+                        ? 'Plano del museo'
+                        : drawer === 'help'
+                          ? 'Navegación'
+                          : drawer === 'settings'
+                            ? 'Ajustes de visita'
+                            : 'Diagnóstico gráfico'
                 }
                 onCancel={(e) => {
                     e.preventDefault();
@@ -403,29 +480,33 @@ export default function Visit(props: Props) {
                 {drawer === 'map' && (
                     <>
                         <h2>Plano del museo</h2>
-                        <p>Planta baja</p>
-                        <FloorPlan camera={runtime.current?.camera} onGo={go} />
-                        <div className="visit__destinations">
-                            {stops.map((s) => (
-                                <button key={s.id} onClick={() => go(s.id)}>
-                                    {s.title} ↗
-                                </button>
-                            ))}
-                        </div>
-                        <h3>Obras en exposición</h3>
-                        <div className="visit__list">
-                            {Object.keys(artworkStops).map((id) => (
-                                <button
-                                    key={id}
-                                    onClick={() => {
-                                        closeDrawer();
-                                        props.onArtwork(id);
-                                    }}
-                                >
-                                    {artworkById.get(id)?.title}
-                                </button>
-                            ))}
-                        </div>
+                        <FloorPlan
+                            camera={runtime.current?.camera}
+                            room={room}
+                            onGo={go}
+                            onArtwork={(id) => {
+                                closeDrawer();
+                                props.onArtwork(id);
+                            }}
+                        />
+                    </>
+                )}
+                {drawer === 'settings' && (
+                    <>
+                        <h2>Ajustes de visita</h2>
+                        <label className="visit__setting">
+                            Momento del día
+                            <select value={timeMode} onChange={(e) => chooseTime(e.target.value as TimeMode)}>
+                                {Object.entries(timeLabels).map(([value, label]) => (
+                                    <option key={value} value={value}>
+                                        {label}
+                                    </option>
+                                ))}
+                            </select>
+                        </label>
+                        {timeMode === 'auto' && (
+                            <p className="visit__setting-note">Un día completo dura seis minutos de visita.</p>
+                        )}
                     </>
                 )}
                 {drawer === 'help' && (

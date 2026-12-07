@@ -1,9 +1,10 @@
-import { Matrix4, PlaneGeometry, ShaderMaterial, type Group } from 'three';
+import { CircleGeometry, Matrix4, ShaderMaterial, type Group } from 'three';
+import { courtZ, innerRadius } from './groundPlan';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 
 export type FloorQuality = 'high' | 'balanced' | 'light';
 
-// A single horizontal floor spans the two rooms. A small projected reflection
+// A circular reflector follows the court slab. A small projected reflection
 // captures only changing viewpoints; the underlying PBR floor retains its bake.
 const stoneShader = {
     name: 'Pulido de piedra',
@@ -40,6 +41,7 @@ const stoneShader = {
 
 export function polishedFloor(root: Group, hdrTargets: boolean) {
     let reflector: Reflector | null = null;
+    let dirty = true;
     const drop = () => {
         if (!reflector) return;
         root.remove(reflector);
@@ -53,7 +55,7 @@ export function polishedFloor(root: Group, hdrTargets: boolean) {
             return;
         }
         if (reflector) return;
-        const plane = new Reflector(new PlaneGeometry(16.1, 27.1), {
+        const plane = new Reflector(new CircleGeometry(innerRadius - 0.28, 80), {
             shader: stoneShader,
             textureWidth: 320,
             textureHeight: 192,
@@ -62,7 +64,7 @@ export function polishedFloor(root: Group, hdrTargets: boolean) {
         });
         plane.name = 'Reflejo del pavimento';
         plane.rotation.x = -Math.PI / 2;
-        plane.position.set(0, 0.004, -5.48);
+        plane.position.set(0, 0.004, courtZ);
         const mat = plane.material as ShaderMaterial;
         mat.transparent = true;
         mat.depthWrite = false;
@@ -71,9 +73,11 @@ export function polishedFloor(root: Group, hdrTargets: boolean) {
             lastProjection = new Matrix4();
         let lastTime = -Infinity;
         plane.onBeforeRender = (...args) => {
+            if (args[0].getRenderTarget()) return;
             const camera = args[2];
             if (performance.now() - lastTime < 65) return;
-            if (lastView.equals(camera.matrixWorld) && lastProjection.equals(camera.projectionMatrix)) return;
+            if (!dirty && lastView.equals(camera.matrixWorld) && lastProjection.equals(camera.projectionMatrix)) return;
+            dirty = false;
             lastView.copy(camera.matrixWorld);
             lastProjection.copy(camera.projectionMatrix);
             lastTime = performance.now();
@@ -82,5 +86,11 @@ export function polishedFloor(root: Group, hdrTargets: boolean) {
         reflector = plane;
         root.add(plane);
     };
-    return { setQuality, dispose: drop };
+    return {
+        setQuality,
+        invalidate: () => {
+            dirty = true;
+        },
+        dispose: drop,
+    };
 }

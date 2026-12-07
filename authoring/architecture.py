@@ -207,7 +207,7 @@ def planarUV(pts, cx, cy, w):
 # The continuous atlas regions are authored in Blender UV (bottom-left).
 # Floors and ceiling use planar projections; the perimeter wall unrolls.
 end = math.pi - GATE
-angles = [-math.pi + TAU * i / N for i in range(N + 1)] + [-end, end]
+angles = [-math.pi + TAU * i / N for i in range(N + 1)] + [-end, -GATE, GATE, end]
 angles = sorted(set(angles))
 for a, b in zip(angles, angles[1:]):
     pts = [(0, 0, 0), xyz(R, a, 0), xyz(R, b, 0)]
@@ -227,7 +227,7 @@ for a, b in zip(angles, angles[1:]):
         planarUV(pts, 0.22, 0.71, 0.02465),
         (0, -1, 0),
     )
-    if a < -end - 0.0001 or b > end + 0.0001:
+    if a < -end - 0.0001 or b > end + 0.0001 or -GATE < (a + b) / 2 < GATE:
         continue
     u0 = (a + end) / (2 * end)
     u1 = (b + end) / (2 * end)
@@ -261,13 +261,17 @@ plane(
 )
 for index, x in enumerate([-half, half]):
     y = 0.635 + index * 0.087
-    plane(
-        [(x, 0, endz), (x, 0, -edge), (x, gh, -edge), (x, gh, endz)],
-        "Gesso",
-        (0.508, y, 0.852, y + 0.074),
-        ((19 - edge) / 2.4, gh / 2.4),
-        (-x, 0, 0),
-    )
+    spans = [(endz, -edge, 0, gh)] if x < 0 else [
+        (endz, -13.3, 0, gh), (-10.3, -edge, 0, gh), (-13.3, -10.3, 3.35, gh)
+    ]
+    for za, zb, low, high in spans:
+        u = lambda z: 0.508 + (z - endz) / (-edge - endz) * 0.344
+        plane(
+            [(x, low, za), (x, low, zb), (x, high, zb), (x, high, za)],
+            "Gesso", (u(za), y + low / gh * .074, u(zb), y + high / gh * .074),
+            ((zb - za) / 2.4, (high - low) / 2.4), (-x, 0, 0),
+        )
+
 plane(
     [(-half, 0, endz), (half, 0, endz), (half, gh, endz), (-half, gh, endz)],
     "Gesso",
@@ -300,15 +304,19 @@ for yy, ht, depth, mat in [
     (5.48, 0.045, 0.12, "Bronzo"),
     (5.53, 0.27, 0.18, "Intonaco"),
 ]:
-    annulus(decor, 0, 0, [(R - depth, yy + ht), (R - depth, yy), (R, yy)], mat, -end, end)
+    for left, right in [(-end, -GATE), (GATE, end)]:
+        annulus(decor, 0, 0, [(R - depth, yy + ht), (R - depth, yy), (R, yy)], mat, left, right)
 for j in range(23):
     t = -end + (2 * end) * j / 22
+    if abs(t) < GATE:
+        continue
     box(decor, xyz(R - 0.018, t, 1.89), (0.013, 3.52, 0.027), "Bronzo", t)
     if j % 3 == 0:
         box(decor, xyz(R - 0.08, t, 2.79), (0.22, 5.57, 0.14), "Intonaco", t)
         box(decor, xyz(R - 0.151, t, 2.7), (0.018, 5.4, 0.016), "Bronzo", t)
 for h in [1.1, 2.25]:
-    annulus(decor, 0, 0, [(R - 0.007, h + 0.006), (R - 0.007, h - 0.006)], "Intonaco", -end, end)
+    for left, right in [(-end, -GATE), (GATE, end)]:
+        annulus(decor, 0, 0, [(R - 0.007, h + 0.006), (R - 0.007, h - 0.006)], "Intonaco", left, right)
 annulus(
     decor,
     0,
@@ -358,7 +366,8 @@ for x in [-jamb, jamb]:
 box(decor, (0, 3.62, -edge + 0.05), (2 * jamb + 0.15, 0.13, 0.4), "Bronzo")
 # Gallery cornices and lighting tracks.
 for x in [-half, half]:
-    box(decor, (x, 0.08, (-19 - edge) / 2), (0.07, 0.16, 19 - edge), "Bronzo")
+    for start, stop in ([(-19, -edge)] if x < 0 else [(-19, -13.3), (-10.3, -edge)]):
+        box(decor, (x, 0.08, (start + stop) / 2), (0.07, 0.16, stop - start), "Bronzo")
     box(decor, (x, 3.84, (-19 - edge) / 2), (0.14, 0.16, 19 - edge), "Intonaco")
 for x in [-2.9, 2.9]:
     box(decor, (x, 3.76, -13.4), (0.045, 0.055, 10.15), "Ferro")

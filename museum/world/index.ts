@@ -4,10 +4,10 @@ import {
     ClampToEdgeWrapping,
     DoubleSide,
     Group,
-    DirectionalLight,
+    Light,
+    PCFShadowMap,
     EquirectangularReflectionMapping,
     HalfFloatType,
-    HemisphereLight,
     LinearFilter,
     LinearSRGBColorSpace,
     LoadingManager,
@@ -24,6 +24,13 @@ import {
     type Scene,
     type WebGLRenderer,
 } from 'three';
+import catalogue from '../../src/data/artworks.json';
+import { createDaylight, type TimeMode } from './daylight';
+import { buildSculptureGarden } from './sculptureGarden';
+import { buildExterior } from './exterior';
+import { buildGroundFloor } from './groundFloor';
+import { mounts, rooms, polar, innerRadius, type Point } from './groundPlan';
+export { floorAt, poses, roomAt } from './groundPlan';
 import { polishedFloor, type FloorQuality } from './polishedFloor';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { EXRLoader } from 'three/addons/loaders/EXRLoader.js';
@@ -32,97 +39,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import transcoderScript from 'three/examples/jsm/libs/basis/basis_transcoder.js?url';
 import transcoderBinary from 'three/examples/jsm/libs/basis/basis_transcoder.wasm?url';
 
-type Point = [number, number, number];
-type Pose = { position: Point; target: Point };
-export const poses: Record<'entry' | 'threshold' | 'gallery', Pose> = {
-    entry: { position: [2.8, 1.65, 6.0], target: [-1.12, 2.72, -2.6] },
-    threshold: { position: [0, 1.65, -7.25], target: [0, 1.83, -17.8] },
-    gallery: { position: [2.52, 1.65, -9.3], target: [-1.32, 1.82, -16.38] },
-};
-
-export function roomAt(_x: number, z: number) {
-    return z < -7.75 ? 'gallery' : 'atrium';
-}
-
-function hitsBench(x: number, z: number, cx: number, cz: number, yaw: number, length: number) {
-    const dx = x - cx,
-        dz = z - cz;
-    const u = dx * Math.cos(yaw) - dz * Math.sin(yaw);
-    const v = dx * Math.sin(yaw) + dz * Math.cos(yaw);
-    return Math.abs(u) < length / 2 + 0.2 && Math.abs(v) < 0.52;
-}
-
-export function canWalk(x: number, z: number) {
-    const inside =
-        (x * x + z * z <= 7.7 ** 2 && z >= -7.5) ||
-        (Math.abs(x) <= 1.78 && z >= -8.25 && z <= -7.02) ||
-        (Math.abs(x) <= 4.44 && z <= -8.03 && z >= -18.6);
-    return (
-        inside &&
-        Math.hypot(x + 1.55, z + 0.25) > 1.72 &&
-        !hitsBench(x, z, 0, -14.5, Math.PI / 2, 2.45) &&
-        !hitsBench(x, z, -5.38, 2.9, -1.04, 2.5)
-    );
-}
-
 type Placement = { id: string; title: string; position: Point; yaw: number; width: number; height: number };
-const radial = (angle: number, height: number, radius = 7.83): Point => [
-    Math.sin(angle) * radius,
-    height,
-    Math.cos(angle) * radius,
-];
-const placements: Placement[] = [
-    {
-        id: 'amanecer',
-        title: 'Amanecer',
-        position: radial(-1.79, 2.02),
-        yaw: Math.PI - 1.79,
-        width: 2.55,
-        height: (2.55 * 1105) / 1500,
-    },
-    {
-        id: 'maquillaje',
-        title: 'Maquillaje',
-        position: radial(2.02, 1.97),
-        yaw: Math.PI + 2.02,
-        width: 1.56,
-        height: (1.56 * 1000) / 783,
-    },
-    {
-        id: 'veladoras',
-        title: 'Velitas',
-        position: [0, 1.98, -18.89],
-        yaw: 0,
-        width: 2.65,
-        height: (2.65 * 1391) / 1600,
-    },
-    {
-        id: 'mujeres',
-        title: 'Mujeres',
-        position: [-4.62, 1.92, -14.25],
-        yaw: Math.PI / 2,
-        width: 2.38,
-        height: (2.38 * 769) / 1000,
-    },
-    {
-        id: 'compositoras',
-        title: 'Compositoras',
-        position: [4.62, 1.94, -14.1],
-        yaw: -Math.PI / 2,
-        width: 2.65,
-        height: 2.65 * 0.588,
-    },
-];
-export const artworkStops: Record<string, Pose> = Object.fromEntries(
-    placements.map((p) => [
-        p.id,
-        {
-            position: [p.position[0] + 3 * Math.sin(p.yaw), 1.65, p.position[2] + 3 * Math.cos(p.yaw)] as Point,
-            target: p.position,
-        },
-    ]),
-);
-
 const base = import.meta.env.BASE_URL + 'museum/world/';
 function lettering(
     lines: { text: string; font: string; y: number; color?: string }[],
@@ -157,28 +74,29 @@ function lettering(
 }
 
 function addArchitectureLabels(root: Group) {
-    const a = 2.67;
-    const name = lettering(
+    const inscription = lettering(
         [
-            { text: 'MUSEO VIRTUAL', font: '500 35px sans-serif', y: 65 },
-            { text: 'Byron', font: '143px Georgia, serif', y: 237 },
-            { text: 'Gálvez', font: '143px Georgia, serif', y: 383 },
-            { text: 'Luz, cuerpo y memoria', font: 'italic 42px Georgia, serif', y: 482 },
+            { text: 'MUSEO VIRTUAL', font: '500 36px sans-serif', y: 72 },
+            { text: 'Byron Gálvez', font: '134px Georgia, serif', y: 246 },
+            { text: '1941 — 2009', font: '46px Georgia, serif', y: 325 },
         ],
-        2.96,
-        1.65,
-    );
-    name.position.fromArray(radial(a, 2.15, 7.78));
-    name.rotation.y = a + Math.PI;
-    root.add(name);
-    const entrance = lettering(
-        [{ text: 'LA FIGURA HUMANA', font: '500 70px sans-serif', y: 91 }],
-        2.42,
-        0.31,
+        3.4,
+        1.3,
         'center',
     );
-    entrance.position.set(0, 4.04, -7.65);
-    root.add(entrance);
+    inscription.position.fromArray(polar(innerRadius - 0.22, Math.PI, 2.4));
+    root.add(inscription);
+    for (const room of rooms) {
+        const sign = lettering(
+            [{ text: room.title.toLocaleUpperCase('es'), font: '54px Georgia, serif', y: 86, color: '#34271c' }],
+            3.1,
+            0.34,
+            'center',
+        );
+        sign.position.fromArray(polar(innerRadius - 0.18, room.angle, 3.78));
+        sign.rotation.y = room.angle + Math.PI;
+        root.add(sign);
+    }
 }
 
 function hangWork(p: Placement, texture: Texture) {
@@ -215,33 +133,13 @@ function hangWork(p: Placement, texture: Texture) {
     return { group, target: canvas };
 }
 
-// A sky panorama only visible through the glazing. The vertical gradient follows
-// viewing elevation, with light haze near the horizon and a clear crown.
-function makeSky() {
-    const c = document.createElement('canvas');
-    c.width = 256;
-    c.height = 128;
-    const ctx = c.getContext('2d')!;
-    const grad = ctx.createLinearGradient(0, 0, 0, 128);
-    grad.addColorStop(0, '#8cbedf');
-    grad.addColorStop(0.3, '#bddbed');
-    grad.addColorStop(0.51, '#e7ecdf');
-    grad.addColorStop(1, '#a09479');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, 256, 128);
-    const sun = ctx.createRadialGradient(155, 24, 0, 155, 24, 53);
-    sun.addColorStop(0, 'rgba(255,250,219,.97)');
-    sun.addColorStop(0.06, 'rgba(255,247,217,.72)');
-    sun.addColorStop(1, 'rgba(255,250,220,0)');
-    ctx.fillStyle = sun;
-    ctx.fillRect(0, 0, 256, 128);
-    const sky = new CanvasTexture(c);
-    sky.colorSpace = SRGBColorSpace;
-    sky.mapping = EquirectangularReflectionMapping;
-    return sky;
-}
-
-export type MuseumWorld = { targets: Object3D[]; setQuality: (quality: FloorQuality) => void; dispose: () => void };
+export type MuseumWorld = {
+    updateView: (x: number, z: number, eyeY: number, elapsed?: number) => void;
+    setTimeMode: (mode: TimeMode) => void;
+    targets: Object3D[];
+    setQuality: (quality: FloorQuality) => void;
+    dispose: () => void;
+};
 export async function buildWorld(
     scene: Scene,
     renderer: WebGLRenderer,
@@ -249,7 +147,7 @@ export async function buildWorld(
 ): Promise<MuseumWorld> {
     const root = new Group(),
         targets: Object3D[] = [];
-    const originals = scene.background;
+    let daylight: ReturnType<typeof createDaylight> | undefined;
     const manager = new LoadingManager();
     manager.setURLModifier((url) =>
         url.endsWith('basis_transcoder.js')
@@ -269,12 +167,16 @@ export async function buildWorld(
     const hdrTargets =
         renderer.extensions.has('EXT_color_buffer_float') || renderer.extensions.has('EXT_color_buffer_half_float');
     const reflection = polishedFloor(root, hdrTargets);
+    let disposed = false;
     const dispose = () => {
+        disposed = true;
         reflection.dispose();
         scene.remove(root);
-        scene.background = originals;
+        daylight?.dispose();
         root.traverse((object) => {
             if (!(object instanceof Mesh)) return;
+            if ('isInstancedMesh' in object && 'dispose' in object && typeof object.dispose === 'function')
+                object.dispose();
             object.geometry.dispose();
             const materials = Array.isArray(object.material) ? object.material : [object.material];
             for (const m of materials) {
@@ -301,7 +203,7 @@ export async function buildWorld(
     };
     let completed = 0;
     const count = <T>(v: T): T => {
-        onProgress(++completed / 11);
+        onProgress(++completed / 6);
         return v;
     };
     const hdr = new EXRLoader().setDataType(HalfFloatType);
@@ -328,16 +230,10 @@ export async function buildWorld(
                 .then(count),
             loadSurface('travertine').then(count),
             loadSurface('stone-floor').then(count),
-            ...placements.map((p) =>
-                fallback
-                    .loadAsync(base + p.id + '.webp')
-                    .then(remember)
-                    .then(count),
-            ),
         ] as const;
         const result = await Promise.allSettled(jobs);
         for (const item of result) if (item.status === 'rejected') throw item.reason;
-        const [model, atlas, atriumProbe, galleryProbe, stone, floor, ...paintings] = await Promise.all(jobs);
+        const [model, atlas, atriumProbe, galleryProbe, stone, floor] = await Promise.all(jobs);
         atlas.colorSpace = LinearSRGBColorSpace;
         atlas.channel = 1;
         atlas.flipY = false;
@@ -347,7 +243,7 @@ export async function buildWorld(
             probe.mapping = EquirectangularReflectionMapping;
             probe.colorSpace = LinearSRGBColorSpace;
         }
-        let bakedSurfaces = 0;
+        const baked = new Set<MeshStandardMaterial>();
         model.traverse((obj) => {
             if (!(obj instanceof Mesh) || !(obj.material instanceof MeshStandardMaterial)) return;
             const mat = obj.material;
@@ -355,7 +251,7 @@ export async function buildWorld(
             mat.envMap = hdrTargets ? (inGallery ? galleryProbe : atriumProbe) : null;
             mat.envMapIntensity = 0.85;
             if (obj.geometry.hasAttribute('uv1')) {
-                bakedSurfaces++;
+                baked.add(mat);
                 const isFloor = mat.name.startsWith('Pavimento');
                 mat.lightMap = atlas;
                 mat.lightMapIntensity = 4.9;
@@ -393,21 +289,99 @@ export async function buildWorld(
             if (mat.name === 'Intonaco') mat.map = stone;
             mat.needsUpdate = true;
         });
-        if (bakedSurfaces !== 6) throw new Error('El atlas de iluminación no corresponde a la arquitectura.');
-        for (const [i, p] of placements.entries()) {
-            const work = hangWork(p, paintings[i]);
-            root.add(work.group);
-            targets.push(work.target);
+        if (baked.size !== 6) throw new Error('El atlas de iluminación no corresponde a la arquitectura.');
+        const exterior = buildExterior();
+        const interior = buildGroundFloor(model);
+        root.add(exterior, interior);
+        const garden = await buildSculptureGarden(stone, renderer.capabilities.getMaxAnisotropy());
+        root.add(garden);
+        for (const mesh of interior.children) {
+            if (mesh instanceof Mesh && ['Pietra', 'Gesso'].includes(mesh.material.name)) targets.push(mesh);
+        }
+        const pending = new Set<string>();
+        const retryAfter = new Map<string, number>();
+        const records = new Map(catalogue.map((item) => [item.id, item]));
+        async function loadMount(mount: (typeof mounts)[number]) {
+            const record = records.get(mount.id)!;
+            pending.add(mount.id);
+            try {
+                const texture = await fallback
+                    .loadAsync(base + mount.id + '.webp')
+                    .catch(() => fallback.loadAsync(import.meta.env.BASE_URL + record.image.slice(2)));
+                if (disposed) {
+                    texture.dispose();
+                    return;
+                }
+                remember(texture);
+                const aspect = texture.image.width / texture.image.height;
+                const width = Math.min(mount.maxWidth, mount.maxHeight * aspect);
+                const work = hangWork({ ...mount, title: record.title, width, height: width / aspect }, texture);
+                interior.add(work.group);
+                targets.push(work.target);
+            } catch {
+                retryAfter.set(mount.id, performance.now() + 15000);
+                pending.delete(mount.id);
+            }
+        }
+        const sky = createDaylight(scene);
+        daylight = sky;
+        const accentLights: Light[] = [];
+        const emitters = new Set<MeshStandardMaterial>();
+        root.traverse((object) => {
+            if (object instanceof Light && typeof object.userData.nightGlow === 'number') accentLights.push(object);
+            if (!(object instanceof Mesh)) return;
+            for (const material of Array.isArray(object.material) ? object.material : [object.material]) {
+                if (material instanceof MeshStandardMaterial && typeof material.userData.nightGlow === 'number')
+                    emitters.add(material);
+            }
+        });
+        let previousNight = -1;
+        function updateLighting(elapsed: number) {
+            sky.update(elapsed);
+            const night = sky.nightAmount;
+            if (Math.abs(night - previousNight) < 0.001) return;
+            previousNight = night;
+            for (const light of accentLights) {
+                const day = light.userData.dayGlow ?? 0;
+                light.intensity = day + (light.userData.nightGlow - day) * night;
+            }
+            for (const material of emitters) {
+                const day = material.userData.dayGlow ?? 0.12;
+                material.emissiveIntensity = day + (material.userData.nightGlow - day) * night;
+            }
+            for (const material of baked) {
+                // The galleries have their own track lighting. Most of the court's
+                // baked irradiance is daylight coming through the oculus.
+                const gallery = ['Gesso', 'PavimentoSala', 'CieloSala'].includes(material.name);
+                material.lightMapIntensity = 4.9 * (1 - night * (gallery ? 0.2 : 0.86));
+                material.envMapIntensity = 0.85 * (1 - night * (gallery ? 0.27 : 0.84));
+            }
+            reflection.invalidate();
+        }
+        function setTimeMode(mode: TimeMode) {
+            sky.setMode(mode);
+            previousNight = -1;
+            updateLighting(0);
+        }
+        function updateView(x: number, z: number, eyeY: number, elapsed = 0) {
+            updateLighting(elapsed);
+
+            for (const mount of mounts) {
+                if (pending.has(mount.id) || Math.abs(mount.position[1] - eyeY) > 3) continue;
+                if (Math.hypot(x - mount.position[0], z - mount.position[2]) > 20) continue;
+                if ((retryAfter.get(mount.id) ?? 0) <= performance.now()) void loadMount(mount);
+            }
         }
         addArchitectureLabels(root);
-        const key = new DirectionalLight('#fff0ca', 2.3);
-        key.position.set(-5, 12, 5);
-        root.add(key, new HemisphereLight('#d3e9f8', '#b7a485', 0.83));
-        const sky = makeSky();
-        remember(sky);
-        scene.background = sky;
+        function setQuality(quality: FloorQuality) {
+            renderer.shadowMap.type = PCFShadowMap;
+            renderer.shadowMap.enabled = quality !== 'light';
+            renderer.shadowMap.needsUpdate = true;
+            reflection.setQuality(quality);
+        }
         scene.add(root);
-        return { targets, setQuality: reflection.setQuality, dispose };
+        updateLighting(0);
+        return { targets, updateView, setTimeMode, setQuality, dispose };
     } catch (error) {
         dispose();
         throw error;

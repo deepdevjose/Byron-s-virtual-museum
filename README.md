@@ -1,6 +1,6 @@
 # Museo Virtual Byron Gálvez
 
-Visita en español dedicada a la pintura de Byron Gálvez. La portada presenta _Velitas_ y da acceso al catálogo de 29 fichas, a la exploración libre y al recorrido guiado. El primer espacio navegable enlaza un patio con tragaluz y una sala dedicada a la figura humana.
+Visita en español dedicada a la pintura de Byron Gálvez. La portada presenta _Velitas_ y da acceso al catálogo de 29 fichas, a la exploración libre y al recorrido guiado. La plaza da paso a una planta baja con un patio central bajo el tragaluz y seis salas a su alrededor. Desde el plano se puede saltar a cada sala y consultar sus obras.
 
 ## Abrir la vista previa local
 
@@ -20,12 +20,14 @@ npm run preview -- --port 4173
 
 Abrir **http://127.0.0.1:4173/**. La compilación de revisión contiene medios de la colección para evaluación local. El manifiesto y la verificación `npm run build:release` controlan la preparación de una distribución pública. [Procedencia de los recursos](content/asset-provenance.json) · [Aviso de derechos](NOTICE.md).
 
-La calidad automática ajusta la resolución durante la visita. Para revisar el acabado del suelo con reflejos y suavizado al iniciar, abrir **http://127.0.0.1:4173/?quality=high**. [Captura del vestíbulo](docs/review/vestibulo.jpg) · [Umbral](docs/review/umbral.jpg) · [Primera sala](docs/review/sala.jpg).
+La calidad automática ajusta la resolución durante la visita. Para revisar el acabado del suelo con reflejos y suavizado al iniciar, abrir **http://127.0.0.1:4173/?quality=high**. Las capturas históricas y las mediciones de la primera sala corresponden al prototipo anterior.
 
 ## Durante la visita
 
 - Caminar con WASD o las flechas. Arrastrar para mirar o hacer doble clic para capturar el puntero. Escape libera el puntero.
 - En móvil, usar el círculo para caminar y arrastrar en el espacio libre para mirar.
+- Desde el vestíbulo, mirar hacia la plaza para ver el _Mosaico Homenaje a la Mujer_ y el jardín de esculturas.
+- En **Ajustes → Momento del día** se puede elegir Día, Tarde, Noche o el ciclo automático de seis minutos. El navegador recuerda la elección.
 - Seleccionar una pintura para abrir su ficha. El plano también permite elegir una sala o consultar sus obras con teclado.
 - El recorrido guiado se puede pausar, avanzar o volver a empezar. El ajuste de movimiento reducido inicia la visita guiada en pausa.
 - En **Ayuda de navegación → Diagnóstico gráfico** se puede ver el backend, consultar el perfil y descargar el informe de la visita.

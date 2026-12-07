@@ -13,65 +13,26 @@ import {
     Mesh,
     MeshBasicMaterial,
     MeshStandardMaterial,
+    MeshPhysicalMaterial,
+    SpotLight,
     PlaneGeometry,
     Quaternion,
     RepeatWrapping,
     Shape,
-    SRGBColorSpace,
+    ShaderMaterial,
     Vector3,
 } from 'three';
+import { Reflector } from 'three/addons/objects/Reflector.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+
+import { bark, canvasMap, limestone, seeded, timber } from './exteriorMaterials';
+import { gardenExtension, walkEndZ } from './gardenPlan';
+import { entranceBays, entranceGlassZ } from './groundPlan';
 
 type Point = [number, number];
 const up = new Vector3(0, 1, 0);
-
-function seeded(seed: number) {
-    return () => {
-        seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
-        return seed / 4294967296;
-    };
-}
-
-function canvasMap(width: number, height: number, paint: (ctx: CanvasRenderingContext2D) => void) {
-    const canvas = document.createElement('canvas');
-    canvas.width = width;
-    canvas.height = height;
-    const ctx = canvas.getContext('2d')!;
-    paint(ctx);
-    const map = new CanvasTexture(canvas);
-    map.colorSpace = SRGBColorSpace;
-    map.anisotropy = 4;
-    return map;
-}
-
-// Repeatable mineral grain, soft variation and tiny sediment pockets at meter scale.
-function limestone() {
-    const random = seeded(1941);
-    const texture = canvasMap(256, 256, (ctx) => {
-        const image = ctx.createImageData(256, 256);
-        for (let y = 0; y < 256; y++) {
-            for (let x = 0; x < 256; x++) {
-                const i = (y * 256 + x) * 4;
-                const grain = (random() - 0.5) * 11;
-                const bed =
-                    2.7 * Math.sin((y * Math.PI) / 32 + Math.sin((x * Math.PI) / 128)) +
-                    1.8 * Math.sin(((x + y) * Math.PI) / 64);
-                image.data[i] = 211 + grain + bed;
-                image.data[i + 1] = 197 + grain + bed;
-                image.data[i + 2] = 172 + grain + bed;
-                image.data[i + 3] = 255;
-            }
-        }
-        ctx.putImageData(image, 0, 0);
-        for (let i = 0; i < 1600; i++) {
-            ctx.fillStyle = i % 4 ? 'rgba(100,85,68,.12)' : 'rgba(255,247,221,.55)';
-            ctx.fillRect(random() * 256, random() * 256, 0.6 + random() * 2, 0.4 + random());
-        }
-    });
-    texture.wrapS = texture.wrapT = RepeatWrapping;
-    texture.repeat.set(0.63, 0.63);
-    return texture;
-}
+// Leave the first column and the return of the garden arcade clear.
+const streetBedEndZ = 35.35 + gardenExtension;
 
 function signage() {
     const map = canvasMap(1536, 384, (ctx) => {
@@ -88,38 +49,27 @@ function signage() {
             ctx.fillText(label, 768, y);
         }
     });
-    return new MeshBasicMaterial({
+    return new MeshStandardMaterial({
         map,
-        transparent: true,
-        depthWrite: false,
+        alphaTest: 0.24,
+        roughness: 0.54,
         polygonOffset: true,
         polygonOffsetFactor: -2,
     });
 }
 
-function reflectedGarden() {
-    // Peripheral panes have a static reflection of the gardens across the forecourt.
-    // The open central portal exposes the actual 3D atrium as visitors approach.
-    const random = seeded(2009);
-    const map = canvasMap(768, 384, (ctx) => {
-        const sky = ctx.createLinearGradient(0, 0, 0, 384);
-        sky.addColorStop(0, '#96b5bf');
-        sky.addColorStop(0.48, '#aabbad');
-        sky.addColorStop(0.65, '#617460');
-        sky.addColorStop(1, '#615f4e');
-        ctx.fillStyle = sky;
-        ctx.fillRect(0, 0, 768, 384);
-        for (let i = 0; i < 550; i++) {
-            const x = random() * 768;
-            const base = 205 - 38 * Math.cos(x / 71) - 14 * Math.sin(x / 20);
-            const y = base + random() * 120;
-            ctx.fillStyle = i % 4 ? 'rgba(36,54,45,.20)' : 'rgba(94,104,70,.42)';
-            ctx.beginPath();
-            ctx.ellipse(x, y, 4 + random() * 19, 2 + random() * 11, 0, 0, Math.PI * 2);
-            ctx.fill();
-        }
+function lamp(name: string, color: string, day: number, night: number) {
+    const material = new MeshStandardMaterial({
+        color: '#fff1cf',
+        emissive: color,
+        emissiveIntensity: day,
+        roughness: 0.3,
     });
-    return new MeshBasicMaterial({ map, transparent: true, opacity: 0.62, depthWrite: false, side: DoubleSide });
+    material.name = name;
+    material.userData.castShadow = false;
+    material.userData.dayGlow = day;
+    material.userData.nightGlow = night;
+    return material;
 }
 
 function arc(rx: number, rz: number, start: number, end: number, segments = 50, cz = 0): Point[] {
@@ -189,6 +139,8 @@ class Masonry {
             const merged = mergeGeometries(geometries)!;
             const mesh = new Mesh(merged, mat);
             mesh.name = mat.name;
+            mesh.receiveShadow = !mat.transparent;
+            mesh.castShadow = !mat.transparent && mat.userData.castShadow !== false;
             group.add(mesh);
             geometries.forEach((g) => g.dispose());
         }
@@ -197,16 +149,23 @@ class Masonry {
 }
 
 function mineral(name: string, color: string, map?: CanvasTexture) {
-    const mat = new MeshStandardMaterial({ color, map, roughness: 0.84 });
+    const mat = new MeshStandardMaterial({ color, map: map ?? null, roughness: 0.84 });
     mat.name = name;
     return mat;
 }
 
 function curvedEntrance(bank: Masonry, group: Group, stone: CanvasTexture) {
-    const warm = mineral('Caliza cortada', '#e7dfcc', stone);
+    const warm = mineral('Caliza cortada', '#faf4e8', stone);
+    warm.bumpMap = stone;
+    warm.bumpScale = 0.014;
     const light = mineral('Canto de cantera', '#fff4db', stone);
-    const ash = mineral('Sombra bajo marquesina', '#bcaf94', stone);
-    const dark = mineral('Juntas rehundidas', '#706c5d', stone);
+    const ash = mineral('Tambor de travertino', '#f6ebdc', stone);
+    ash.bumpMap = stone;
+    ash.bumpScale = 0.012;
+    const oak = mineral('Lamas de roble del porche', '#f9ead6', timber());
+    oak.roughness = 0.59;
+    const downlight = lamp('Focos empotrados', '#ffd9a1', 0.85, 4);
+    const dark = mineral('Juntas rehundidas', '#aaa191', stone);
     const bronze = mineral('Carpintería bronce', '#514d40');
     bronze.roughness = 0.48;
     bronze.metalness = 0.38;
@@ -215,7 +174,7 @@ function curvedEntrance(bank: Masonry, group: Group, stone: CanvasTexture) {
         ...arc(rx, rz, -radius, radius),
         ...arc(ix, iz, radius, -radius),
     ];
-    bank.add(ash, wedge(ring(10.85, 11.43, 8.08, 5.85), 6.07, 6.14));
+    bank.add(oak, wedge(ring(10.85, 11.43, 8.08, 5.85), 6.07, 6.14));
     bank.add(warm, wedge(ring(10.85, 11.43, 8.08, 5.85), 6.14, 6.82));
     bank.add(light, wedge(ring(10.88, 11.46, 8.05, 5.82), 6.8, 6.85));
     for (let i = -10; i <= 10; i++) {
@@ -223,6 +182,13 @@ function curvedEntrance(bank: Masonry, group: Group, stone: CanvasTexture) {
         const point = (rx: number, rz: number, y: number) => new Vector3(rx * Math.sin(a), y, rz * Math.cos(a));
         bank.bar(dark, point(10.83, 11.42, 6.12), point(10.83, 11.42, 6.81), 0.014, 0.014, 5);
         bank.bar(dark, point(10.8, 11.39, 6.069), point(8.1, 5.9, 6.069), 0.012, 0.012, 5);
+    }
+    for (let i = -5; i <= 5; i++) {
+        const a = i * 0.225,
+            x = 9.5 * Math.sin(a),
+            z = 10.24 * Math.cos(a);
+        bank.bar(bronze, new Vector3(x, 6.047, z), new Vector3(x, 6.071, z), 0.11, 0.11, 20);
+        bank.bar(downlight, new Vector3(x, 6.042, z), new Vector3(x, 6.048, z), 0.072, 0.072, 20);
     }
     // Continuous structural columns, circular formwork lips and recessed footings.
     for (const [x, z, r] of [
@@ -237,69 +203,142 @@ function curvedEntrance(bank: Masonry, group: Group, stone: CanvasTexture) {
         }
     }
     // Slightly faceted, full-height screen with a permanent double doorway.
-    const glass = reflectedGarden();
-    const windowZ = (x: number) => 8.58 - 0.055 * x * x;
-    const bays = [-6.45, -5.21, -4.02, -2.88, -1.75, 0, 1.75, 2.88, 4.02, 5.21, 6.45];
-    for (let i = 0; i < bays.length - 1; i++) {
-        const a = bays[i],
-            b = bays[i + 1],
-            za = windowZ(a),
-            zb = windowZ(b);
+    const glass = new MeshPhysicalMaterial({
+        name: 'Vidrio de bajo contenido en hierro',
+        color: '#adc0ba',
+        roughness: 0.09,
+        metalness: 0.16,
+        clearcoat: 1,
+        clearcoatRoughness: 0.12,
+        transparent: true,
+        opacity: 0.085,
+        depthWrite: false,
+        side: DoubleSide,
+    });
+    glass.forceSinglePass = true;
+    const uplight = lamp('Bañadores de las columnas', '#ffd18c', 0.55, 3);
+    for (const x of [-5.08, 5.08]) {
+        bank.bar(bronze, new Vector3(x, 0.006, 9.19), new Vector3(x, 0.025, 9.19), 0.14, 0.14, 16);
+        bank.bar(uplight, new Vector3(x, 0.026, 9.19), new Vector3(x, 0.031, 9.19), 0.105, 0.105, 16);
+        const wash = new SpotLight('#ffcf98', 6, 8, 0.54, 0.84, 2);
+        wash.position.set(x, 0.07, 9.19);
+        wash.target.position.set(x, 4.1, 8.05);
+        wash.userData.dayGlow = 6;
+        wash.userData.nightGlow = 52;
+        group.add(wash, wash.target);
+    }
+    const panes: BufferGeometry[] = [];
+    for (let i = 0; i < entranceBays.length - 1; i++) {
+        const a = entranceBays[i],
+            b = entranceBays[i + 1],
+            za = entranceGlassZ(a),
+            zb = entranceGlassZ(b);
         const angle = -Math.atan2(zb - za, b - a);
         const width = Math.hypot(b - a, zb - za);
         const door = a >= -1.75 && b <= 1.75;
         const bottom = door ? 2.77 : 0.05;
         const top = 6.06;
         const pane = new PlaneGeometry(width, top - bottom);
-        const uv = pane.getAttribute('uv');
-        for (let j = 0; j < uv.count; j++) {
-            uv.setXY(j, (a + uv.getX(j) * (b - a) + 6.45) / 12.9, (bottom + uv.getY(j) * (top - bottom)) / top);
-        }
         pane.rotateY(angle).translate((a + b) / 2, (top + bottom) / 2, (za + zb) / 2);
+        panes.push(pane.clone().translate(0, 0, -entranceGlassZ(0)));
         bank.add(glass, pane, false);
         for (const y of door ? [2.78, 4.55, 6.02] : [0.08, 2.78, 4.55, 6.02]) {
             bank.box(bronze, (a + b) / 2, y, (za + zb) / 2 + 0.035, width, 0.075, 0.13, angle);
         }
     }
-    for (const x of bays) {
+    const glazing = mergeGeometries(panes)!;
+    panes.forEach((p) => p.dispose());
+    group.add(gardenReflection(glazing));
+    for (const x of entranceBays) {
         const bottom = x === 0 ? 2.78 : -0.04;
-        bank.box(bronze, x, (6.12 + bottom) / 2, windowZ(x) + 0.04, 0.09, 6.12 - bottom, 0.14);
+        bank.box(bronze, x, (6.12 + bottom) / 2, entranceGlassZ(x) + 0.04, 0.09, 6.12 - bottom, 0.14);
     }
     // Twin lateral volumes follow the same radius vocabulary as the atrium.
     const wingZ = (x: number) => 6.5 + 1.45 * Math.sin((x - 6.3) * 0.24);
+    // Built-in wash lights along the planter face. A second UV set keeps their
+    // footprint on the stone independent of the metre-scaled limestone grain.
+    const wall = warm.clone();
+    wall.name = 'Cantera iluminada de las alas';
+    wall.emissiveMap = canvasMap(384, 128, (ctx) => {
+        const pixels = ctx.createImageData(384, 128);
+        for (let y = 0; y < 128; y++) {
+            const height = 4.58 - (y / 127) * 5.38;
+            const spread = 0.22 + Math.max(0, height + 0.45) * 0.46;
+            for (let x = 0; x < 384; x++) {
+                const offset = 5.85 + (x / 383) * 15.81;
+                let light = 0;
+                for (const spot of [8.7, 12.1, 15.7, 19.5]) light += Math.exp(-1.4 * ((offset - spot) / spread) ** 2);
+                const v = Math.round(255 * Math.min(1, light / (1 + 0.33 * Math.max(0, height)) ** 1.9));
+                pixels.data.set([v, v, v, 255], (y * 384 + x) * 4);
+            }
+        }
+        ctx.putImageData(pixels, 0, 0);
+    });
+    wall.emissiveMap.channel = 1;
+    wall.emissive.set('#ffbc75');
+    wall.emissiveIntensity = wall.userData.dayGlow = 0.13;
+    wall.userData.nightGlow = 2.2;
     for (const sign of [-1, 1]) {
         const wing: Point[] = [];
         for (let i = 0; i <= 17; i++) {
             const x = 5.85 + i * 0.93;
             wing.push([sign * x, wingZ(x)]);
         }
+        // The inhabited galleries extend behind this frontage. Preserve the
+        // overhanging roof and the outer returns, leaving the interior hollow.
+        const front = (offset: number) => wing.map(([x, z]): Point => [x, z + offset]);
         const footprint = (offset: number): Point[] => [
-            ...wing.map(([x, z]): Point => [x, z + offset]),
+            ...front(offset),
             [sign * 21.65, -1.6],
             [sign * 8.15, -1.6],
-            ...arc(8.15, 8.15, Math.PI / 2, Math.asin(5.85 / 8.15), 16)
-                .map(([x, z]): Point => [sign * x, z]),
+            ...arc(8.15, 8.15, Math.PI / 2, Math.asin(5.85 / 8.15), 16).map(([x, z]): Point => [sign * x, z]),
         ];
-        bank.add(warm, wedge(footprint(0), -0.8, 4.57));
+        const face = wedge([...front(0), ...front(-0.48).reverse()], -0.8, 4.57);
+        const positions = face.getAttribute('position');
+        const uv1 = new Float32Array(positions.count * 2);
+        for (let i = 0; i < positions.count; i++) {
+            uv1[i * 2] = (Math.abs(positions.getX(i)) - 5.85) / 15.81;
+            uv1[i * 2 + 1] = (positions.getY(i) + 0.8) / 5.38;
+        }
+        face.setAttribute('uv1', new Float32BufferAttribute(uv1, 2));
+        bank.add(wall, face);
+        bank.add(
+            warm,
+            wedge(
+                [
+                    [sign * 21.65, -1.6],
+                    [sign * 21.65, wingZ(21.65)],
+                    [sign * 21.17, wingZ(21.17)],
+                    [sign * 21.17, -1.6],
+                ],
+                -0.8,
+                4.57,
+            ),
+        );
         bank.add(dark, wedge(footprint(0.11), 4.52, 4.6));
         bank.add(light, wedge(footprint(0.38), 4.6, 4.89));
-        for (let i = 1; i < wing.length - 1; i += 2) {
-            const [x, z] = wing[i];
-            bank.bar(ash, new Vector3(x, -0.76, z + 0.012), new Vector3(x, 4.51, z + 0.012), 0.012, 0.012, 5);
-            for (const y of [1.12, 2.87, 4.03]) {
-                bank.bar(
-                    ash,
-                    new Vector3(x + 0.12, y, z + 0.016),
-                    new Vector3(x + 0.12, y, z + 0.032),
+        // Staggered ashlar joints follow the curved masonry and shift with each course.
+        for (let course = 0; course < 5; course++) {
+            const y = -0.75 + course * 1.065;
+            for (let i = 0; i < wing.length - 1; i++) {
+                const [x0, z0] = wing[i],
+                    [x1, z1] = wing[i + 1];
+                bank.box(
+                    dark,
+                    (x0 + x1) / 2,
+                    y + 1.06,
+                    (z0 + z1) / 2 + 0.012,
+                    Math.hypot(x1 - x0, z1 - z0),
+                    0.012,
                     0.025,
-                    0.025,
-                    7,
+                    -Math.atan2(z1 - z0, x1 - x0),
                 );
+                if (i % 3 === course % 3) bank.box(dark, x0, y + 0.53, z0 + 0.012, 0.014, 1.046, 0.022);
             }
         }
     }
     // Bent text carrier follows the wall face, so grazing views never expose a floating plaque.
-    const width = 7.9,
+    const width = 8.6,
         height = 2.1,
         center = 11.72;
     const plate = new PlaneGeometry(width, height, 48, 1);
@@ -313,11 +352,74 @@ function curvedEntrance(bank: Masonry, group: Group, stone: CanvasTexture) {
     group.add(lettering);
 }
 
+// One low-resolution capture serves all the bowed facade panes. Their separate
+// normals shift the reflection across each mullion; the doorway stays open.
+function gardenReflection(glazing: BufferGeometry) {
+    const mirror = new Reflector(glazing, {
+        textureWidth: 288,
+        textureHeight: 180,
+        multisample: 0,
+        clipBias: 0.001,
+        shader: {
+            name: 'Reflejo de los jardines en el acceso',
+            uniforms: {
+                tDiffuse: { value: null },
+                color: { value: null },
+                textureMatrix: { value: null },
+                amount: { value: 0 },
+            },
+            vertexShader: `uniform mat4 textureMatrix; varying vec4 projected; varying vec3 point, facing;
+                void main() {
+                    projected = textureMatrix * vec4(position, 1.);
+                    point = (modelMatrix * vec4(position, 1.)).xyz;
+                    facing = mat3(modelMatrix) * normal;
+                    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
+                }`,
+            fragmentShader: `uniform sampler2D tDiffuse; uniform float amount; varying vec4 projected; varying vec3 point, facing;
+                void main() {
+                    vec2 uv = projected.xy / projected.w;
+                    vec3 n = normalize(facing);
+                    uv.x -= n.x * .17;
+                    vec2 edge = min(uv, 1. - uv);
+                    float coverage = smoothstep(0., .03, min(edge.x, edge.y));
+                    float grazing = 1. - clamp(dot(n,normalize(cameraPosition-point)), 0., 1.);
+                    gl_FragColor = vec4(texture2D(tDiffuse, clamp(uv,.001,.999)).rgb, amount * coverage * (.14+.58*pow(grazing,3.)));
+                    #include <tonemapping_fragment>
+                    #include <colorspace_fragment>
+                }`,
+        },
+    });
+    mirror.position.z = entranceGlassZ(0) + 0.003;
+    const mat = mirror.material as ShaderMaterial;
+    mat.transparent = true;
+    mat.depthWrite = false;
+    mirror.renderOrder = 1;
+    const capture = mirror.onBeforeRender.bind(mirror);
+    let last = -Infinity;
+    mirror.onBeforeRender = (...args) => {
+        const [renderer, , camera] = args;
+        if (renderer.getRenderTarget()) return;
+        const visible =
+            renderer.shadowMap.enabled &&
+            camera.position.z > mirror.position.z &&
+            renderer.extensions.has('EXT_color_buffer_float');
+        mat.uniforms.amount.value = visible ? 1 : 0;
+        if (!visible || performance.now() - last < 320) return;
+        last = performance.now();
+        capture(...args);
+    };
+    mat.addEventListener('dispose', () => mirror.getRenderTarget().dispose());
+    return mirror;
+}
+
 function forecourt(bank: Masonry, stone: CanvasTexture) {
     const fill = mineral('Terreno ajardinado', '#777258', stone);
-    const edge = mineral('Cantos de escalinata', '#d9c8ac', stone);
+    const edge = mineral('Cantos de escalinata', '#efe4d1', stone);
+    const treadLight = lamp('Líneas de luz bajo huella', '#ffcf83', 0.36, 2.7);
+    const brass = mineral('Bisel de las balizas', '#5e4933');
     const deep = mineral('Lecho de juntas', '#716a58', stone);
-    const pave = mineral('Losas de caliza', '#efdfc3', stone);
+    const pave = mineral('Losas de caliza', '#f9f2e9', stone);
+    pave.roughness = 0.46;
     const random = seeded(1509);
     // The paving pattern remains in world coordinates across the ramp and landings.
     const pavers = canvasMap(512, 512, (ctx) => {
@@ -341,20 +443,36 @@ function forecourt(bank: Masonry, stone: CanvasTexture) {
     pavers.wrapS = pavers.wrapT = RepeatWrapping;
     pavers.repeat.set(1 / 5.6, 1 / 3.3);
     pave.map = pavers;
-    bank.box(fill, 0, -0.91, 10, 180, 0.3, 160);
-    bank.box(pave, 0, -0.812, 32, 19.6, 0.124, 32);
-    bank.box(pave, 0, -0.812, 19, 30, 0.12, 5.8);
+    pave.bumpMap = pavers;
+    pave.bumpScale = 0.012;
+    const pavingStart = 17, pavingEnd = walkEndZ + 0.5;
+    bank.box(fill, 0, -0.91, 10 + gardenExtension / 2, 180, 0.3, 160 + gardenExtension);
+    bank.box(pave, 0, -0.812, (pavingStart + pavingEnd) / 2, 19.6, 0.124, pavingEnd - pavingStart);
+    for (const side of [-1, 1]) bank.box(pave, side * 12.4, -0.812, 19.5, 5.2, 0.124, 5);
     bank.box(pave, 0, -0.086, 8.74, 15.7, 0.17, 4.59);
     // Reversed PlaneGeometry UVs would make the running bond appear to slide on the incline.
     const ramp = new PlaneGeometry(4.5, Math.hypot(6, 0.75));
     ramp.rotateX(-Math.PI / 2 + Math.atan2(0.75, 6)).translate(0, -0.375, 14);
     bank.add(pave, ramp);
     for (const side of [-1, 1]) {
+        const railX = side * 2.245;
+        const rampY = (z: number) => -0.125 * (z - 11);
+        const rail = (z: number, offset: number) => new Vector3(railX, rampY(z) + offset, z);
+        bank.bar(brass, rail(11, 0.88), rail(17, 0.88), 0.033, 0.033, 12);
+        for (const z of [11, 13, 15, 17]) {
+            bank.bar(brass, rail(z, 0.008), rail(z, 0.875), 0.021, 0.021);
+            bank.bar(brass, rail(z, 0.001), rail(z, 0.016), 0.061, 0.061, 12);
+        }
         for (let i = 0; i < 6; i++) {
             const height = (6 - i) * 0.125;
             const z = 11.5 + i;
-            bank.box(deep, side * 5.05, -0.75 + height / 2, z, 5.6, height, 1.01);
-            bank.box(pave, side * 5.05, -0.75 + height - 0.025, z + 0.014, 5.6, 0.05, 1.042);
+            bank.box(deep, side * 5.05, -0.75 + (height - 0.048) / 2, z, 5.6, height - 0.048, 0.994);
+            bank.box(pave, side * 5.05, -0.75 + height - 0.024, z + 0.014, 5.6, 0.048, 1.026);
+            bank.box(treadLight, side * 5.05, -0.75 + height - 0.057, z + 0.501, 5.18, 0.013, 0.012);
+        }
+        for (const z of [12.12, 15.1]) {
+            bank.box(brass, side * 7.82, -0.39, z, 0.06, 0.2, 0.15);
+            bank.box(treadLight, side * 7.783, -0.39, z, 0.014, 0.124, 0.085);
         }
         // Raised beds and continuous stone curbs flank the procession.
         const bed: Point[] = [
@@ -372,13 +490,13 @@ function forecourt(bank: Masonry, stone: CanvasTexture) {
             [side * 9.8, 20.5],
             [side * 11.8, 18.8],
             [side * 18.4, 19.4],
-            [side * 19.6, 37.2],
-            [side * 10.0, 37.5],
+            [side * 19.6, streetBedEndZ - 0.3],
+            [side * 10.0, streetBedEndZ],
         ];
         bank.add(edge, wedge(streetBed, -0.76, -0.49));
         const lawn = streetBed.map(([x, z]): Point => [
             side * 14.5 + (x - side * 14.5) * 0.965,
-            28.2 + (z - 28.2) * 0.985,
+            z + ((18.8 + streetBedEndZ) / 2 - z) * 0.015,
         ]);
         bank.add(fill, wedge(lawn, -0.5, -0.477));
     }
@@ -386,30 +504,75 @@ function forecourt(bank: Masonry, stone: CanvasTexture) {
 
 function bayLeaves() {
     const random = seeded(741);
-    const map = canvasMap(128, 128, (ctx) => {
-        const palette = ['#5d753d', '#718449', '#84954e', '#94a952', '#acb85b', '#bac975', '#71803c'];
-        // One branchlet bears individually legible leaves, including the light catching tips.
-        for (let row = 0; row < 7; row++) {
-            const x = 15 + row * 14,
-                y = 102 - row * 9;
-            ctx.strokeStyle = '#636541';
-            ctx.lineWidth = 1.4;
+    const map = canvasMap(256, 256, (ctx) => {
+        // An ash spray with paired leaflets, visible midribs and an irregular edge.
+        const leaflet = (x: number, y: number, length: number, width: number, angle: number) => {
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.rotate(angle);
+            const c = random();
+            const light = ctx.createLinearGradient(0, -width / 2, 0, width / 2);
+            light.addColorStop(0, c > 0.6 ? '#a3ae60' : '#83974e');
+            light.addColorStop(0.48, c > 0.5 ? '#778e43' : '#5c793d');
+            light.addColorStop(0.51, c > 0.5 ? '#66803c' : '#426538');
+            light.addColorStop(1, c > 0.65 ? '#6d8142' : '#3d5b34');
+            ctx.fillStyle = light;
             ctx.beginPath();
-            ctx.moveTo(x - 10, y + 5);
-            ctx.lineTo(x + 9, y - 7);
+            ctx.moveTo(0, 0);
+            ctx.quadraticCurveTo(length * 0.44, -width, length, 0);
+            ctx.quadraticCurveTo(length * 0.52, width * 0.8, 0, 0);
+            ctx.fill();
+            ctx.strokeStyle = 'rgba(207,205,133,.52)';
+            ctx.lineWidth = 0.67;
+            ctx.beginPath();
+            ctx.moveTo(0, 0);
+            ctx.lineTo(length * 0.9, -0.2);
             ctx.stroke();
-            for (let k = 0; k < 7; k++) {
-                const xx = x + (random() - 0.5) * 27,
-                    yy = y - 12 + random() * 25;
-                const angle = -1.1 + random() * 1.7 + (k % 2) * 1.2;
-                ctx.fillStyle = palette[Math.floor(random() * palette.length)];
+            ctx.restore();
+        };
+        ctx.strokeStyle = '#6e7045';
+        ctx.lineWidth = 2.7;
+        ctx.beginPath();
+        ctx.moveTo(26, 226);
+        ctx.quadraticCurveTo(112, 135, 206, 30);
+        ctx.stroke();
+        for (let i = 0; i < 7; i++) {
+            const t = i / 7,
+                x = 37 + 156 * t,
+                y = 210 - 162 * t;
+            for (const side of [-1, 1]) {
+                const angle = -0.9 + side * (0.72 + random() * 0.19),
+                    length = 78 - 37 * t;
+                const dx = Math.cos(angle),
+                    dy = Math.sin(angle);
+                ctx.strokeStyle = '#747b4a';
+                ctx.lineWidth = 1.3;
                 ctx.beginPath();
-                ctx.ellipse(xx, yy, 4.5 + random() * 5, 1.7 + random() * 2, angle, 0, Math.PI * 2);
-                ctx.fill();
+                ctx.moveTo(x, y);
+                ctx.lineTo(x + dx * length, y + dy * length);
+                ctx.stroke();
+                for (let j = 1; j < 4; j++)
+                    for (const pair of [-1, 1]) {
+                        const u = j * 0.23;
+                        leaflet(
+                            x + dx * length * u,
+                            y + dy * length * u,
+                            16 + random() * 13,
+                            5 + random() * 4,
+                            angle + pair * (0.53 + random() * 0.35),
+                        );
+                    }
+                leaflet(x + dx * length * 0.86, y + dy * length * 0.86, 20, 6, angle);
             }
         }
     });
-    const mat = new MeshBasicMaterial({ map, vertexColors: true, side: DoubleSide, alphaTest: 0.45 });
+    const mat = new MeshStandardMaterial({
+        map,
+        vertexColors: true,
+        side: DoubleSide,
+        alphaTest: 0.39,
+        roughness: 0.81,
+    });
     mat.name = 'Follaje de los fresnos';
     return mat;
 }
@@ -429,20 +592,63 @@ function leafCard(center: Vector3, width: number, angle: number, pitch: number, 
     return card;
 }
 
-function grove(bank: Masonry, earth: MeshStandardMaterial, leaves: MeshBasicMaterial) {
+function grove(bank: Masonry, earth: MeshStandardMaterial, leaves: MeshStandardMaterial) {
     const random = seeded(24194);
+    function limb(a: Vector3, mid: Vector3, b: Vector3, r0: number, r1: number) {
+        const rings = 5,
+            sides = r0 > 0.17 ? 12 : 7;
+        const positions: number[] = [],
+            uv: number[] = [],
+            indices: number[] = [];
+        const length = a.distanceTo(mid) + mid.distanceTo(b),
+            ref = new Vector3(0, 0, 1);
+        for (let j = 0; j <= rings; j++) {
+            const t = j / rings,
+                mt = 1 - t;
+            const center = a
+                .clone()
+                .multiplyScalar(mt * mt)
+                .addScaledVector(mid, 2 * t * mt)
+                .addScaledVector(b, t * t);
+            const direction = mid.clone().sub(a).multiplyScalar(mt).addScaledVector(b.clone().sub(mid), t).normalize();
+            const u = direction.clone().cross(ref).normalize(),
+                v = direction.clone().cross(u);
+            const radius = r0 * mt + r1 * t;
+            for (let k = 0; k <= sides; k++) {
+                const theta = (k * 2 * Math.PI) / sides,
+                    ridged = radius * (1 + 0.055 * Math.sin(theta * 3 + t * 0.8) + 0.04 * Math.cos(theta * 5));
+                const point = center
+                    .clone()
+                    .addScaledVector(u, ridged * Math.cos(theta))
+                    .addScaledVector(v, ridged * Math.sin(theta));
+                positions.push(point.x, point.y, point.z);
+                uv.push((k / sides) * Math.max(1, r0 * 6), length * t * 0.58);
+                if (k < sides && j < rings) {
+                    const i = j * (sides + 1) + k;
+                    indices.push(i, i + 1, i + sides + 1, i + 1, i + sides + 2, i + sides + 1);
+                }
+            }
+        }
+        const g = new BufferGeometry();
+        g.setAttribute('position', new Float32BufferAttribute(positions, 3));
+        g.setAttribute('uv', new Float32BufferAttribute(uv, 2));
+        g.setIndex(indices);
+        g.computeVertexNormals();
+        bank.add(earth, g, false);
+    }
     const trunk = (x: number, y: number, z: number, height: number, spread: number) => {
         const origin = new Vector3(x, y, z);
-        const crotch = origin.clone().add(new Vector3(-0.12, height * 0.38, 0.23));
+        const crotch = origin
+            .clone()
+            .add(new Vector3((random() - 0.5) * 1.2, height * (0.31 + 0.09 * random()), (random() - 0.5) * 0.8));
         const bend = origin
             .clone()
-            .lerp(crotch, 0.56)
-            .add(new Vector3(0.1, 0, -0.11));
-        bank.bar(earth, origin, bend, height * 0.041, height * 0.033, 12);
-        bank.bar(earth, bend, crotch, height * 0.033, height * 0.025, 10);
+            .lerp(crotch, 0.51)
+            .add(new Vector3(0.42, 0, -0.15));
+        limb(origin, bend, crotch, height * 0.049, height * 0.03);
         const phase = random() * Math.PI * 2;
-        for (let limb = 0; limb < 8; limb++) {
-            const azimuth = phase + limb * 2.4 + random() * 0.34;
+        for (let branch = 0; branch < 8; branch++) {
+            const azimuth = phase + branch * 2.4 + random() * 0.34;
             const reach = spread * (0.53 + random() * 0.38);
             const joint = crotch
                 .clone()
@@ -454,7 +660,16 @@ function grove(bank: Masonry, earth: MeshStandardMaterial, leaves: MeshBasicMate
                     ),
                 );
             const source = origin.clone().lerp(crotch, 0.86 + random() * 0.16);
-            bank.bar(earth, source, joint, height * 0.022, height * 0.01, 9);
+            limb(
+                source,
+                source
+                    .clone()
+                    .lerp(joint, 0.5)
+                    .add(new Vector3(-0.25, 0.28, 0.12)),
+                joint,
+                height * 0.026,
+                height * 0.012,
+            );
             for (let fork = 0; fork < 4; fork++) {
                 const a = azimuth + (fork - 1.5) * 0.47;
                 const crown = joint
@@ -462,17 +677,26 @@ function grove(bank: Masonry, earth: MeshStandardMaterial, leaves: MeshBasicMate
                     .add(
                         new Vector3(
                             Math.cos(a) * reach * (0.44 + random() * 0.32),
-                            height * (0.23 + random() * 0.12),
+                            height * (0.13 + random() * 0.27),
                             Math.sin(a) * reach * (0.44 + random() * 0.32),
                         ),
                     );
-                bank.bar(earth, joint, crown, height * 0.011, height * 0.0025, 7);
+                limb(
+                    joint,
+                    joint
+                        .clone()
+                        .lerp(crown, 0.54)
+                        .add(new Vector3(0.25, -0.31, -0.1)),
+                    crown,
+                    height * 0.013,
+                    height * 0.002,
+                );
                 for (let b = 0; b < 15; b++) {
                     const dx = (random() - 0.5) * spread * 0.85,
                         dz = (random() - 0.5) * spread * 0.85;
                     const dy = (random() - 0.5) * height * 0.15;
                     const p = crown.clone().add(new Vector3(dx, dy, dz));
-                    const tone = 0.8 + (0.18 * (crown.y - y)) / height - 0.07 * dx + 0.11 * random();
+                    const tone = 0.6 + (0.55 * (crown.y - y + dy)) / height - 0.05 * dx + 0.16 * random();
                     bank.add(
                         leaves,
                         leafCard(
@@ -489,7 +713,7 @@ function grove(bank: Masonry, earth: MeshStandardMaterial, leaves: MeshBasicMate
         }
     };
     trunk(-10.2, -0.24, 16, 7.7, 4.6);
-    trunk(11.2, -0.47, 21.6, 8.1, 4.9);
+    trunk(11.8, -0.47, 21.8, 8.7, 5.3);
     trunk(-11.5, -0.48, 25.9, 8.8, 5.7);
     trunk(16.1, -0.24, 10.7, 5.6, 3.0);
     trunk(-18.3, -0.25, 9.1, 5.2, 2.9);
@@ -500,110 +724,152 @@ function grove(bank: Masonry, earth: MeshStandardMaterial, leaves: MeshBasicMate
 
 function plantedBorders(bank: Masonry) {
     const random = seeded(180144);
-    const mat = new MeshBasicMaterial({ vertexColors: true, side: DoubleSide });
-    mat.name = 'Gramíneas y salvias';
+    const foliage = new MeshStandardMaterial({ vertexColors: true, side: DoubleSide, roughness: 0.86 });
+    foliage.name = 'Agaves, salvias y herbáceas';
     const positions: number[] = [],
-        normals: number[] = [],
-        uv: number[] = [],
         colors: number[] = [];
-    const palette = ['#57623a', '#758043', '#8f984c', '#9da253', '#657440'];
+    type Vertex = [number, number, number];
+    const tri = (a: Vertex, b: Vertex, c: Vertex, tint: Color, shade: number) => {
+        positions.push(...a, ...b, ...c);
+        for (let i = 0; i < 3; i++) colors.push(tint.r * shade, tint.g * shade, tint.b * shade);
+    };
+    // A folded leaf has two reflecting planes, a raised spine and a bent tip.
+    function blade(
+        x: number,
+        y: number,
+        z: number,
+        a: number,
+        reach: number,
+        height: number,
+        width: number,
+        tint: Color,
+        arching: boolean,
+    ) {
+        const dx = Math.cos(a),
+            dz = Math.sin(a);
+        const row = (t: number) => {
+            const along = reach * (0.11 + t * t);
+            const h = height * (arching ? Math.sin(t * 1.97) : t * (1.19 - 0.19 * t));
+            const w = width * (t === 1 ? 0.015 : (0.52 + 0.48 * Math.sin(Math.PI * t)) * (1 - t * 0.62));
+            const cx = x + dx * along,
+                cz = z + dz * along;
+            return [
+                [cx - dz * w, y + h, cz + dx * w],
+                [cx, y + h + w * 0.46, cz],
+                [cx + dz * w, y + h, cz - dx * w],
+            ] as Vertex[];
+        };
+        let bottom = row(0);
+        const segments = arching ? 2 : 3;
+        for (let j = 1; j <= segments; j++) {
+            const top = row(j / segments),
+                light = 0.68 + (0.32 * j) / segments;
+            if (arching) {
+                tri(bottom[0], bottom[2], top[0], tint, light);
+                tri(bottom[2], top[2], top[0], tint, light);
+                bottom = top;
+                continue;
+            }
+            tri(bottom[0], bottom[1], top[0], tint, light);
+            tri(bottom[1], top[1], top[0], tint, light);
+            tri(bottom[1], bottom[2], top[1], tint, light * 0.84);
+            tri(bottom[2], top[2], top[1], tint, light * 0.84);
+            bottom = top;
+        }
+    }
+    const green = new Color('#708347');
+    function bloom(x: number, y: number, z: number, h: number, r: number, color: Color) {
+        tri([x - 0.009, y, z], [x + 0.009, y, z], [x + 0.012, y + h, z + 0.012], green, 0.9);
+        for (let level = 0; level < 3; level++) {
+            const tierY = y + h * 0.57 + h * 0.15 * level,
+                radius = r * (1 - level * 0.17);
+            const bottom: Vertex = [x, tierY - 0.014, z],
+                top: Vertex = [x + 0.009, tierY + h * 0.1, z];
+            for (let k = 0; k < 4; k++) {
+                const a = (k * Math.PI) / 2 + level * 0.53,
+                    b = a + Math.PI / 2;
+                const p0: Vertex = [x + Math.cos(a) * radius, tierY, z + Math.sin(a) * radius];
+                const p1: Vertex = [x + Math.cos(b) * radius, tierY, z + Math.sin(b) * radius];
+                tri(bottom, p0, p1, color, 0.73);
+                tri(p0, top, p1, color, 0.9 + 0.18 * (k % 2));
+            }
+        }
+    }
+    const agaveColors = ['#467764', '#688f79', '#8aa284', '#66907b'].map((c) => new Color(c));
+    const grasses = ['#667c42', '#7c914b', '#9a9d54', '#8a9b59'].map((c) => new Color(c));
+    const violet = ['#9271bc', '#b395cf', '#a16dbc', '#765baa'].map((c) => new Color(c));
+    const rose = ['#bd588b', '#a9548b', '#d76f97'].map((c) => new Color(c));
     for (const side of [-1, 1]) {
-        for (let i = 0; i < 520; i++) {
-            const foreground = i % 3 === 0;
-            const z = foreground ? 21 + random() * 15.7 : 9 + random() * 6.68;
-            const x = side * (foreground ? 10.45 + random() * 6.48 : 8.4 + random() * 10.75);
-            const y = foreground ? -0.475 : -0.201;
-            const size = 0.24 + random() * 0.51;
-            const color = new Color(palette[Math.floor(random() * palette.length)]);
-            const blossom = i % 19 === 0;
-            for (let j = 0; j < 15; j++) {
-                const a = random() * Math.PI * 2,
-                    dx = Math.cos(a),
-                    dz = Math.sin(a);
-                const r = random() * 0.28;
-                const footX = x + r * dx,
-                    footZ = z + r * dz;
-                const w = size * (0.024 + random() * 0.031),
-                    reach = size * (0.25 + random() * 0.65);
-                const tipY = y + size * (0.5 + random() * 0.62);
-                positions.push(
-                    footX - dz * w,
-                    y,
-                    footZ + dx * w,
-                    footX + dz * w,
-                    y,
-                    footZ - dx * w,
-                    footX + dx * reach,
-                    tipY,
-                    footZ + dz * reach,
-                );
-                normals.push(0, 1, 0, 0, 1, 0, 0, 1, 0);
-                uv.push(0, 0, 1, 0, 0.5, 1);
-                for (const lit of [0.5, 0.75, 1.18]) colors.push(color.r * lit, color.g * lit, color.b * lit);
-                if (blossom && j % 2 === 0) {
-                    const tx = footX + dx * reach,
-                        tz = footZ + dz * reach;
-                    positions.push(
-                        tx - 0.013,
-                        tipY - 0.045,
-                        tz,
-                        tx + 0.013,
-                        tipY - 0.045,
-                        tz,
-                        tx,
-                        tipY + 0.055,
-                        tz + 0.012,
+        for (const street of [false, true]) {
+            const y = street ? -0.47 : -0.2;
+            const plantingLength = streetBedEndZ - 21.9;
+            const clumps = street ? Math.ceil(plantingLength * 5.4) : 155;
+            for (let i = 0; i < clumps; i++) {
+                const x = side * (street ? 10.42 + random() * 6.5 : 8.6 + random() * 11.6);
+                const z = street ? 21 + (i + random()) * plantingLength / clumps : 9.14 + random() * 6.27;
+                const h = 0.21 + random() * 0.49;
+                const flowering = Math.sin(x * 1.4 + z * 0.56) + Math.cos(z * 1.29) > 0.05;
+                for (let j = 0; j < 9; j++) {
+                    blade(
+                        x,
+                        y,
+                        z,
+                        random() * 6.28,
+                        h * (0.28 + random() * 0.55),
+                        h * (0.57 + random() * 0.62),
+                        h * 0.036,
+                        grasses[j % 4],
+                        true,
                     );
-                    normals.push(0, 1, 0, 0, 1, 0, 0, 1, 0);
-                    uv.push(0, 0, 1, 0, 0.5, 1);
-                    for (let v = 0; v < 3; v++) colors.push(0.36, 0.29, 0.34);
+                }
+                if (flowering) {
+                    const palette = Math.sin(z * 0.55 + x * 0.36) > 0.55 ? rose : violet;
+                    for (let j = 0; j < 7; j++) {
+                        const a = random() * Math.PI * 2,
+                            r = random() * 0.22;
+                        bloom(
+                            x + Math.cos(a) * r,
+                            y,
+                            z + Math.sin(a) * r,
+                            (h + 0.22) * (0.8 + random() * 0.39),
+                            0.042 + random() * 0.023,
+                            palette[j % palette.length],
+                        );
+                    }
+                }
+            }
+            const rosettes = street ? Math.ceil(plantingLength / 1.7) : 15;
+            for (let i = 0; i < rosettes; i++) {
+                const x = side * (street ? 10.8 + random() * 5 : 8.8 + random() * 11.4);
+                const z = street ? 21.3 + (i + random()) * (plantingLength - 0.6) / rosettes : 9.45 + random() * 5.8;
+                const scale = 0.64 + random() * 0.62,
+                    phase = random() * 6.28;
+                for (let j = 0; j < 20; j++) {
+                    const lift = (j + 0.5) / 20,
+                        a = phase + j * 2.39996;
+                    blade(
+                        x,
+                        y,
+                        z,
+                        a,
+                        0.73 * scale * (1 - 0.76 * lift),
+                        scale * (0.41 + 0.79 * lift),
+                        scale * (0.08 + 0.06 * (1 - lift)),
+                        agaveColors[j % 4],
+                        false,
+                    );
                 }
             }
         }
     }
-    const grasses = new BufferGeometry();
-    grasses.setAttribute('position', new Float32BufferAttribute(positions, 3));
-    grasses.setAttribute('normal', new Float32BufferAttribute(normals, 3));
-    grasses.setAttribute('uv', new Float32BufferAttribute(uv, 2));
-    grasses.setAttribute('color', new Float32BufferAttribute(colors, 3));
-    bank.add(mat, grasses, false);
+    const geometry = new BufferGeometry();
+    geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
+    geometry.setAttribute('color', new Float32BufferAttribute(colors, 3));
+    geometry.computeVertexNormals();
+    bank.add(foliage, geometry, false);
 }
 
-function canopyShadows(group: Group) {
-    const random = seeded(4211);
-    const shadow = canvasMap(256, 256, (ctx) => {
-        const g = ctx.createRadialGradient(126, 134, 8, 128, 128, 124);
-        g.addColorStop(0, 'rgba(27,36,37,.43)');
-        g.addColorStop(0.54, 'rgba(27,37,38,.30)');
-        g.addColorStop(1, 'rgba(27,37,38,0)');
-        ctx.fillStyle = g;
-        ctx.fillRect(0, 0, 256, 256);
-        for (let i = 0; i < 950; i++) {
-            const a = random() * Math.PI * 2,
-                r = Math.sqrt(random()) * 104;
-            const x = 128 + Math.cos(a) * r,
-                y = 128 + Math.sin(a) * r * 0.83;
-            ctx.fillStyle = i % 4 ? 'rgba(37,43,39,.12)' : 'rgba(53,60,48,.06)';
-            ctx.beginPath();
-            ctx.ellipse(x, y, 2 + random() * 8, 1 + random() * 3, -0.64, 0, Math.PI * 2);
-            ctx.fill();
-        }
-    });
-    const mat = new MeshBasicMaterial({ map: shadow, transparent: true, depthWrite: false, toneMapped: false });
-    mat.name = 'Sombras del arbolado';
-    for (const [x, z, w, d, angle] of [
-        [-6.8, 24.6, 12, 9, -0.45],
-        [7.0, 21.7, 8.8, 6.7, -0.38],
-        [-8.4, 31.7, 11.5, 6.3, -0.35],
-        [2.8, 35.3, 14, 6.9, -0.4],
-    ]) {
-        const mesh = new Mesh(new PlaneGeometry(w, d), mat);
-        mesh.geometry
-            .rotateX(-Math.PI / 2)
-            .rotateY(angle)
-            .translate(x, -0.744, z);
-        group.add(mesh);
-    }
+function columnContactShadows(group: Group) {
     const matAO = new MeshBasicMaterial({
         map: canvasMap(64, 64, (ctx) => {
             const g = ctx.createRadialGradient(32, 32, 1, 32, 32, 32);
@@ -633,9 +899,12 @@ export function buildExterior(): Group {
     const stone = limestone();
     curvedEntrance(bank, group, stone);
     forecourt(bank, stone);
-    grove(bank, mineral('Corteza de fresnos', '#867560', stone), bayLeaves());
+    const trunks = mineral('Corteza de fresnos', '#e1d9cc', bark());
+    trunks.bumpMap = trunks.map;
+    trunks.bumpScale = 0.032;
+    grove(bank, trunks, bayLeaves());
     plantedBorders(bank);
     bank.finish(group);
-    canopyShadows(group);
+    columnContactShadows(group);
     return group;
 }

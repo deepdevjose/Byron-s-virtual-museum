@@ -110,11 +110,11 @@ function Tour({ onStart }: { onStart: () => void }) {
   return <main id="ed-main" className="ed-secondary ed-split ed-tour">
     <figure className="ed-tour-picture"><img src={assetUrl(artworkById.get('byron-galvez')!.image)} alt="Byron Gálvez" /></figure>
     <div className="ed-prose"><p className="ed-small">Visita guiada</p><h1>Recorrido<br />curatorial</h1>
-      <p className="ed-lede">De la plaza de acceso a las dos plantas del museo.</p>
+      <p className="ed-lede">Seis salas alrededor del patio del olivo.</p>
       <ol className="ed-stops">
         <li><strong>Desde la plaza</strong><span>La fachada, el vestíbulo y la luz del patio</span></li>
-        <li><strong>Planta baja</strong><span>Figura, color, materia y escultura</span></li>
-        <li><strong>Planta alta</strong><span>Luz, paisaje, música y legado</span></li>
+        <li><strong>Planta baja</strong><span>Abstracción y materia · La figura humana · Luz y movimiento</span></li>
+        <li><strong>Del volumen al legado</strong><span>Escultura y volumen · Arte público · Legado</span></li>
       </ol>
       <button className="ed-btn ed-btn--ivory" onClick={onStart}><PlayIcon /> Comenzar recorrido</button></div>
   </main>;

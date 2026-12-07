@@ -30,7 +30,7 @@ test('colección editorial sin inicializar WebGL, ficha y foco', async ({ page, 
     expect(sceneRequests).toEqual([]);
 });
 
-test('visita guiada desde la plaza, plano de dos plantas y ficha de una obra en planta alta', async ({ page }) => {
+test('visita guiada desde la plaza, seis salas de planta baja y ficha de una obra', async ({ page }) => {
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     await page.goto('./#recorrido');
@@ -43,35 +43,51 @@ test('visita guiada desde la plaza, plano de dos plantas y ficha de una obra en 
 
     const plan = page.getByRole('dialog', { name: 'Plano del museo' });
     const artworks = plan.getByRole('region', { name: 'Obras en exposición' }).getByRole('button');
-    await expect(plan.getByRole('button', { name: 'Planta baja', exact: true })).toHaveAttribute(
-        'aria-pressed',
-        'true',
-    );
-    await expect(plan.getByRole('button', { name: 'Velitas', exact: true })).toBeVisible();
-    const lowerFloor = await artworks.allTextContents();
-    await plan.getByRole('button', { name: 'Planta alta', exact: true }).click();
-    await expect(plan.getByRole('button', { name: 'Planta alta', exact: true })).toHaveAttribute(
-        'aria-pressed',
-        'true',
-    );
-    await expect(plan.locator('circle.you')).toHaveCount(0);
-    const upperFloor = await artworks.allTextContents();
     const catalogue = JSON.parse(readFileSync(new URL('../../src/data/artworks.json', import.meta.url), 'utf8'));
-    expect([...lowerFloor, ...upperFloor].sort()).toEqual(catalogue.map(({ title }) => title).sort());
-
-    await plan.getByRole('button', { name: 'Música y legado', exact: true }).click();
-    await expect(location).toContainText('Planta alta');
-    await expect(location).toContainText('Música y legado');
+    expect((await artworks.allTextContents()).sort()).toEqual(catalogue.map(({ title }) => title).sort());
+    for (const title of [
+        'Abstracción y materia',
+        'La figura humana',
+        'Luz y movimiento',
+        'Escultura y volumen',
+        'Arte público',
+        'Legado',
+    ]) {
+        await plan.getByRole('link', { name: 'Ir a ' + title, exact: true }).click();
+        await expect(location).toContainText(title);
+        await expect(location).toContainText('Planta baja');
+        if (title !== 'Legado') await page.getByRole('button', { name: 'Plano', exact: true }).click();
+    }
     await expect(page.getByRole('button', { name: 'Siguiente', exact: true })).toBeDisabled();
     await page.getByRole('button', { name: 'Plano', exact: true }).click();
     await expect(plan.locator('circle.you')).toHaveCount(1);
     await plan.getByRole('button', { name: 'Violoncello', exact: true }).click();
     await expect(page.locator('.ed-dialog[open]')).toContainText('Violoncello');
     await page.keyboard.press('Escape');
-    await expect(location).toContainText('Música y legado');
+    await expect(location).toContainText('Legado');
     await page.getByRole('button', { name: 'Salir', exact: true }).click();
     await expect(page.getByRole('button', { name: /Comenzar recorrido/ })).toBeVisible();
     expect(errors).toEqual([]);
+});
+
+test('el momento del día se puede fijar, recordar y devolver al ciclo automático', async ({ page }) => {
+    await page.goto('./');
+    await page.getByRole('button', { name: 'Explorar museo' }).click();
+    const settings = page.getByRole('button', { name: 'Ajustes', exact: true });
+    const moment = page.getByRole('combobox', { name: 'Momento del día' });
+    await settings.click();
+    await expect(moment).toHaveValue('auto');
+    for (const label of ['Día', 'Tarde', 'Noche']) {
+        await moment.selectOption({ label });
+        await expect(moment.locator('option:checked')).toHaveText(label);
+    }
+    await page.getByRole('button', { name: 'Cerrar', exact: true }).click();
+    await page.reload();
+    await page.getByRole('button', { name: 'Explorar museo' }).click();
+    await settings.click();
+    await expect(moment).toHaveValue('night');
+    await moment.selectOption({ label: 'Ciclo automático' });
+    await expect(page.getByRole('dialog')).toContainText('seis minutos');
 });
 
 test('recuperación tras un fallo de carga real del edificio', async ({ page, isMobile }) => {
@@ -129,7 +145,7 @@ test('dos dedos controlan movimiento y mirada de forma independiente', async ({ 
     expect(Number(await page.locator('circle.you').getAttribute('cy'))).toBeLessThan(start - 0.1);
 });
 
-test('la exploración libre cruza la entrada exterior y el umbral de la primera sala', async ({ page, isMobile }) => {
+test('la exploración libre cruza la entrada exterior y vuelve al patio desde una sala', async ({ page, isMobile }) => {
     test.skip(isMobile, 'Teclado de escritorio');
     await page.goto('./');
     await page.getByRole('button', { name: /Explorar museo/ }).click();
@@ -144,12 +160,13 @@ test('la exploración libre cruza la entrada exterior y el umbral de la primera 
         await page.keyboard.up('ShiftLeft');
     }
     await page.getByRole('button', { name: 'Plano', exact: true }).click();
-    await page.getByRole('button', { name: /El umbral/ }).click();
-    await page.keyboard.down('KeyW');
+    await page.getByRole('button', { name: 'La figura humana', exact: true }).click();
+    await expect(location).toContainText('La figura humana');
+    await page.keyboard.down('KeyS');
     try {
-        await expect(page.locator('.visit__location')).toContainText('La figura humana', { timeout: 10000 });
+        await expect(location).toContainText('Vestíbulo', { timeout: 10000 });
     } finally {
-        await page.keyboard.up('KeyW');
+        await page.keyboard.up('KeyS');
     }
 });
 

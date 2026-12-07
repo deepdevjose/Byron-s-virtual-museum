@@ -125,6 +125,9 @@ def artwork_derivatives():
 
     root = OUT.parents[2]
     for work in json.loads((root / "src/data/artworks.json").read_text()):
+        # The garden uses the full-resolution mosaic supplied in the delivery directory.
+        if work["id"] == "mosaico-homenaje-a-la-mujer":
+            continue
         img = Image.open(root / work["image"]).convert("RGB")
         img.thumbnail((720, 720), Image.Resampling.LANCZOS)
         img.save(OUT / (work["id"] + ".webp"), quality=85, method=6)

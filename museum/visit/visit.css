@@ -203,6 +203,26 @@
     display: block;
     margin-top: 1rem;
 }
+.visit__dialog .visit__setting {
+    display: grid;
+    gap: .65rem;
+    margin-top: 1.6rem;
+    font-size: .9rem;
+}
+.visit__setting select {
+    width: 100%;
+    padding: .7rem;
+    color-scheme: dark;
+    color: #fbefdf;
+    background-color: #372e25;
+    border: 1px solid #a99574;
+    border-radius: 4px;
+}
+.visit__setting-note {
+    color: #dacbb6;
+    font-size: .85rem;
+    margin-bottom: 0;
+}
 .visit__plan {
     display: block;
     margin: 0 auto 1rem;
@@ -357,25 +377,25 @@
     background: linear-gradient(140deg, #322a22, #201c18 60%);
     box-shadow: 0 20px 80px #17130f80;
 }
-.visit__floor-switch {
-    display: flex;
-    gap: 5px;
-    width: fit-content;
-    margin: 18px 0;
-    padding: 3px;
-    border: 1px solid #c4b69b52;
-    border-radius: 5px;
+.visit__map-level {
+    color: #d9c9ae;
+    font-size: .85rem;
+    margin: 0 0 1rem;
 }
-.visit__floor-switch button {
-    min-height: 35px;
-    border: 0;
-    background: transparent;
-    font-size: 13px;
-    color: #d8c9b3;
+.visit__plan-room {
+    fill: #675644;
 }
-.visit__floor-switch button[aria-pressed='true'] {
-    color: #2d241c;
-    background: #f0e5d2;
+.visit__plan-room.current, .visit__plan a:hover .visit__plan-room {
+    fill: #8b7152;
+}
+.visit__plan-opening {
+    fill: none;
+    stroke: #8e795d;
+    stroke-width: .38;
+}
+.visit__plan-rib {
+    stroke: #837760;
+    stroke-width: .065;
 }
 .visit__map-layout {
     display: grid;
@@ -413,6 +433,11 @@
     fill: #474c38;
     stroke: #b8af92;
     stroke-dasharray: 0.35 0.22;
+}
+.visit__plan .visit__mosaic {
+    fill: #61506b;
+    stroke: #d4b4bf;
+    stroke-dasharray: none;
 }
 .visit__plan .visit__room-pin circle {
     fill: #292116;

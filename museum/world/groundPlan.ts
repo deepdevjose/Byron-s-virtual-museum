@@ -1,16 +1,55 @@
-import { poolDepth, poolWidth, poolZ, walkEndZ } from './gardenPlan';
+import { metresPerPlanUnit } from './scale';
+import {
+    avenueLightX,
+    avenueLightZ,
+    planterX,
+    planterHalfWidth,
+    planterHalfLength,
+    backArcadeZ,
+    rearWalkStart,
+    sideArcadeStart,
+    arcadeColumns,
+    benchX,
+    seatingBays,
+    bollardOffset,
+    poolDepth,
+    poolWidth,
+    poolZ,
+    walkEndZ,
+} from './gardenPlan';
 
-// Metres in the Three.js X/Z plane. Zero radians points towards the entrance.
+// Coordinates in the horizontal floor plan. Zero radians points towards the entrance.
 export const courtZ = -12;
 export const innerRadius = 10.4;
 export const outerRadius = 16;
-export const doorAngle = 0.195;
+export const doorAngle = 0.195 / metresPerPlanUnit;
 export const portalWidth = 5.6;
 export const foyerBackZ = 3.9;
-export const entranceBays = [-6.45, -5.21, -4.02, -2.88, -1.75, 0, 1.75, 2.88, 4.02, 5.21, 6.45];
+export const foyerHeight = 8.16;
+export const galleryHeight = 5.1;
+export const entranceHalfDoor = 1.75 / metresPerPlanUnit;
+export const entranceBays = [
+    -6.45,
+    -5.21,
+    -4.02,
+    -2.88,
+    -1.75,
+    -entranceHalfDoor,
+    0,
+    entranceHalfDoor,
+    1.75,
+    2.88,
+    4.02,
+    5.21,
+    6.45,
+];
 export const entranceGlassZ = (x: number) => 8.58 - 0.055 * x * x;
 export type Point = [number, number, number];
 export type Pose = { position: Point; target: Point };
+export const gardenViews = {
+    pisal: { position: [0, 1.65, 10.5], target: [0, 0.95, poolZ] },
+    fountain: { position: [-6.6, 0.9, backArcadeZ - 1.22], target: [0.4, 2.85, poolZ - 9] },
+} satisfies Record<string, Pose>;
 const degree = Math.PI / 180;
 export function polar(r: number, angle: number, y = 0): Point {
     return [r * Math.sin(angle), y, courtZ + r * Math.cos(angle)];
@@ -55,21 +94,41 @@ export const halls = [
     },
 ] as const;
 export type HallId = (typeof halls)[number]['id'];
-export type Place = HallId | 'outside' | 'entry';
+export type Place = HallId | 'outside' | 'entry' | 'archive';
+export const archiveRoom = {
+    left: -10.8,
+    right: 0,
+    back: -28,
+    front: -22.9,
+    floor: galleryHeight + 0.42,
+    height: 3.85,
+};
+export const liftZ = -25.25;
+export const entrancePortrait = { x: -0.9, z: 5.25, width: 1.96, height: 3.03 };
 export const rooms = halls.map((hall, index) => {
     const start = (18 + index * 54) * degree;
     const end = start + 54 * degree;
     const angle = (start + end) / 2;
     const pose: Pose = {
-        position: polar(innerRadius + 1.05, angle - 0.095, 1.65),
+        position: polar(innerRadius + 1.05, angle - 0.038, 1.65),
         target: polar(outerRadius, angle, 1.95),
     };
     return { ...hall, start, end, angle, pose };
 });
+const sculptureHall = rooms.find((r) => r.id === 'sculpture')!;
+export const sculptureStands = sculptureHall.works.map((id, i) => {
+    const angle = sculptureHall.angle + (i - 1) * 0.245;
+    return { id, angle, position: polar(13.6, angle) };
+});
+export const oliveCourtView: Pose = { position: [0.85, 1.65, courtZ + 8.5], target: [-0.15, 2.3, courtZ - 0.5] };
 export const poses = {
     ...(Object.fromEntries(rooms.map((r) => [r.id, r.pose])) as Record<HallId, Pose>),
+    archive: {
+        position: [-0.85, archiveRoom.floor + 1.65, liftZ - 0.35],
+        target: [-2.07, archiveRoom.floor + 1.78, archiveRoom.back + 0.15],
+    },
     outside: { position: [0.25, 0.9, 23], target: [0, 2.45, 7.4] },
-    entry: { position: [0.85, 1.65, courtZ + 8.5], target: [-0.15, 2.3, courtZ - 0.5] },
+    entry: { position: [0, 1.65, 7.65], target: [entrancePortrait.x, 1.84, entrancePortrait.z] },
 } satisfies Record<Place, Pose>;
 export const tree = {
     x: (-1.55 * innerRadius) / 8,
@@ -111,7 +170,10 @@ export const mounts = rooms.flatMap((room) => {
         };
     });
 });
-export function roomAt(x: number, z: number): Place {
+export function roomAt(x: number, z: number, eyeY = 1.65): Place {
+    x /= metresPerPlanUnit;
+    z /= metresPerPlanUnit;
+    if (eyeY > archiveRoom.floor) return 'archive';
     if (z > entranceGlassZ(Math.min(Math.abs(x), entranceBays.at(-1)!))) return 'outside';
     if (z >= foyerBackZ && Math.abs(x) < entranceBays.at(-1)!) return 'entry';
     const a = (Math.atan2(x, z - courtZ) + 2 * Math.PI) % (2 * Math.PI);
@@ -121,20 +183,65 @@ export function roomAt(x: number, z: number): Place {
     }
     return 'entry';
 }
-export function floorAt(x: number, z: number): number | null {
+export function floorAt(x: number, z: number, eyeY = 1.65): number | null {
+    x /= metresPerPlanUnit;
+    z /= metresPerPlanUnit;
+    if (eyeY > archiveRoom.floor) {
+        const r = archiveRoom;
+        return x > r.left + 0.35 && x < r.right - 0.35 && z > r.back + 0.35 && z < r.front - 0.35 ? r.floor : null;
+    }
+    if (
+        Math.abs(x - entrancePortrait.x) < (entrancePortrait.width / 2 + 0.23) / metresPerPlanUnit &&
+        Math.abs(z - entrancePortrait.z) < 0.42 / metresPerPlanUnit
+    )
+        return null;
     const dz = z - courtZ,
         r = Math.hypot(x, dz),
         a = (Math.atan2(x, dz) + 2 * Math.PI) % (2 * Math.PI);
-    const margin = 0.28;
+    const margin = 0.28 / metresPerPlanUnit;
     if (z >= 7.35 && z <= walkEndZ) {
-        const width = z < 8.75 ? 1.48 : z < 17 ? 7.52 : 8.85;
-        const poolMargin = 0.4;
+        const width = z < 8.75 ? entranceHalfDoor - margin : z < 17 ? 7.52 : 9.65;
+        const dxBench = Math.abs(Math.abs(x) - benchX);
+        if (
+            dxBench < (0.35 + 0.28) / metresPerPlanUnit &&
+            seatingBays.some(
+                (bay) =>
+                    Math.abs(z - bay) < 1.78 / metresPerPlanUnit ||
+                    Math.abs(z - bay - bollardOffset) < 0.51 / metresPerPlanUnit,
+            )
+        )
+            return null;
+        const ax = Math.abs(x);
+        if (
+            Math.abs(ax - planterX) < planterHalfWidth + margin &&
+            seatingBays.some((bay) => Math.abs(z - bay - 0.22) < planterHalfLength + margin)
+        )
+            return null;
+        if (Math.abs(ax - 7.8) < 0.14 + margin && Math.abs(z - 18.1) < 0.14 + margin) return null;
+        if (
+            Math.abs(ax - avenueLightX) < 0.11 + margin &&
+            avenueLightZ.some((lampZ) => Math.abs(z - lampZ) < 0.11 + margin)
+        )
+            return null;
+        const rearWalk = z >= rearWalkStart + margin && ax <= 19.55 - margin;
+        const sideWalk = z >= sideArcadeStart + margin && ax > 15.975 + margin && ax <= 19.525 - margin;
+        if (rearWalk || sideWalk) {
+            const rearColumn =
+                Math.abs(z - backArcadeZ) < 0.355 + margin &&
+                arcadeColumns.some((cx) => Math.abs(x - cx) < 0.295 + margin);
+            const sideColumn =
+                Math.abs(ax - 16.4) < 0.295 + margin &&
+                [1, 2, 3].some((i) => Math.abs(z - backArcadeZ + 5.3 * i) < 0.325 + margin);
+            return rearColumn || sideColumn ? null : -0.75;
+        }
+        const poolMargin = 0.4 / metresPerPlanUnit;
         if (Math.abs(z - poolZ) < poolDepth / 2 + poolMargin && Math.abs(x) < poolWidth / 2 + poolMargin) return null;
         if (Math.abs(x) <= width && Math.hypot(Math.abs(x) - 5.08, z - 8.16) > 0.97)
             return -0.75 * Math.max(0, Math.min(1, (z - 11) / 6));
     }
     if (Math.abs(x) < portalWidth / 2 - margin && z <= foyerBackZ + margin && dz > innerRadius / 2) return 0;
-    const nearSettee = Math.abs(Math.abs(x) - 4.52) < 1.48 && Math.abs(z - 4.69) < 0.61;
+    const nearSettee =
+        Math.abs(Math.abs(x) - 4.52) < 1.48 / metresPerPlanUnit && Math.abs(z - 4.69) < 0.61 / metresPerPlanUnit;
     if (
         z >= foyerBackZ + margin &&
         Math.abs(x) < entranceBays.at(-1)! - margin &&
@@ -160,6 +267,10 @@ export function floorAt(x: number, z: number): number | null {
     if (distance < margin) return null;
     const across = r * Math.sin(offset),
         along = r * Math.cos(offset);
-    if (Math.abs(across) < 1.42 && Math.abs(along - 13.6) < 0.56) return null;
+    if (room.id === 'sculpture')
+        return sculptureStands.some((s) => Math.hypot(x - s.position[0], z - s.position[2]) < 0.92 / metresPerPlanUnit)
+            ? null
+            : 0;
+    if (Math.abs(across) < 1.42 / metresPerPlanUnit && Math.abs(along - 13.6) < 0.56 / metresPerPlanUnit) return null;
     return 0;
 }

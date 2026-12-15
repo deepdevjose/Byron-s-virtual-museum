@@ -1,6 +1,7 @@
+import { worldPoint } from '../world/scale';
 import { CubicBezierCurve3, Euler, PerspectiveCamera, Vector3 } from 'three';
 import { floorAt, poses } from '../world';
-import { courtZ, innerRadius, rooms, polar, type Place } from '../world/groundPlan';
+import { courtZ, entrancePortrait, innerRadius, oliveCourtView, rooms, polar, type Place } from '../world/groundPlan';
 export type { Place } from '../world/groundPlan';
 
 const position = new Vector3();
@@ -11,21 +12,26 @@ type Pose = { position: readonly number[]; target: readonly number[] };
 type TimedPose = { eye: Vector3; gaze: Vector3; time: number; stop?: Place };
 const specs: { id: Place; title: string; detail: string }[] = [
     { id: 'outside', title: 'Plaza de acceso', detail: 'La fachada del museo' },
-    { id: 'entry', title: 'Vestíbulo', detail: 'El patio del olivo' },
+    { id: 'entry', title: 'Vestíbulo', detail: 'Byron Gálvez, el artista' },
     ...rooms.map((r) => ({ id: r.id, title: r.title, detail: r.title })),
 ];
 const route: TimedPose[] = [];
 function key(p: readonly number[], target?: readonly number[], stop?: Place) {
-    const eye = new Vector3().fromArray(p);
+    const eye = new Vector3().fromArray(worldPoint(p));
     const previous = route.at(-1);
     const distance = previous ? eye.distanceTo(previous.eye) : 0;
     if (previous && distance < 0.001) {
         if (stop) previous.stop = stop;
-        if (target) previous.gaze.fromArray(target);
+        if (target) previous.gaze.fromArray(worldPoint(target));
         return;
     }
     const time = previous ? previous.time + Math.max(distance / 1.65, 1.3) : 0;
-    route.push({ eye, gaze: target ? new Vector3().fromArray(target) : new Vector3(NaN, 0, 0), time, stop });
+    route.push({
+        eye,
+        gaze: target ? new Vector3().fromArray(worldPoint(target)) : new Vector3(NaN, 0, 0),
+        time,
+        stop,
+    });
 }
 function at(id: Place) {
     key(poses[id].position, poses[id].target, id);
@@ -33,8 +39,10 @@ function at(id: Place) {
 at('outside');
 key([0, 0.9, 17], [0, 3, 7.4]);
 key([0, 1.65, 11], [0, 2, 0]);
-key([0, 1.65, 7.65], [0, 2, courtZ]);
 at('entry');
+key([0.5, 1.65, 5.8], [entrancePortrait.x, 1.85, entrancePortrait.z]);
+key([0.58, 1.65, 2.35], [0, 2, courtZ]);
+key(oliveCourtView.position, oliveCourtView.target);
 let previousAngle = 0;
 for (const room of rooms) {
     for (let i = 1; i <= 4; i++) {
@@ -101,8 +109,8 @@ export function sampleRoute(camera: PerspectiveCamera, progress: number) {
 }
 
 export function placeCamera(camera: PerspectiveCamera, pose: Pose) {
-    camera.position.fromArray(pose.position);
-    camera.lookAt(look.fromArray(pose.target));
+    camera.position.fromArray(worldPoint(pose.position));
+    camera.lookAt(look.fromArray(worldPoint(pose.target)));
 }
 export function turn(camera: PerspectiveCamera, dx: number, dy: number) {
     euler.setFromQuaternion(camera.quaternion, 'YXZ');
@@ -117,12 +125,12 @@ export function walk(camera: PerspectiveCamera, side: number, forward: number, d
     if (position.lengthSq() > 1) position.normalize();
     position.applyAxisAngle(up, euler.y).multiplyScalar(distance);
     const p = camera.position;
-    const floorX = floorAt(p.x + position.x, p.z);
+    const floorX = floorAt(p.x + position.x, p.z, p.y);
     if (floorX !== null) {
         p.x += position.x;
         p.y = floorX + 1.65;
     }
-    const floorZ = floorAt(p.x, p.z + position.z);
+    const floorZ = floorAt(p.x, p.z + position.z, p.y);
     if (floorZ !== null) {
         p.z += position.z;
         p.y = floorZ + 1.65;

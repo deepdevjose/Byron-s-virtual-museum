@@ -1,5 +1,7 @@
+import { metresPerPlanUnit } from './scale';
 import {
     BoxGeometry,
+    Color,
     BufferAttribute,
     BufferGeometry,
     CylinderGeometry,
@@ -24,11 +26,14 @@ import {
     entranceBays,
     entranceGlassZ,
     foyerBackZ,
+    foyerHeight,
+    galleryHeight as height,
     portalWidth,
     innerRadius,
     outerBays,
     polar,
     rooms,
+    sculptureStands,
     type Point,
 } from './groundPlan';
 
@@ -40,8 +45,7 @@ const floorTile = [0.523, 0.02, 0.591, 0.351],
 const endWall = [0.509, 0.815, 0.8, 0.906],
     sideWall = [0.508, 0.635, 0.852, 0.709];
 const courtWall = [0.508, 0.638, 0.852, 0.705];
-const height = 4.12,
-    courtHeight = 5.8;
+const courtHeight = 7.25;
 
 // The original GLB combines the small gallery, rotunda and its furniture by material.
 // Keep the baked court slab, oculus, planted seat and olive. Room geometry below
@@ -75,7 +79,7 @@ function isolateCourt(model: Object3D) {
         }
         g.setIndex(indices);
     });
-    model.scale.set(innerRadius / 8, 1, innerRadius / 8);
+    model.scale.set(innerRadius / 8, courtHeight / 5.8, innerRadius / 8);
     model.position.z += courtZ;
     return surfaces;
 }
@@ -115,6 +119,10 @@ export function buildGroundFloor(model: Object3D) {
     function box(mat: Material, p: Point, w: number, h: number, d: number, yaw = 0) {
         add(mat, new BoxGeometry(w, h, d).rotateY(yaw).translate(...p));
     }
+    function furniture(mat: Material, p: Point, w: number, h: number, d: number, yaw = 0) {
+        box(mat, p, w / metresPerPlanUnit, h, d / metresPerPlanUnit, yaw);
+    }
+
     function panel(mat: Material, p: Point[], tile: number[], u0 = 0, u1 = 1, v0 = 0, v1 = 1) {
         const g = new BufferGeometry(),
             uvs = [],
@@ -128,8 +136,8 @@ export function buildGroundFloor(model: Object3D) {
             [u0, v1],
         ].entries()) {
             uvs.push(
-                horizontal ? p[i][0] / 2.4 : (i === 1 || i === 2 ? length : 0) / 2.4,
-                horizontal ? p[i][2] / 2.4 : p[i][1] / 2.4,
+                ((horizontal ? p[i][0] : i === 1 || i === 2 ? length : 0) * metresPerPlanUnit) / 2.4,
+                horizontal ? (p[i][2] * metresPerPlanUnit) / 2.4 : p[i][1] / 2.4,
             );
             light.push(tile[0] + u * (tile[2] - tile[0]), 1 - (tile[1] + v * (tile[3] - tile[1])));
         }
@@ -155,7 +163,7 @@ export function buildGroundFloor(model: Object3D) {
         points.slice(1).forEach((b, i) => {
             const a = points[i];
             face(a, b, courtHeight, stone, courtWall, bottom, i / (points.length - 1), (i + 1) / (points.length - 1));
-            segment(gold, a, b, 5.46, 0.035, 0.11);
+            segment(gold, a, b, courtHeight - 0.34, 0.035, 0.11);
             if (!bottom) {
                 for (const y of [1.1, 2.25]) segment(bronze, a, b, y, 0.009, 0.018);
             }
@@ -191,7 +199,19 @@ export function buildGroundFloor(model: Object3D) {
         g.computeVertexNormals();
         add(materials.get('Pavimento')!, g);
     }
+    const pigments = {
+        material: '#c2a98d',
+        gallery: '#ede0cb',
+        light: '#c2c8c6',
+        sculpture: '#d2c6b1',
+        publicArt: '#c8ac9a',
+        legacy: '#acb7a9',
+    };
     for (const room of rooms) {
+        const displayWall = wall.clone();
+        displayWall.color.multiply(new Color(pigments[room.id]));
+        displayWall.onBeforeCompile = wall.onBeforeCompile;
+        displayWall.customProgramCacheKey = wall.customProgramCacheKey;
         const bays = outerBays(room);
         for (let i = 0; i < room.works.length; i++) {
             const a = room.start + ((room.end - room.start) * i) / room.works.length;
@@ -214,7 +234,7 @@ export function buildGroundFloor(model: Object3D) {
                     (i + (j + 1) / 4) / room.works.length,
                 );
             }
-            face(bays[i], bays[i + 1], height, wall, endWall);
+            face(bays[i], bays[i + 1], height, displayWall, endWall);
             const angle = (a + b) / 2,
                 lamp = polar(
                     (Math.hypot(bays[i][0], bays[i][2] - courtZ) +
@@ -254,21 +274,38 @@ export function buildGroundFloor(model: Object3D) {
         parapet(right, room.end);
         for (const a of [left, right]) box(bronze, polar(innerRadius, a, 1.7), 0.09, 3.4, 0.22, a);
         segment(gold, polar(innerRadius, left), polar(innerRadius, right), 3.42, 0.065, 0.26);
+        if (room.id === 'sculpture') {
+            for (const stand of sculptureStands) {
+                const [x, , z] = stand.position;
+                furniture(wood, [x, 0.055, z], 1.05, 0.11, 0.98, stand.angle);
+                const pedestal = new MeshStandardMaterial({ color: '#b5a58d', map: stone.map, roughness: 0.72 });
+                furniture(pedestal, [x, 0.46, z], 1.13, 0.7, 1.04, stand.angle);
+                furniture(bronze, [x, 0.83, z], 1.05, 0.04, 0.98, stand.angle);
+            }
+            continue;
+        }
         add(
             shade,
-            new PlaneGeometry(3.4, 1.34)
+            new PlaneGeometry(3.4 / metresPerPlanUnit, 1.34 / metresPerPlanUnit)
                 .rotateX(-Math.PI / 2)
                 .rotateY(room.angle)
                 .translate(...polar(13.6, room.angle, 0.006)),
         );
         for (const offset of [-0.84, 0.84]) {
             const p = polar(13.6, room.angle, 0.21);
-            p[0] += Math.cos(room.angle) * offset;
-            p[2] -= Math.sin(room.angle) * offset;
-            box(bronze, p, 0.14, 0.42, 0.52, room.angle);
+            p[0] += (Math.cos(room.angle) * offset) / metresPerPlanUnit;
+            p[2] -= (Math.sin(room.angle) * offset) / metresPerPlanUnit;
+            furniture(bronze, p, 0.14, 0.42, 0.52, room.angle);
         }
         for (let i = -2; i <= 2; i++)
-            box(wood, polar(13.6 + i * 0.121, room.angle, 0.45), 2.32, 0.086, 0.114, room.angle);
+            furniture(
+                wood,
+                polar(13.6 + (i * 0.121) / metresPerPlanUnit, room.angle, 0.45),
+                2.32,
+                0.086,
+                0.114,
+                room.angle,
+            );
     }
     // The south passage meets the existing glass entrance at the top of the steps.
     const half = portalWidth / 2,
@@ -307,7 +344,6 @@ export function buildGroundFloor(model: Object3D) {
     }
     // A double-height foyer fills the curved glass frontage beneath the portico.
     // Narrow panels follow the same chords as the curtain wall.
-    const foyerHeight = 6.06;
     for (let i = 1; i < entranceBays.length; i++) {
         const left = entranceBays[i - 1],
             right = entranceBays[i];
@@ -344,16 +380,17 @@ export function buildGroundFloor(model: Object3D) {
         face([side * half, 0, foyerBackZ], [side * jamb, 0, foyerBackZ], foyerHeight, wall, endWall);
         face([side * jamb, 0, foyerBackZ], [side * jamb, 0, entranceGlassZ(jamb)], foyerHeight);
         const x = side * 4.52;
-        box(wood, [x, 0.2, 4.69], 2.38, 0.21, 0.74);
-        box(fabric, [x, 0.69, 4.39], 2.38, 0.69, 0.18);
-        for (const dx of [-0.6, 0.6]) box(fabric, [x + dx, 0.44, 4.73], 1.185, 0.27, 0.62);
-        for (const dx of [-1.12, 1.12]) box(bronze, [x + dx, 0.08, 4.69], 0.09, 0.16, 0.62);
+        furniture(wood, [x, 0.2, 4.69], 2.38, 0.21, 0.74);
+        furniture(fabric, [x, 0.69, 4.69 - 0.3 / metresPerPlanUnit], 2.38, 0.69, 0.18);
+        for (const dx of [-0.6, 0.6])
+            furniture(fabric, [x + dx / metresPerPlanUnit, 0.44, 4.69 + 0.04 / metresPerPlanUnit], 1.185, 0.27, 0.62);
+        for (const dx of [-1.12, 1.12]) furniture(bronze, [x + dx / metresPerPlanUnit, 0.08, 4.69], 0.09, 0.16, 0.62);
         box(lamp, [x, 2.68, foyerBackZ + 0.06], 0.075, 0.84, 0.09);
         box(bronze, [x, 2.68, foyerBackZ + 0.03], 0.16, 0.9, 0.07);
     }
     for (const [radius, y] of [
-        [2.62, 5.25],
-        [1.95, 5.08],
+        [2.62, foyerHeight - 1.05],
+        [1.95, foyerHeight - 1.27],
     ]) {
         for (const [material, dy, tube] of [
             [bronze, 0.045, 0.055],

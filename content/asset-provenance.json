@@ -1279,6 +1279,93 @@
       "sha256": "6a6968be583b4ff14fb09beccad0ec9bbd1217448fa5879a14e6aa0caa2fa06c",
       "derivedFrom": "image-violincello-byron",
       "transform": "Pillow · WebP, lado máximo 720 px · authoring/finish.py"
+    },
+    {
+      "assetId": "archivo-byron-encuentro",
+      "kind": "image",
+      "artworkIds": [],
+      "pathOrDeliveryUrl": "public/museum/archivo/encuentro.webp",
+      "sourceUri": "user-supplied:archivo-byron/08bf5673ffb174ab7675f7f3d63720dda8047ec6c407f155efe485efd5747b6b",
+      "rightsProfile": "inherited",
+      "status": "pending",
+      "sha256": "03fdcc17edf811c59bd0a28253866e4416e82cdd6a182d425443f1fac8e80cd7"
+    },
+    {
+      "assetId": "archivo-byron-retrato",
+      "kind": "image",
+      "artworkIds": [],
+      "pathOrDeliveryUrl": "public/museum/archivo/retrato.webp",
+      "sourceUri": "user-supplied:archivo-byron/9c621930c4a212502e089e86ba4b167dd690444609f32228a86b2ad814b6b1e5",
+      "rightsProfile": "inherited",
+      "status": "pending",
+      "sha256": "a7a624ed683cd47b18d92dfbfd5d90fa70d2fddd6046c7bb2a8e9fad07876109"
+    },
+    {
+      "assetId": "archivo-byron-mesa-de-trabajo",
+      "kind": "image",
+      "artworkIds": [],
+      "pathOrDeliveryUrl": "public/museum/archivo/mesa-de-trabajo.webp",
+      "sourceUri": "user-supplied:archivo-byron/5af3de587018bbac67549df0fd5baa229a7c078c352223c18535903bb37ba96d",
+      "rightsProfile": "inherited",
+      "status": "pending",
+      "sha256": "6de1d031aec3a8cc5c5901555e2c2650c720d0591dea63b9c9a20904586426f2"
+    },
+    {
+      "assetId": "archivo-byron-en-el-taller",
+      "kind": "image",
+      "artworkIds": [],
+      "pathOrDeliveryUrl": "public/museum/archivo/en-el-taller.webp",
+      "sourceUri": "user-supplied:archivo-byron/a1b78871a6eb0704b7d8250f7c25877249194fc0563cef1fc4fba9e4b0836f0f",
+      "rightsProfile": "inherited",
+      "status": "pending",
+      "sha256": "a90f9174b9e7de364de501388cf5991bd6ee9bc03fac9211df4015f384059a8c"
+    },
+    {
+      "assetId": "el-pisal-fragment",
+      "kind": "model",
+      "artworkIds": [
+        "mosaico-homenaje-a-la-mujer"
+      ],
+      "pathOrDeliveryUrl": "public/museum/world/el-pisal-fragment.glb",
+      "sourceUri": "user-supplied:el-pisal-fragment-package.zip/el-pisal-textures/el-pisal-basecolor.png",
+      "rightsProfile": "inherited",
+      "status": "pending",
+      "sha256": "98277b0f88a6df6b89893804096a67135a9c2405978cff3356457c47c3a3445a",
+      "transform": "Malla cerrada con las proporciones originales y teselas de 5 cm. Generación local con authoring/pisal.py."
+    },
+    {
+      "assetId": "firma-byron",
+      "kind": "image",
+      "artworkIds": [],
+      "pathOrDeliveryUrl": "public/museum/identidad/firma-byron.webp",
+      "sourceUri": "user-supplied:firma-byron",
+      "sourceSha256": "d1b6573af61740068f6b276c62f6008d0056f23c4e155d2de054e2567b3dde55",
+      "rightsProfile": "inherited",
+      "status": "pending",
+      "sha256": "7fbe3965bca5acaa62db4d9d5ec5e10bef9c6f0eebac4350f859d8af206a8450"
+    },
+    {
+      "assetId": "icono-firma-byron",
+      "kind": "image",
+      "artworkIds": [],
+      "pathOrDeliveryUrl": "public/museum/identidad/icono.png",
+      "sourceUri": "user-supplied:firma-byron",
+      "sourceSha256": "d1b6573af61740068f6b276c62f6008d0056f23c4e155d2de054e2567b3dde55",
+      "rightsProfile": "inherited",
+      "status": "pending",
+      "sha256": "6e89b2eaf3e90bafce5c28b17b9f4ee9881370ecbea957bdf8dca6efc2625e49"
+    },
+    {
+      "assetId": "flor-de-jacaranda",
+      "kind": "material",
+      "artworkIds": [],
+      "pathOrDeliveryUrl": "public/museum/world/flor-de-jacaranda.webp",
+      "sourceUri": "generated:imagegen/jacaranda",
+      "rightsProfile": "authored",
+      "status": "pending",
+      "sha256": "31c9722829e2894ad94b6a292576f228c8d6bac071e58bb377706a41c964495c",
+      "sourceSha256": "a1948bb7921d341ea133ea6636539de7e50bc435c1692d432d13d6a24a70343e",
+      "prompt": "Racimo de jacaranda mexicana en flor, fotografiado con luz difusa, aislado sobre transparencia. Una rama lateral amplia con abundantes panículas de flores lila, corolas violeta con gargantas claras y follaje verde bipinnado. Textura de copa para un árbol 3D, cuadrada y nítida, con la rama entera dentro del encuadre y huecos transparentes naturales entre las hojas."
     }
   ]
 }

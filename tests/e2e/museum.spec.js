@@ -39,6 +39,10 @@ test('visita guiada desde la plaza, seis salas de planta baja y ficha de una obr
     await expect(location).toContainText('Plaza de acceso');
     await page.getByRole('button', { name: 'Siguiente', exact: true }).click();
     await expect(location).toContainText('Vestíbulo');
+    await page.getByRole('button', { name: 'Ver fotografía de Byron Gálvez' }).click();
+    const tribute = page.getByRole('dialog', { name: 'Byron Gálvez' });
+    await expect(tribute.locator('figcaption')).toHaveText('Retrato de Byron Gálvez');
+    await tribute.getByRole('button', { name: 'Cerrar' }).click();
     await page.getByRole('button', { name: 'Plano', exact: true }).click();
 
     const plan = page.getByRole('dialog', { name: 'Plano del museo' });
@@ -209,4 +213,66 @@ test('el recorrido tolera un adaptador enmascarado y permite recuperar el contex
     await expect(page.getByRole('alert')).toBeVisible();
     await page.getByRole('button', { name: 'Reintentar' }).click();
     await expect(page.locator('.visit__location')).toContainText('Plaza de acceso');
+});
+
+test('el archivo fotográfico abre en planta alta y permite regresar a la sala de escultura', async ({ page }) => {
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    page.on('console', (message) => {
+        if (message.type() === 'error') errors.push(message.text());
+    });
+    await page.goto('./');
+    await page.getByRole('button', { name: 'Explorar museo' }).click();
+    const plan = page.getByRole('button', { name: 'Plano', exact: true });
+    await plan.click();
+    await page.getByRole('button', { name: 'Planta alta', exact: true }).click();
+    await page.getByRole('button', { name: 'Ir al archivo fotográfico' }).click();
+    await expect(page.locator('.visit__location')).toContainText('Planta alta');
+    const photoButton = page.getByRole('button', { name: 'Ver fotografía de Byron Gálvez' });
+    await photoButton.click();
+    const viewer = page.getByRole('dialog', { name: 'Byron Gálvez' });
+    const photos = viewer.getByRole('group', { name: 'Fotografías del artista' }).getByRole('button');
+    await expect(photos).toHaveCount(4);
+    for (const photo of await photos.all()) {
+        await photo.click();
+        await expect(photo).toHaveAttribute('aria-pressed', 'true');
+        await expect(viewer.locator('figcaption')).toHaveText(await photo.getAttribute('aria-label'));
+        await expect
+            .poll(() => viewer.locator('figure img').evaluate((img) => img.complete && img.naturalWidth > 0))
+            .toBe(true);
+    }
+    await viewer.getByRole('button', { name: 'Cerrar' }).click();
+    await page.getByRole('button', { name: 'Bajar a escultura' }).click();
+    await expect(page.locator('.visit__location')).toContainText('Escultura y volumen');
+    await page.getByRole('button', { name: 'Subir al archivo fotográfico' }).click();
+    await expect(page.locator('.visit__location')).toContainText('Archivo fotográfico');
+    expect(errors).toEqual([]);
+});
+
+test('la firma y las dos vistas de la plaza se conservan al recorrer el jardín con el mosaico de respaldo', async ({
+    page,
+}) => {
+    await page.route('**/el-pisal-fragment.glb', (route) => route.abort());
+    await page.goto('./');
+    await expect
+        .poll(() =>
+            page
+                .locator('img.bg-mark')
+                .first()
+                .evaluate((img) => img.complete && img.naturalWidth > 0),
+        )
+        .toBe(true);
+    await page.getByRole('button', { name: 'Explorar museo' }).click();
+    const plan = page.getByRole('button', { name: 'Plano', exact: true });
+    await plan.click();
+    await page.getByRole('button', { name: 'Explanada de El Pisal' }).click();
+    await expect(page.getByRole('dialog')).not.toBeVisible();
+    await plan.click();
+    const pin = page.locator('circle.you');
+    expect(Number(await pin.getAttribute('cy'))).toBeCloseTo(10.5, 1);
+    await page.getByRole('link', { name: 'Ir a la fuente' }).click();
+    await expect(page.getByRole('dialog')).not.toBeVisible();
+    await plan.click();
+    expect(Number(await pin.getAttribute('cy'))).toBeGreaterThan(65);
+    expect(Number(await pin.getAttribute('cx'))).toBeLessThan(-6);
 });

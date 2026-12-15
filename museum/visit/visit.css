@@ -83,7 +83,7 @@
     letter-spacing: 0;
 }
 .visit__location .bg-mark {
-    font-size: 42px;
+    width: 72px;
 }
 .visit__aim {
     position: absolute;
@@ -532,3 +532,6 @@
         gap: 6px;
     }
 }
+.visit__floors { display:flex; gap:.55rem; margin:0 0 1rem; }
+.visit__floors button[aria-pressed=true] { background:#ebdcc3; color:#342c23; }
+.visit__lift { position:absolute; right:clamp(16px,3vw,42px); bottom:90px; border:1px solid #b9aa91; border-radius:4px; background:#312922; color:#fff0d7; padding:.8rem 1rem; }

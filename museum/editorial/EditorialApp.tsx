@@ -1,6 +1,8 @@
 import { Component, Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { artworks, artworkById, assetUrl, biographySource, highlights } from './collection';
+import { ArchivePhotos } from './ArchivePhotos';
+import { artistBio } from './artistArchive';
 import type { Artwork } from './collection';
 import { MuseumMark, VisitLoading } from './VisitLoading';
 import './editorial.css';
@@ -95,10 +97,10 @@ function Home({ onVisit, onTour, onSelect, onCredits }: { onVisit: () => void; o
 function Artist({ onCollection }: { onCollection: () => void }) {
   const portrait = artworkById.get('byron-galvez')!;
   return <main id="ed-main" className="ed-secondary ed-split">
-    <figure className="ed-portrait"><img src={assetUrl(portrait.image)} alt="Retrato de Byron Gálvez" /></figure>
+    <ArchivePhotos />
     <div className="ed-prose"><p className="ed-small">El artista</p><h1>Byron Gálvez</h1>
       <p className="ed-lede">Mixquiahuala, Hidalgo<br />1941 — 2009</p>
-      <p>Pintor, escultor y grabador, Gálvez estudió en la Academia de San Carlos y participó en la fundación del taller de escultura en metal de la Escuela Nacional de Artes Plásticas.</p>
+      <p>{artistBio}</p>
       <p>En la colección del museo, la figura humana reaparece entre planos de color, instrumentos musicales y formas de bronce.</p>
       <a className="ed-text-link" href={biographySource} target="_blank" rel="noreferrer">Fuente biográfica · Secretaría de Cultura de la Ciudad de México</a>
       {portrait.audio && <details className="ed-artist-audio"><summary>Escuchar audio del artista</summary><audio controls preload="none" src={assetUrl(portrait.audio)} /></details>}

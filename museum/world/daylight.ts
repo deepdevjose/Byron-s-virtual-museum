@@ -168,7 +168,7 @@ const groundFill = new Color('#c2ae8d'),
 
 export function createDaylight(scene: Scene) {
     const previousFog = scene.fog;
-    const fog = new FogExp2(0xcad9e3, 0.0048);
+    const fog = new FogExp2(0xcad9e3, 0.0028);
     scene.fog = fog;
     const weather = cloudField();
     const uniforms = {
@@ -199,7 +199,7 @@ export function createDaylight(scene: Scene) {
     sun.target.position.set(0, 2, 18);
     sun.castShadow = true;
     sun.shadow.mapSize.set(1024, 1024);
-    Object.assign(sun.shadow.camera, { left: -28, right: 28, top: 27, bottom: -27, near: 1, far: 130 });
+    Object.assign(sun.shadow.camera, { left: -38, right: 38, top: 38, bottom: -38, near: 1, far: 156 });
     sun.shadow.camera.updateProjectionMatrix();
     sun.shadow.bias = -0.00035;
     sun.shadow.normalBias = 0.025;
@@ -212,9 +212,28 @@ export function createDaylight(scene: Scene) {
 
     const latitude = (20 * Math.PI) / 180,
         declination = (-6 * Math.PI) / 180;
+    const focus = new Vector3(0, 2, 18);
+    const center = new Vector3(),
+        right = new Vector3(),
+        top = new Vector3(),
+        up = new Vector3(0, 1, 0);
+    // Lock the shadow projection to texels in light space as the visitor walks.
+    // At a fixed sun angle a stationary leaf then shades the same ground samples.
+    function positionSun(direction: Vector3) {
+        right.crossVectors(up, direction).normalize();
+        top.crossVectors(direction, right);
+        const step = (sun.shadow.camera.right - sun.shadow.camera.left) / sun.shadow.mapSize.x;
+        center.copy(focus);
+        for (const axis of [right, top]) {
+            const d = focus.dot(axis);
+            center.addScaledVector(axis, Math.round(d / step) * step - d);
+        }
+        if (!sun.target.position.equals(center) && sun.intensity > 0) sun.shadow.needsUpdate = true;
+        sun.target.position.copy(center);
+        sun.position.copy(center).addScaledVector(direction, 72);
+    }
     let mode: TimeMode = 'auto',
-        autoPhase = phase.day,
-        shadowTimer = 0;
+        autoPhase = phase.day;
     function illuminate(refreshShadow: boolean) {
         const a = (mode === 'auto' ? autoPhase : phase[mode]) * 2 * Math.PI;
         const direction = uniforms.sunDirection.value;
@@ -231,7 +250,7 @@ export function createDaylight(scene: Scene) {
         uniforms.horizon.value.copy(dayHorizon).lerp(duskHorizon, dusk).lerp(nightHorizon, night);
         uniforms.zenith.value.copy(dayZenith).lerp(duskZenith, dusk).lerp(nightZenith, night);
         fog.color.copy(uniforms.horizon.value);
-        sun.position.copy(sun.target.position).addScaledVector(direction, 64);
+        positionSun(direction);
         sun.color.copy(daylightColor).lerp(sunsetColor, dusk);
         sun.intensity = 2.65 * MathUtils.smoothstep(y, -0.058, 0.2);
         const moonDir = uniforms.moonDirection.value
@@ -249,9 +268,24 @@ export function createDaylight(scene: Scene) {
     }
     illuminate(true);
     return {
+        focusShadows(x: number, z: number) {
+            const fx = MathUtils.clamp(x, -30, 30),
+                fz = MathUtils.clamp(z - 2, -42, 132);
+            if (focus.x === fx && focus.z === fz) return;
+            focus.set(fx, 2, fz);
+            positionSun(uniforms.sunDirection.value);
+        },
+        setShadowResolution(size: number) {
+            if (sun.shadow.mapSize.x === size) return;
+            sun.shadow.map?.dispose();
+            sun.shadow.map = null;
+            sun.shadow.mapSize.set(size, size);
+            positionSun(uniforms.sunDirection.value);
+            sun.shadow.needsUpdate = true;
+        },
         get nightAmount() {
             // Garden lamps come up during golden hour, before stars are visible.
-            return 1 - MathUtils.smoothstep(uniforms.sunDirection.value.y, -0.13, 0.30);
+            return 1 - MathUtils.smoothstep(uniforms.sunDirection.value.y, -0.13, 0.3);
         },
         setMode(next: TimeMode) {
             mode = next;
@@ -263,9 +297,7 @@ export function createDaylight(scene: Scene) {
             uniforms.wind.value = (uniforms.wind.value + dt * 0.0007) % 10000;
             if (mode !== 'auto' || !dt) return;
             autoPhase = (autoPhase + dt / cycleSeconds) % 1;
-            shadowTimer += dt;
-            illuminate(shadowTimer >= 0.24);
-            if (shadowTimer >= 0.24) shadowTimer = 0;
+            illuminate(true);
         },
         dispose() {
             scene.remove(group);

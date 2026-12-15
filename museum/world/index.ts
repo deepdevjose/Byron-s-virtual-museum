@@ -1,3 +1,5 @@
+import { metresPerPlanUnit } from './scale';
+import { signatureUrl } from '../branding';
 import {
     BoxGeometry,
     CanvasTexture,
@@ -5,7 +7,9 @@ import {
     DoubleSide,
     Group,
     Light,
+    ImageLoader,
     PCFShadowMap,
+    Points,
     EquirectangularReflectionMapping,
     HalfFloatType,
     LinearFilter,
@@ -28,8 +32,11 @@ import catalogue from '../../src/data/artworks.json';
 import { createDaylight, type TimeMode } from './daylight';
 import { buildSculptureGarden } from './sculptureGarden';
 import { buildExterior } from './exterior';
+import { dressOlive } from './olive';
+import { sculptureStudies } from './sculptureStudies';
+import { buildArtistRooms } from './artistRooms';
 import { buildGroundFloor } from './groundFloor';
-import { mounts, rooms, polar, innerRadius, type Point } from './groundPlan';
+import { mounts, sculptureStands, rooms, polar, innerRadius, type Point } from './groundPlan';
 export { floorAt, poses, roomAt } from './groundPlan';
 import { polishedFloor, type FloorQuality } from './polishedFloor';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -61,7 +68,7 @@ function lettering(
     const texture = new CanvasTexture(c);
     texture.colorSpace = SRGBColorSpace;
     return new Mesh(
-        new PlaneGeometry(width, height),
+        new PlaneGeometry(width / metresPerPlanUnit, height),
         new MeshBasicMaterial({
             map: texture,
             transparent: true,
@@ -102,6 +109,7 @@ function addArchitectureLabels(root: Group) {
 function hangWork(p: Placement, texture: Texture) {
     const group = new Group();
     group.name = p.id;
+    group.scale.set(1 / metresPerPlanUnit, 1, 1 / metresPerPlanUnit);
     group.position.fromArray(p.position);
     group.rotation.y = p.yaw;
     const backing = new Mesh(
@@ -128,6 +136,7 @@ function hangWork(p: Placement, texture: Texture) {
         0.86,
         0.18,
     );
+    label.scale.x = metresPerPlanUnit;
     label.position.set(p.width * 0.5 - 0.43, -p.height * 0.5 - 0.18, 0.066);
     group.add(backing, rim, canvas, label);
     return { group, target: canvas };
@@ -146,7 +155,8 @@ export async function buildWorld(
     onProgress: (fraction: number) => void = () => {},
 ): Promise<MuseumWorld> {
     const root = new Group(),
-        targets: Object3D[] = [];
+        targets: Mesh[] = [];
+    let artistRooms: ReturnType<typeof buildArtistRooms> | undefined;
     let daylight: ReturnType<typeof createDaylight> | undefined;
     const manager = new LoadingManager();
     manager.setURLModifier((url) =>
@@ -170,11 +180,12 @@ export async function buildWorld(
     let disposed = false;
     const dispose = () => {
         disposed = true;
+        artistRooms?.dispose();
         reflection.dispose();
         scene.remove(root);
         daylight?.dispose();
         root.traverse((object) => {
-            if (!(object instanceof Mesh)) return;
+            if (!(object instanceof Mesh || object instanceof Points)) return;
             if ('isInstancedMesh' in object && 'dispose' in object && typeof object.dispose === 'function')
                 object.dispose();
             object.geometry.dispose();
@@ -203,7 +214,7 @@ export async function buildWorld(
     };
     let completed = 0;
     const count = <T>(v: T): T => {
-        onProgress(++completed / 6);
+        onProgress(++completed / 7);
         return v;
     };
     const hdr = new EXRLoader().setDataType(HalfFloatType);
@@ -230,10 +241,11 @@ export async function buildWorld(
                 .then(count),
             loadSurface('travertine').then(count),
             loadSurface('stone-floor').then(count),
+            new ImageLoader().loadAsync(signatureUrl).then(count),
         ] as const;
         const result = await Promise.allSettled(jobs);
         for (const item of result) if (item.status === 'rejected') throw item.reason;
-        const [model, atlas, atriumProbe, galleryProbe, stone, floor] = await Promise.all(jobs);
+        const [model, atlas, atriumProbe, galleryProbe, stone, floor, signature] = await Promise.all(jobs);
         atlas.colorSpace = LinearSRGBColorSpace;
         atlas.channel = 1;
         atlas.flipY = false;
@@ -244,9 +256,12 @@ export async function buildWorld(
             probe.colorSpace = LinearSRGBColorSpace;
         }
         const baked = new Set<MeshStandardMaterial>();
+        const courtSun = { value: 1 };
         model.traverse((obj) => {
             if (!(obj instanceof Mesh) || !(obj.material instanceof MeshStandardMaterial)) return;
             const mat = obj.material;
+            if (['Ferro', 'Soffitto', 'Corteccia'].includes(mat.name)) obj.castShadow = true;
+            if (mat.name === 'Pavimento') obj.receiveShadow = true;
             const inGallery = ['Gesso', 'PavimentoSala', 'CieloSala'].includes(mat.name);
             mat.envMap = hdrTargets ? (inGallery ? galleryProbe : atriumProbe) : null;
             mat.envMapIntensity = 0.85;
@@ -262,7 +277,22 @@ export async function buildWorld(
                 // Keep the baked diffuse contribution and add specular reflections
                 // from the corresponding room probe. A live sun lights foliage
                 // and metal without applying a second diffuse sun to the shell.
+                mat.customProgramCacheKey = () => (mat.name === 'Pavimento' ? 'court-shadow' : 'baked-stone');
                 mat.onBeforeCompile = (shader) => {
+                    if (mat.name === 'Pavimento') {
+                        shader.uniforms.courtSun = courtSun;
+                        shader.fragmentShader =
+                            'uniform float courtSun;\n' +
+                            shader.fragmentShader
+                                .replace(
+                                    '#include <shadowmap_pars_fragment>',
+                                    '#include <shadowmap_pars_fragment>\n#include <shadowmask_pars_fragment>',
+                                )
+                                .replace(
+                                    '#include <aomap_fragment>',
+                                    '#include <aomap_fragment>\nreflectedLight.indirectDiffuse *= mix(1.,getShadowMask(),.38*courtSun);',
+                                );
+                    }
                     shader.uniforms.grainStrength = { value: isFloor ? 0.52 : 0.22 };
                     shader.fragmentShader =
                         'uniform float grainStrength;\n' +
@@ -290,12 +320,33 @@ export async function buildWorld(
             mat.needsUpdate = true;
         });
         if (baked.size !== 6) throw new Error('El atlas de iluminación no corresponde a la arquitectura.');
-        const exterior = buildExterior();
+        const exterior = buildExterior(signature);
         const interior = buildGroundFloor(model);
-        root.add(exterior, interior);
+        root.add(dressOlive(model));
+        root.add(exterior, interior, sculptureStudies(hdrTargets ? galleryProbe : null, targets));
+        for (const stand of sculptureStands) {
+            const card = lettering(
+                [
+                    { text: catalogue.find((w) => w.id === stand.id)!.title, font: '65px Georgia', y: 85 },
+                    { text: 'Estudio volumétrico a partir de la fotografía', font: '38px sans-serif', y: 149 },
+                ],
+                0.9,
+                0.17,
+                'center',
+            );
+            card.rotation.y = stand.angle + Math.PI;
+            card.position.fromArray(stand.position);
+            card.position.y = 0.56;
+            card.translateZ(0.53 / metresPerPlanUnit);
+            root.add(card);
+        }
+        artistRooms = buildArtistRooms(stone, floor, targets, signature);
+        root.add(artistRooms.group);
         const garden = await buildSculptureGarden(stone, renderer.capabilities.getMaxAnisotropy());
+        await artistRooms.ready;
         root.add(garden);
         for (const mesh of interior.children) {
+            if (mesh instanceof Mesh && mesh.material.name === 'Gesso') baked.add(mesh.material);
             if (mesh instanceof Mesh && ['Pietra', 'Gesso'].includes(mesh.material.name)) targets.push(mesh);
         }
         const pending = new Set<string>();
@@ -341,6 +392,7 @@ export async function buildWorld(
             const night = sky.nightAmount;
             if (Math.abs(night - previousNight) < 0.001) return;
             previousNight = night;
+            courtSun.value = 1 - night;
             for (const light of accentLights) {
                 const day = light.userData.dayGlow ?? 0;
                 light.intensity = day + (light.userData.nightGlow - day) * night;
@@ -364,21 +416,29 @@ export async function buildWorld(
             updateLighting(0);
         }
         function updateView(x: number, z: number, eyeY: number, elapsed = 0) {
+            sky.focusShadows(x, z);
             updateLighting(elapsed);
+            artistRooms?.update(eyeY);
 
             for (const mount of mounts) {
                 if (pending.has(mount.id) || Math.abs(mount.position[1] - eyeY) > 3) continue;
-                if (Math.hypot(x - mount.position[0], z - mount.position[2]) > 20) continue;
+                if (
+                    Math.hypot(x / metresPerPlanUnit - mount.position[0], z / metresPerPlanUnit - mount.position[2]) >
+                    20
+                )
+                    continue;
                 if ((retryAfter.get(mount.id) ?? 0) <= performance.now()) void loadMount(mount);
             }
         }
         addArchitectureLabels(root);
         function setQuality(quality: FloorQuality) {
+            sky.setShadowResolution(Math.min(quality === 'high' ? 2048 : 1024, renderer.capabilities.maxTextureSize));
             renderer.shadowMap.type = PCFShadowMap;
             renderer.shadowMap.enabled = quality !== 'light';
             renderer.shadowMap.needsUpdate = true;
             reflection.setQuality(quality);
         }
+        root.scale.set(metresPerPlanUnit, 1, metresPerPlanUnit);
         scene.add(root);
         updateLighting(0);
         return { targets, updateView, setTimeMode, setQuality, dispose };

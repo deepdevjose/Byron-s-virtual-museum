@@ -26,14 +26,14 @@ const stoneShader = {
             vec2 uv = projected.xy / projected.w;
             vec3 eye = normalize(cameraPosition - worldPoint);
             float grazing = 1.0 - clamp(eye.y, 0.0, 1.0);
-            vec2 spread = vec2(0.006, 0.012) * (1.3 - 0.55 * grazing);
+            vec2 spread = vec2(0.009, 0.016) * (1.3 - 0.55 * grazing);
             vec3 sheen = texture2D(tDiffuse, uv).rgb * 0.24;
             sheen += (texture2D(tDiffuse, uv+spread).rgb + texture2D(tDiffuse, uv-spread).rgb) * 0.19;
             sheen += (texture2D(tDiffuse, uv+vec2(spread.x,-spread.y)).rgb +
                       texture2D(tDiffuse, uv+vec2(-spread.x,spread.y)).rgb) * 0.19;
             vec2 edge = min(uv, 1.0-uv);
             float coverage = smoothstep(0.0, 0.025, min(edge.x,edge.y));
-            gl_FragColor = vec4(sheen, coverage * (0.045 + 0.38 * grazing*grazing));
+            gl_FragColor = vec4(sheen, coverage * (0.035 + 0.25 * grazing*grazing));
             #include <tonemapping_fragment>
             #include <colorspace_fragment>
         }`,

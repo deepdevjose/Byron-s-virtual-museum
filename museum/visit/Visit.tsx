@@ -1,7 +1,11 @@
+import { metresPerPlanUnit } from '../world/scale';
 import { useEffect, useRef, useState } from 'react';
 import { ACESFilmicToneMapping, PerspectiveCamera, Raycaster, Scene, Vector2, WebGLRenderer } from 'three';
 import type { TimeMode } from '../world/daylight';
 import { buildWorld, poses, roomAt } from '../world';
+import { ArchivePhotos } from '../editorial/ArchivePhotos';
+import { archivePhotos, artistBio } from '../editorial/artistArchive';
+import { gardenViews, liftZ, oliveCourtView, type Pose } from '../world/groundPlan';
 import { MuseumMark, VisitLoading } from '../editorial/VisitLoading';
 import { artworkById, assetUrl } from '../editorial/collection';
 import {
@@ -17,7 +21,7 @@ import { placeCamera, sampleRoute, stops, tourDuration, type Place } from './nav
 import './visit.css';
 
 type Props = { mode: 'free' | 'guided'; paused: boolean; onExit: () => void; onArtwork: (id: string) => void };
-type Drawer = 'map' | 'help' | 'settings' | 'diagnostics' | null;
+type Drawer = 'map' | 'help' | 'settings' | 'artist' | 'diagnostics' | null;
 const timePreference = 'byron.visit.time';
 const timeLabels: Record<TimeMode, string> = { auto: 'Ciclo automático', day: 'Día', evening: 'Tarde', night: 'Noche' };
 function preferredTime(): TimeMode {
@@ -66,6 +70,8 @@ export default function Visit(props: Props) {
     const [playing, setPlaying] = useState(
         () => props.mode === 'guided' && !matchMedia('(prefers-reduced-motion:reduce)').matches,
     );
+    const [photoIndex, setPhotoIndex] = useState(0);
+    const [byLift, setByLift] = useState(false);
     const [hint, setHint] = useState<string | null>(null);
     const [muted, setMuted] = useState(true);
     const [mode, setMode] = useState<QualityMode>('auto');
@@ -92,7 +98,7 @@ export default function Visit(props: Props) {
         let resize: ResizeObserver | undefined;
         const events = new AbortController();
         const scene = new Scene();
-        const camera = new PerspectiveCamera(56, 1, 0.06, 120);
+        const camera = new PerspectiveCamera(56, 1, 0.06, 300);
         const raycaster = new Raycaster();
         const pointer = new Vector2();
         const params = new URLSearchParams(location.search);
@@ -134,7 +140,7 @@ export default function Visit(props: Props) {
             canvas.setAttribute('aria-label', 'Vista del museo. Usa WASD para caminar y arrastra para mirar.');
             canvas.tabIndex = 0;
             host.append(canvas);
-            placeCamera(camera, params.get('benchmark') === '1' ? poses.entry : poses.outside);
+            placeCamera(camera, params.get('benchmark') === '1' ? oliveCourtView : poses.outside);
             setMode(initial);
             let activeQuality: Quality = 'balanced';
             diag = startDiagnostics(renderer, {
@@ -180,7 +186,7 @@ export default function Visit(props: Props) {
                     const id = hit(x, y);
                     if (id) {
                         controls?.reset();
-                        state.current.props.onArtwork(id);
+                        inspect(id);
                     }
                 },
             );
@@ -219,11 +225,15 @@ export default function Visit(props: Props) {
                         }
                         setCurrent(activeStop(travel.current));
                         setSeconds(Math.floor(travel.current * tourDuration));
-                    } else controls?.update(Math.min(0.05, elapsed));
+                    } else controls?.update(Math.min(0.12, elapsed));
                 }
                 world!.updateView(camera.position.x, camera.position.z, camera.position.y, elapsed);
                 if (time - lastHover > 200) {
-                    setRoom(roomAt(camera.position.x, camera.position.z));
+                    setRoom(roomAt(camera.position.x, camera.position.z, camera.position.y));
+                    setByLift(
+                        camera.position.x < 0 &&
+                            Math.hypot(camera.position.x, camera.position.z - liftZ * metresPerPlanUnit) < 2.7,
+                    );
                     setHint(hit(0, 0) ?? null);
                     lastHover = time;
                 }
@@ -289,21 +299,36 @@ export default function Visit(props: Props) {
         const r = runtime.current;
         if (r) setReport(JSON.stringify(r.diag.report(r.scene), null, 2));
     }
-    function go(place: Place) {
+    function inspect(id: string) {
+        const photo = archivePhotos.findIndex((_, i) => id === 'archive-photo-' + i);
+        if (photo < 0) {
+            state.current.props.onArtwork(id);
+            return;
+        }
+        setPhotoIndex(photo);
+        openDrawer('artist');
+    }
+    function go(place: Place, atLift = false, view?: Pose) {
         const r = runtime.current;
         if (!r) return;
-        const stopIndex = stops.findIndex((s) => s.id === place);
+        const stopIndex = stops.findIndex((s) => s.id === (place === 'archive' ? 'sculpture' : place));
         if (stopIndex < 0) return;
         setPlaying(false);
         closeDrawer();
         r.controls.reset();
         clearTimeout(cutTimer.current);
         const change = () => {
-            placeCamera(r.camera, poses[place]);
+            placeCamera(
+                r.camera,
+                atLift && place === 'sculpture'
+                    ? { position: [-1.2, 1.65, liftZ], target: poses.sculpture.position }
+                    : (view ?? poses[place]),
+            );
             travel.current = stops[stopIndex].t;
             setCurrent(stopIndex);
             setSeconds(Math.floor(travel.current * tourDuration));
-            setRoom(roomAt(r.camera.position.x, r.camera.position.z));
+            setRoom(roomAt(r.camera.position.x, r.camera.position.z, r.camera.position.y));
+            setHint(null);
             setCut(false);
         };
         if (matchMedia('(prefers-reduced-motion:reduce)').matches) change();
@@ -366,7 +391,7 @@ export default function Visit(props: Props) {
                         <div className="visit__location">
                             <MuseumMark />
                             <span>
-                                {room === 'outside' ? 'Exterior' : 'Planta baja'}
+                                {room === 'outside' ? 'Exterior' : room === 'archive' ? 'Planta alta' : 'Planta baja'}
                                 <strong>{here.title}</strong>
                             </span>
                         </div>
@@ -410,12 +435,27 @@ export default function Visit(props: Props) {
                             </div>
                         </>
                     )}
-                    {hint && (
-                        <button className="visit__inspect" onClick={() => props.onArtwork(hint)}>
-                            Ver obra · {artworkById.get(hint)?.title}
+                    {byLift && (
+                        <button
+                            className="visit__lift"
+                            onClick={() => go(room === 'archive' ? 'sculpture' : 'archive', true)}
+                        >
+                            {room === 'archive' ? 'Bajar a escultura' : 'Subir al archivo fotográfico'}
                         </button>
                     )}
-                    {props.mode === 'guided' && (
+                    {hint && (
+                        <button className="visit__inspect" onClick={() => inspect(hint)}>
+                            {hint.startsWith('archive-photo-')
+                                ? 'Ver fotografía de Byron Gálvez'
+                                : 'Ver obra · ' + artworkById.get(hint)?.title}
+                        </button>
+                    )}
+                    {props.mode === 'guided' && room === 'archive' && (
+                        <button className="visit__tour" onClick={() => go('sculpture')}>
+                            Volver al recorrido
+                        </button>
+                    )}
+                    {props.mode === 'guided' && room !== 'archive' && (
                         <div className="visit__tour">
                             <small>
                                 Recorrido guiado · {current + 1} / {stops.length}{' '}
@@ -467,7 +507,9 @@ export default function Visit(props: Props) {
                           ? 'Navegación'
                           : drawer === 'settings'
                             ? 'Ajustes de visita'
-                            : 'Diagnóstico gráfico'
+                            : drawer === 'artist'
+                              ? 'Byron Gálvez'
+                              : 'Diagnóstico gráfico'
                 }
                 onCancel={(e) => {
                     e.preventDefault();
@@ -484,11 +526,23 @@ export default function Visit(props: Props) {
                             camera={runtime.current?.camera}
                             room={room}
                             onGo={go}
+                            onGardenView={(view) => go('outside', false, gardenViews[view])}
                             onArtwork={(id) => {
                                 closeDrawer();
                                 props.onArtwork(id);
                             }}
                         />
+                    </>
+                )}
+                {drawer === 'artist' && (
+                    <>
+                        <h2>Byron Gálvez</h2>
+                        <p>1941–2009 · Mixquiahuala, Hidalgo</p>
+                        <ArchivePhotos initial={photoIndex} />
+                        <p>{artistBio}</p>
+                        {room !== 'archive' && (
+                            <button onClick={() => go('archive')}>Visitar el archivo fotográfico</button>
+                        )}
                     </>
                 )}
                 {drawer === 'settings' && (
@@ -513,12 +567,12 @@ export default function Visit(props: Props) {
                     <>
                         <h2>Dentro del museo</h2>
                         <p>
-                            Camina con W, A, S y D. Arrastra para mirar o usa las flechas. En una pantalla táctil, mueve
-                            el círculo con un dedo y mira con el otro.
+                            Camina con W, A, S y D. Mantén Mayús para correr. Arrastra para mirar. En una pantalla
+                            táctil, mueve el círculo con un dedo y mira con el otro.
                         </p>
                         <p>
-                            Toca un cuadro para abrir su ficha. También puedes elegir las obras y las salas desde el
-                            plano.
+                            Toca una obra para abrir su ficha o el retrato de la entrada para conocer a Byron Gálvez.
+                            Encontrarás el ascensor al archivo fotográfico en la sala de escultura.
                         </p>
                         <button onClick={() => openDrawer('diagnostics')}>Diagnóstico gráfico</button>
                     </>

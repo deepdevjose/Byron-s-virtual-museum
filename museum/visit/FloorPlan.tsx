@@ -1,7 +1,25 @@
+import { metresPerPlanUnit } from '../world/scale';
+import { useState } from 'react';
 import type { PerspectiveCamera } from 'three';
 import { artworkById } from '../editorial/collection';
-import { mosaicDepth, mosaicNearZ, mosaicWidth, poolDepth, poolWidth, poolZ, walkEndZ } from '../world/gardenPlan';
 import {
+    rearWalkStart,
+    backArcadeZ,
+    arcadeColumns,
+    sculptureX,
+    mosaicDepth,
+    mosaicNearZ,
+    mosaicWidth,
+    poolDepth,
+    poolWidth,
+    poolZ,
+    walkEndZ,
+} from '../world/gardenPlan';
+import {
+    archiveRoom,
+    sculptureStands,
+    entrancePortrait,
+    liftZ,
     arc,
     courtZ,
     doorAngle,
@@ -22,16 +40,64 @@ import { stops } from './navigation';
 
 const stopById = new Map(stops.map((stop) => [stop.id, stop]));
 export function stopForRoom(room: Place) {
-    return stopById.get(room)!;
+    return room === 'archive'
+        ? { id: room, title: 'Archivo fotográfico', detail: 'Fotografías de Byron Gálvez' }
+        : stopById.get(room)!;
 }
 
 type Props = {
     camera?: PerspectiveCamera;
     room: Place;
     onGo: (place: Place) => void;
+    onGardenView: (view: 'pisal' | 'fountain') => void;
     onArtwork: (id: string) => void;
 };
-export function FloorPlan({ camera, room, onGo, onArtwork }: Props) {
+export function FloorPlan({ camera, room, onGo, onGardenView, onArtwork }: Props) {
+    const [upper, setUpper] = useState(room === 'archive');
+    const floors = (
+        <div className="visit__floors" role="group" aria-label="Plantas del museo">
+            <button aria-pressed={!upper} onClick={() => setUpper(false)}>
+                Planta baja
+            </button>
+            <button aria-pressed={upper} onClick={() => setUpper(true)}>
+                Planta alta
+            </button>
+        </div>
+    );
+    if (upper) {
+        const r = archiveRoom;
+        return (
+            <>
+                {floors}
+                <h3>Archivo fotográfico</h3>
+                <svg className="visit__plan" viewBox="-12 -30 14 9" aria-label="Plano de planta alta">
+                    <rect x={r.left} y={r.back} width={r.right - r.left} height={r.front - r.back} />
+                    {[1, 2, 3].map((i) => (
+                        <line
+                            key={i}
+                            className="works"
+                            x1={r.left + 2.03 + (i - 1) * 3.35 - 1.33 / metresPerPlanUnit}
+                            x2={r.left + 2.03 + (i - 1) * 3.35 + 1.33 / metresPerPlanUnit}
+                            y1={r.back + 0.16}
+                            y2={r.back + 0.16}
+                        />
+                    ))}
+                    <text x={-1.8} y={liftZ}>
+                        Ascensor
+                    </text>
+                    {room === 'archive' && camera && (
+                        <circle
+                            className="you"
+                            r=".18"
+                            cx={camera.position.x / metresPerPlanUnit}
+                            cy={camera.position.z / metresPerPlanUnit}
+                        />
+                    )}
+                </svg>
+                <button onClick={() => onGo('archive')}>Ir al archivo fotográfico</button>
+            </>
+        );
+    }
     const destinations = [{ id: 'entry' as const, title: 'Vestíbulo' }, ...rooms];
     function pin(x: number, z: number, n: number, active: boolean) {
         return (
@@ -41,15 +107,15 @@ export function FloorPlan({ camera, room, onGo, onArtwork }: Props) {
             </g>
         );
     }
-    function link(id: Place, title: string, children: React.ReactNode) {
+    function link(id: Place, title: string, children: React.ReactNode, go = () => onGo(id)) {
         return (
             <a
-                key={id}
+                key={title}
                 href={'#' + id}
                 aria-label={'Ir a ' + title}
                 onClick={(e) => {
                     e.preventDefault();
-                    onGo(id);
+                    go();
                 }}
             >
                 {children}
@@ -58,19 +124,36 @@ export function FloorPlan({ camera, room, onGo, onArtwork }: Props) {
     }
     return (
         <>
-            <p className="visit__map-level">Planta baja</p>
+            {floors}
             <div className="visit__map-layout">
                 <figure className="visit__map-figure">
                     <svg
                         className="visit__plan"
-                        viewBox={camera && room === 'outside' ? `-19 -35 38 ${walkEndZ + 37}` : '-19 -35 38 44'}
+                        viewBox={camera && room === 'outside' ? `-21 -35 42 ${walkEndZ + 37}` : '-19 -35 38 44'}
                         aria-label="Plano de planta baja"
                     >
                         {link(
                             'outside',
                             'Plaza de acceso',
                             <g className="forecourt">
+                                <rect x="-19.55" y={rearWalkStart} width="39.1" height={walkEndZ - rearWalkStart} />
+                                {arcadeColumns.map((x) => (
+                                    <rect
+                                        key={x}
+                                        x={x - 0.3}
+                                        y={backArcadeZ - 0.34}
+                                        width=".6"
+                                        height=".68"
+                                        className="bench"
+                                    />
+                                ))}
                                 <rect x="-9" y="8" width="18" height={walkEndZ - 8 + 0.5} className="forecourt" />
+                            </g>,
+                        )}
+                        {link(
+                            'outside',
+                            'la explanada de El Pisal',
+                            <>
                                 <rect
                                     x={-mosaicWidth / 2}
                                     y={mosaicNearZ}
@@ -78,6 +161,13 @@ export function FloorPlan({ camera, room, onGo, onArtwork }: Props) {
                                     height={mosaicDepth}
                                     className="visit__mosaic"
                                 />
+                            </>,
+                            () => onGardenView('pisal'),
+                        )}
+                        {link(
+                            'outside',
+                            'la fuente',
+                            <>
                                 <rect
                                     x={-poolWidth / 2}
                                     y={poolZ - poolDepth / 2}
@@ -85,7 +175,15 @@ export function FloorPlan({ camera, room, onGo, onArtwork }: Props) {
                                     height={poolDepth}
                                     className="skylight"
                                 />
-                            </g>,
+                                <rect
+                                    className="bench"
+                                    x={sculptureX - 2.09}
+                                    y={poolZ + 0.885}
+                                    width="4.18"
+                                    height="1.93"
+                                />
+                            </>,
+                            () => onGardenView('fountain'),
                         )}
                         {gardens.map((g, i) => (
                             <polygon key={i} className="tree" points={g.map((p) => p[0] + ',' + p[2]).join(' ')} />
@@ -108,6 +206,13 @@ export function FloorPlan({ camera, room, onGo, onArtwork }: Props) {
                                     ]
                                         .map((p) => p.join(','))
                                         .join(' ')}
+                                />
+                                <rect
+                                    className="bench"
+                                    x={entrancePortrait.x - entrancePortrait.width / (2 * metresPerPlanUnit)}
+                                    y={entrancePortrait.z - 0.14}
+                                    width={entrancePortrait.width / metresPerPlanUnit}
+                                    height=".28"
                                 />
                                 <circle cx="0" cy={courtZ} r={innerRadius} />
                                 <circle className="skylight" cx="0" cy={courtZ} r={innerRadius * 0.49} />
@@ -145,11 +250,30 @@ export function FloorPlan({ camera, room, onGo, onArtwork }: Props) {
                                             .map((p) => p[0] + ',' + p[2])
                                             .join(' ')}
                                     />
-                                    <g
-                                        transform={`translate(${polar(13.6, r.angle)[0]} ${polar(13.6, r.angle)[2]}) rotate(${(-r.angle * 180) / Math.PI})`}
-                                    >
-                                        <rect className="bench" x="-1.16" y="-.31" width="2.32" height=".62" rx=".08" />
-                                    </g>
+                                    {r.id === 'sculpture' ? (
+                                        sculptureStands.map((s) => (
+                                            <circle
+                                                key={s.id}
+                                                className="bench"
+                                                cx={s.position[0]}
+                                                cy={s.position[2]}
+                                                r={0.6 / metresPerPlanUnit}
+                                            />
+                                        ))
+                                    ) : (
+                                        <g
+                                            transform={`translate(${polar(13.6, r.angle)[0]} ${polar(13.6, r.angle)[2]}) rotate(${(-r.angle * 180) / Math.PI})`}
+                                        >
+                                            <rect
+                                                className="bench"
+                                                x={-1.16 / metresPerPlanUnit}
+                                                y={-0.31 / metresPerPlanUnit}
+                                                width={2.32 / metresPerPlanUnit}
+                                                height={0.62 / metresPerPlanUnit}
+                                                rx=".08"
+                                            />
+                                        </g>
+                                    )}
                                     {pin(
                                         radius * Math.sin(r.angle),
                                         courtZ + radius * Math.cos(r.angle),
@@ -169,10 +293,20 @@ export function FloorPlan({ camera, room, onGo, onArtwork }: Props) {
                                 pointerEvents="none"
                             />
                         ))}
-                        {camera && (
+                        {camera && room !== 'archive' && (
                             <g pointerEvents="none">
-                                <circle cx={camera.position.x} cy={camera.position.z} r=".73" className="you-halo" />
-                                <circle cx={camera.position.x} cy={camera.position.z} r=".36" className="you" />
+                                <circle
+                                    cx={camera.position.x / metresPerPlanUnit}
+                                    cy={camera.position.z / metresPerPlanUnit}
+                                    r=".73"
+                                    className="you-halo"
+                                />
+                                <circle
+                                    cx={camera.position.x / metresPerPlanUnit}
+                                    cy={camera.position.z / metresPerPlanUnit}
+                                    r=".36"
+                                    className="you"
+                                />
                             </g>
                         )}
                     </svg>
@@ -194,6 +328,8 @@ export function FloorPlan({ camera, room, onGo, onArtwork }: Props) {
                         </button>
                     ))}
                     <button onClick={() => onGo('outside')}>Plaza de acceso</button>
+                    <button onClick={() => onGardenView('pisal')}>Explanada de El Pisal</button>
+                    <button onClick={() => onGardenView('fountain')}>Espejo de agua</button>
                 </div>
             </div>
             <section className="visit__map-artworks" aria-label="Obras en exposición">

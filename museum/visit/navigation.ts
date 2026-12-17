@@ -1,7 +1,7 @@
 import { worldPoint } from '../world/scale';
 import { CubicBezierCurve3, Euler, PerspectiveCamera, Vector3 } from 'three';
 import { floorAt, poses } from '../world';
-import { courtZ, entrancePortrait, innerRadius, oliveCourtView, rooms, polar, type Place } from '../world/groundPlan';
+import { courtZ, easelApproach, innerRadius, oliveCourtView, rooms, polar, type Place } from '../world/groundPlan';
 export type { Place } from '../world/groundPlan';
 
 const position = new Vector3();
@@ -39,9 +39,9 @@ function at(id: Place) {
 at('outside');
 key([0, 0.9, 17], [0, 3, 7.4]);
 key([0, 1.65, 11], [0, 2, 0]);
-at('entry');
-key([0.5, 1.65, 5.8], [entrancePortrait.x, 1.85, entrancePortrait.z]);
+key(poses.entry.position, poses.entry.target);
 key([0.58, 1.65, 2.35], [0, 2, courtZ]);
+key(easelApproach.position, easelApproach.target, 'entry');
 key(oliveCourtView.position, oliveCourtView.target);
 let previousAngle = 0;
 for (const room of rooms) {

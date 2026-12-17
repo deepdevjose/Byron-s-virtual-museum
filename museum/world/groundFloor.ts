@@ -9,10 +9,14 @@ import {
     PlaneGeometry,
     DoubleSide,
     Group,
+    Matrix4,
     Mesh,
     MeshBasicMaterial,
     MeshStandardMaterial,
+    Shape,
+    ShapeGeometry,
     TorusGeometry,
+    Vector2,
     Vector3,
     type Material,
     type Object3D,
@@ -20,6 +24,8 @@ import {
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import {
     arc,
+    artworkCenterHeight,
+    courtHeight,
     courtZ,
     gardens,
     doorAngle,
@@ -27,9 +33,15 @@ import {
     entranceGlassZ,
     foyerBackZ,
     foyerHeight,
+    galleryDoorHeight,
     galleryHeight as height,
+    liftFrontX,
+    liftHalfSpan,
+    liftZ,
+    passageHeight,
     portalWidth,
     innerRadius,
+    outerRadius,
     outerBays,
     polar,
     rooms,
@@ -45,7 +57,6 @@ const floorTile = [0.523, 0.02, 0.591, 0.351],
 const endWall = [0.509, 0.815, 0.8, 0.906],
     sideWall = [0.508, 0.635, 0.852, 0.709];
 const courtWall = [0.508, 0.638, 0.852, 0.705];
-const courtHeight = 7.25;
 
 // The original GLB combines the small gallery, rotunda and its furniture by material.
 // Keep the baked court slab, oculus, planted seat and olive. Room geometry below
@@ -54,21 +65,34 @@ function isolateCourt(model: Object3D) {
     const surfaces = new Map<string, MeshStandardMaterial>();
     model.updateWorldMatrix(true, true);
     const v = new Vector3();
+    // The delivered shell has a 5.8 m ceiling. Lift the entire oculus assembly
+    // as a unit, including its trim, while keeping the olive and seating in scale.
+    const modelYScale = 1.25;
+    const roofLift = courtHeight / modelYScale - 5.8;
     model.traverse((obj) => {
         if (!(obj instanceof Mesh)) return;
         const name = obj.material.name;
         surfaces.set(name, obj.material);
-        if (name.startsWith('Foglia') || ['Corteccia', 'Pavimento', 'Soffitto', 'Terra'].includes(name)) return;
-        if (!['Ferro', 'Intonaco', 'Ottone', 'Bronzo'].includes(name)) {
+        if (name.startsWith('Foglia') || ['Corteccia', 'Pavimento', 'Terra'].includes(name)) return;
+        const ceiling = name === 'Soffitto';
+        if (!ceiling && !['Ferro', 'Intonaco', 'Ottone', 'Bronzo'].includes(name)) {
             obj.visible = false;
             return;
         }
         const g = obj.geometry as BufferGeometry,
             pos = g.getAttribute('position');
+        const toLocal = new Matrix4().copy(obj.matrixWorld).invert();
+        const positions = new Float32Array(pos.count * 3);
         const keep = Array.from({ length: pos.count }, (_, i) => {
             v.fromBufferAttribute(pos, i).applyMatrix4(obj.matrixWorld);
-            return Math.hypot(v.x, v.z) < 4.3;
+            const inCourt = ceiling || Math.hypot(v.x, v.z) < 4.3;
+            if (inCourt && v.y > 5.6) v.y += roofLift;
+            v.applyMatrix4(toLocal).toArray(positions, i * 3);
+            return inCourt;
         });
+        // The source positions are normalized shorts. Float positions preserve the
+        // new elevations independently of the GLB's original quantization bounds.
+        g.setAttribute('position', new BufferAttribute(positions, 3));
         const indices = [],
             count = g.index?.count ?? pos.count;
         for (let i = 0; i < count; i += 3) {
@@ -78,8 +102,10 @@ function isolateCourt(model: Object3D) {
             if (keep[a] && keep[b] && keep[c]) indices.push(a, b, c);
         }
         g.setIndex(indices);
+        g.computeBoundingBox();
+        g.computeBoundingSphere();
     });
-    model.scale.set(innerRadius / 8, courtHeight / 5.8, innerRadius / 8);
+    model.scale.set(innerRadius / 8, modelYScale, innerRadius / 8);
     model.position.z += courtZ;
     return surfaces;
 }
@@ -207,12 +233,39 @@ export function buildGroundFloor(model: Object3D) {
         publicArt: '#c8ac9a',
         legacy: '#acb7a9',
     };
+    const trackOffset = 1.65;
+    const fixturePitch = -Math.atan2(trackOffset, height - 0.28 - artworkCenterHeight);
     for (const room of rooms) {
         const displayWall = wall.clone();
         displayWall.color.multiply(new Color(pigments[room.id]));
         displayWall.onBeforeCompile = wall.onBeforeCompile;
         displayWall.customProgramCacheKey = wall.customProgramCacheKey;
         const bays = outerBays(room);
+        if (room.id === 'sculpture') {
+            // Cut the shaft out of the ceiling at the straight partition (x = 0).
+            // The notch opens onto the same shaft as the upper landing slab.
+            const outline = [
+                ...arc(innerRadius - 0.04, room.start, room.end, room.works.length * 4),
+                ...bays.slice().reverse(),
+                [0, 0, liftZ - liftHalfSpan],
+                [liftFrontX, 0, liftZ - liftHalfSpan],
+                [liftFrontX, 0, liftZ + liftHalfSpan],
+                [0, 0, liftZ + liftHalfSpan],
+            ];
+            const ceiling = new ShapeGeometry(new Shape(outline.map(([x, , z]) => new Vector2(x, -z))));
+            ceiling.rotateX(-Math.PI / 2).translate(0, height, 0);
+            const pos = ceiling.getAttribute('position'), uv = ceiling.getAttribute('uv');
+            const lightUv = [];
+            for (let i = 0; i < pos.count; i++) {
+                const x = pos.getX(i), z = pos.getZ(i);
+                const u = Math.atan2(-x, courtZ - z) / (room.end - room.start);
+                const v = Math.min(1, Math.max(0, (Math.hypot(x, z - courtZ) - innerRadius) / (outerRadius - innerRadius)));
+                uv.setXY(i, x * metresPerPlanUnit / 2.4, z * metresPerPlanUnit / 2.4);
+                lightUv.push(ceilingTile[0] + u * (ceilingTile[2] - ceilingTile[0]), 1 - ceilingTile[1] - v * (ceilingTile[3] - ceilingTile[1]));
+            }
+            ceiling.setAttribute('uv1', new BufferAttribute(new Float32Array(lightUv), 2));
+            add(lid, ceiling);
+        }
         for (let i = 0; i < room.works.length; i++) {
             const a = room.start + ((room.end - room.start) * i) / room.works.length;
             const b = room.start + ((room.end - room.start) * (i + 1)) / room.works.length;
@@ -226,7 +279,7 @@ export function buildGroundFloor(model: Object3D) {
                 ];
                 const quad = [edge[j], edge[j + 1], interpolate((j + 1) / 4), interpolate(j / 4)];
                 panel(floor, quad, floorTile, (i + j / 4) / room.works.length, (i + (j + 1) / 4) / room.works.length);
-                panel(
+                if (room.id !== 'sculpture') panel(
                     lid,
                     quad.map((p) => lift(p, height)),
                     ceilingTile,
@@ -240,29 +293,30 @@ export function buildGroundFloor(model: Object3D) {
                     (Math.hypot(bays[i][0], bays[i][2] - courtZ) +
                         Math.hypot(bays[i + 1][0], bays[i + 1][2] - courtZ)) /
                         2 -
-                        1.65,
+                        trackOffset,
                     angle,
                     height - 0.28,
                 );
             segment(
                 bronze,
-                polar(Math.hypot(bays[i][0], bays[i][2] - courtZ) - 1.65, a),
-                polar(Math.hypot(bays[i + 1][0], bays[i + 1][2] - courtZ) - 1.65, b),
+                polar(Math.hypot(bays[i][0], bays[i][2] - courtZ) - trackOffset, a),
+                polar(Math.hypot(bays[i + 1][0], bays[i + 1][2] - courtZ) - trackOffset, b),
                 height - 0.085,
                 0.095,
                 0.065,
             );
             const fixture = new CylinderGeometry(0.092, 0.11, 0.31, 12)
-                .rotateX(-0.54)
+                .rotateX(fixturePitch)
                 .rotateY(angle)
                 .translate(...lamp);
             add(bronze, fixture);
             add(
                 lens,
                 new CylinderGeometry(0.092, 0.092, 0.012, 12)
-                    .rotateX(-0.54)
+                    .translate(0, -0.156, 0)
+                    .rotateX(fixturePitch)
                     .rotateY(angle)
-                    .translate(lamp[0] + 0.08 * Math.sin(angle), lamp[1] - 0.136, lamp[2] + 0.08 * Math.cos(angle)),
+                    .translate(...lamp),
             );
         }
         face(polar(innerRadius, room.start), bays[0], height);
@@ -270,10 +324,11 @@ export function buildGroundFloor(model: Object3D) {
         const left = room.angle - doorAngle,
             right = room.angle + doorAngle;
         parapet(room.start, left);
-        parapet(left, right, 3.42);
+        parapet(left, right, galleryDoorHeight);
         parapet(right, room.end);
-        for (const a of [left, right]) box(bronze, polar(innerRadius, a, 1.7), 0.09, 3.4, 0.22, a);
-        segment(gold, polar(innerRadius, left), polar(innerRadius, right), 3.42, 0.065, 0.26);
+        for (const a of [left, right])
+            box(bronze, polar(innerRadius, a, galleryDoorHeight / 2), 0.09, galleryDoorHeight, 0.22, a);
+        segment(gold, polar(innerRadius, left), polar(innerRadius, right), galleryDoorHeight, 0.065, 0.26);
         if (room.id === 'sculpture') {
             for (const stand of sculptureStands) {
                 const [x, , z] = stand.position;
@@ -313,7 +368,7 @@ export function buildGroundFloor(model: Object3D) {
         z0 = courtZ + innerRadius * Math.cos(join);
     parapet(join, rooms[0].start);
     parapet(rooms.at(-1)!.end, 2 * Math.PI - join);
-    parapet(-join, join, 3.42);
+    parapet(-join, join, passageHeight);
     const passage: Point[] = [
         [-half, 0, z0],
         [half, 0, z0],
@@ -327,7 +382,7 @@ export function buildGroundFloor(model: Object3D) {
     );
     panel(
         lid,
-        passage.map((p) => lift(p, 4.3)),
+        passage.map((p) => lift(p, passageHeight)),
         ceilingTile,
     );
     for (const x of [-half, half]) {
@@ -335,11 +390,11 @@ export function buildGroundFloor(model: Object3D) {
             [z0, -1.15],
             [2.7, foyerBackZ],
         ]) {
-            face([x, 0, start], [x, 0, end], 4.3);
-            segment(gold, [x, 0, start], [x, 0, end], 3.68, 0.045, 0.09);
+            face([x, 0, start], [x, 0, end], passageHeight);
+            segment(gold, [x, 0, start], [x, 0, end], passageHeight - 0.62, 0.045, 0.09);
         }
         face([x, 0, -1.15], [x, 0, 2.7], 0.64);
-        face([x, 0, -1.15], [x, 0, 2.7], 4.3, wall, sideWall, 3.4);
+        face([x, 0, -1.15], [x, 0, 2.7], passageHeight, wall, sideWall, passageHeight - 0.9);
         segment(gold, [x, 0, -1.15], [x, 0, 2.7], 0.65, 0.04, 0.13);
     }
     // A double-height foyer fills the curved glass frontage beneath the portico.
@@ -375,7 +430,7 @@ export function buildGroundFloor(model: Object3D) {
     lamp.userData.nightGlow = 3.2;
     const fabric = new MeshStandardMaterial({ color: '#a29479', roughness: 0.93 });
     const jamb = entranceBays.at(-1)!;
-    face([-half, 0, foyerBackZ], [half, 0, foyerBackZ], foyerHeight, wall, sideWall, 4.3);
+    face([-half, 0, foyerBackZ], [half, 0, foyerBackZ], foyerHeight, wall, sideWall, passageHeight);
     for (const side of [-1, 1]) {
         face([side * half, 0, foyerBackZ], [side * jamb, 0, foyerBackZ], foyerHeight, wall, endWall);
         face([side * jamb, 0, foyerBackZ], [side * jamb, 0, entranceGlassZ(jamb)], foyerHeight);

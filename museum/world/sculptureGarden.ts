@@ -348,8 +348,9 @@ function sculpture(sandstone: MeshStandardMaterial) {
     const position = geometry.getAttribute('position'),
         normal = geometry.getAttribute('normal');
     const wash = new Float32Array(position.count);
+    // Raking lights on opposite sides of the plinth reveal the fold from either approach.
+    const uplights = [new Vector3(-1.75, -0.45, -2.35), new Vector3(1.45, -0.25, 2.65)];
     const n = new Vector3(),
-        lamp = new Vector3(-1.75, -0.45, -2.35),
         towardLamp = new Vector3();
     for (let i = 0; i < position.count; i++) {
         const x = position.getX(i),
@@ -360,16 +361,18 @@ function sculpture(sandstone: MeshStandardMaterial) {
         n.fromBufferAttribute(normal, i);
         n.set(n.x - n.z * (0.22 * y - 0.42 + 0.14 * x), n.y - n.z * 0.22 * x, n.z).normalize();
         normal.setXYZ(i, n.x, n.y, n.z);
-        towardLamp.set(lamp.x - x, lamp.y - y, lamp.z - z);
-        const attenuation = 7 / (2 + towardLamp.lengthSq());
-        wash[i] = Math.max(0, n.dot(towardLamp.normalize())) * attenuation;
+        for (const lamp of uplights) {
+            towardLamp.set(lamp.x - x, lamp.y - y, lamp.z - z);
+            const attenuation = 7 / (2 + towardLamp.lengthSq());
+            wash[i] += Math.max(0, n.dot(towardLamp.normalize())) * attenuation;
+        }
     }
     geometry.setAttribute('uplight', new Float32BufferAttribute(wash, 1));
     const marble = sandstone.clone();
     marble.roughness = 0.52;
     marble.emissive.set('#ffd5a3');
     marble.userData.dayGlow = 0.015;
-    marble.userData.nightGlow = 1.75;
+    marble.userData.nightGlow = 2.1;
     marble.onBeforeCompile = (shader) => {
         shader.vertexShader =
             'attribute float uplight; varying float gardenWash;\n' +
@@ -378,7 +381,7 @@ function sculpture(sandstone: MeshStandardMaterial) {
             'varying float gardenWash;\n' +
             shader.fragmentShader.replace(
                 '#include <emissivemap_fragment>',
-                '#include <emissivemap_fragment>\n totalEmissiveRadiance *= gardenWash;',
+                '#include <emissivemap_fragment>\n totalEmissiveRadiance *= gardenWash * diffuseColor.rgb;',
             );
     };
     const mesh = new Mesh(geometry, marble);

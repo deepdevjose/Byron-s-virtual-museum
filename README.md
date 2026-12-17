@@ -26,7 +26,10 @@ La calidad automática ajusta la resolución durante la visita. Para revisar el 
 
 - Caminar con WASD, mantener Mayús para correr y arrastrar para mirar. Las flechas permiten avanzar, retroceder y girar. Un doble clic captura el puntero y Escape lo libera. El balanceo de los pasos respeta la preferencia de movimiento reducido.
 - En móvil, usar el círculo para caminar y arrastrar en el espacio libre para mirar.
-- Al cruzar la entrada, seleccionar el retrato de Byron Gálvez para leer su semblanza y ampliar las cuatro fotografías. El ascensor de **Escultura y volumen** lleva al archivo fotográfico. También se puede llegar desde **Plano → Planta alta**.
+- En el patio del olivo, acercarse al **Caballete de Byron** para hojear cuatro lienzos fotográficos. Las flechas del teclado y los botones pasan la fotografía. **Sobre Byron** abre la semblanza y **Dejar el caballete** o Escape devuelve al punto de partida. También se llega desde el plano.
+- Acercarse a una banca y elegir **Sentarse en la banca**. Se puede mirar alrededor y abrir las fichas de las obras desde el asiento. **Levantarse de la banca** devuelve al pasillo.
+- Las cartelas junto a las seis puertas muestran las obras de cada sala. La inscripción del patio permite mirar el tragaluz.
+- En **Escultura y volumen**, pulsar la botonera o **Llamar al ascensor**. La cabina abre, recoge al visitante y lo deja en el archivo fotográfico. La botonera de la planta alta permite bajar. El plano también da acceso a ambos pisos.
 - Desde el vestíbulo, mirar hacia la plaza para ver el _Mosaico Homenaje a la Mujer_ y el jardín de esculturas.
 - En **Ajustes → Momento del día** se puede elegir Día, Tarde, Noche o el ciclo automático de seis minutos. El navegador recuerda la elección.
 - Seleccionar una pintura para abrir su ficha. El plano también permite elegir una sala o consultar sus obras con teclado.

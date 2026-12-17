@@ -1,13 +1,14 @@
-import { metresPerPlanUnit } from '../world/scale';
 import { useEffect, useRef, useState } from 'react';
 import { ACESFilmicToneMapping, PerspectiveCamera, Raycaster, Scene, Vector2, WebGLRenderer } from 'three';
 import type { TimeMode } from '../world/daylight';
-import { buildWorld, poses, roomAt } from '../world';
+import { buildWorld, poses, roomAt, type MuseumWorld } from '../world';
 import { ArchivePhotos } from '../editorial/ArchivePhotos';
 import { archivePhotos, artistBio } from '../editorial/artistArchive';
-import { gardenViews, liftZ, oliveCourtView, type Pose } from '../world/groundPlan';
+import { artistEasel, courtHeight, courtZ, easelApproach, gardenViews, liftAt, liftLobbyPose, oliveCourtView, rooms, type HallId, type LiftFloor, type Pose } from '../world/groundPlan';
+import { metresPerPlanUnit } from '../world/scale';
+import { seats, seatWithinReach } from '../world/seats';
 import { MuseumMark, VisitLoading } from '../editorial/VisitLoading';
-import { artworkById, assetUrl } from '../editorial/collection';
+import { assetUrl } from '../editorial/collection';
 import {
     rendererOptions,
     runBenchmarkRoute,
@@ -16,12 +17,16 @@ import {
     type Quality,
 } from '../diagnostics/gpu';
 import { Controls } from './Controls';
+import { VisitFocus } from './VisitFocus';
+import { actionTitle, EaselControls, RoomGuide } from './ExhibitControls';
+import { LiftRide, liftMessage, type LiftStatus } from './LiftRide';
 import { FloorPlan, stopForRoom } from './FloorPlan';
 import { placeCamera, sampleRoute, stops, tourDuration, type Place } from './navigation';
 import './visit.css';
 
 type Props = { mode: 'free' | 'guided'; paused: boolean; onExit: () => void; onArtwork: (id: string) => void };
-type Drawer = 'map' | 'help' | 'settings' | 'artist' | 'diagnostics' | null;
+type Drawer = 'map' | 'help' | 'settings' | 'artist' | 'room' | 'court' | 'diagnostics' | null;
+const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const timePreference = 'byron.visit.time';
 const timeLabels: Record<TimeMode, string> = { auto: 'Ciclo automático', day: 'Día', evening: 'Tarde', night: 'Noche' };
 function preferredTime(): TimeMode {
@@ -53,6 +58,9 @@ export default function Visit(props: Props) {
     const runtime = useRef<{
         camera: PerspectiveCamera;
         controls: Controls;
+        lift: LiftRide;
+        focus: VisitFocus;
+        easel: MuseumWorld['easel'];
         scene: Scene;
         previewTime: (mode: TimeMode) => void;
         diag: ReturnType<typeof startDiagnostics>;
@@ -71,8 +79,15 @@ export default function Visit(props: Props) {
         () => props.mode === 'guided' && !matchMedia('(prefers-reduced-motion:reduce)').matches,
     );
     const [photoIndex, setPhotoIndex] = useState(0);
-    const [byLift, setByLift] = useState(false);
+    const [station, setStation] = useState<'easel' | 'seat' | null>(null);
+    const [easelIndex, setEaselIndex] = useState(0);
+    const [turning, setTurning] = useState(false);
+    const [hall, setHall] = useState<HallId>('material');
+    const resumeTour = useRef(false);
+    const [byLift, setByLift] = useState<LiftFloor | null>(null);
+    const [liftStatus, setLiftStatus] = useState<LiftStatus | null>(null);
     const [hint, setHint] = useState<string | null>(null);
+    const [nearSeat, setNearSeat] = useState<string | null>(null);
     const [muted, setMuted] = useState(true);
     const [mode, setMode] = useState<QualityMode>('auto');
     const [report, setReport] = useState('');
@@ -82,6 +97,9 @@ export default function Visit(props: Props) {
     const state = useRef({ props, drawer, playing, timeMode });
     state.current = { props, drawer, playing, timeMode };
 
+    useEffect(() => {
+        if (station === 'easel') mount.current?.parentElement?.querySelector<HTMLButtonElement>('[aria-label="Fotografía siguiente"]')?.focus({ preventScroll: true });
+    }, [station]);
     useEffect(() => {
         if (drawer) dialog.current?.showModal();
         else if (dialog.current?.open) dialog.current.close();
@@ -113,12 +131,26 @@ export default function Visit(props: Props) {
         );
         const blocked = () =>
             state.current.drawer !== null || state.current.props.paused || document.hidden || contextLost;
+        function nearAction() {
+            if (runtime.current?.focus.current) return null;
+            const {x, y, z} = camera.position;
+            const dx = x - artistEasel.x * metresPerPlanUnit, dz = z - artistEasel.z * metresPerPlanUnit;
+            if (Math.abs(y - 1.65) < 0.45 && dz > 0.15 && Math.hypot(dx, dz) < 3.3) return 'easel';
+            return seatWithinReach(x, y, z)?.id;
+        }
         function hit(x: number, y: number) {
             if (!world) return null;
             pointer.set(x, y);
+            camera.updateWorldMatrix(true, false);
             raycaster.setFromCamera(pointer, camera);
             raycaster.far = 8;
             const first = raycaster.intersectObjects(world.targets, false)[0];
+            const call = first?.object.userData.liftCall;
+            if (call && call === liftAt(camera.position.x, camera.position.y, camera.position.z)) return 'lift-call';
+            const action = first?.object.userData.action as string | undefined;
+            if (action?.startsWith('seat-')) return first.distance < 3.4 && !runtime.current?.focus.current ? action : null;
+            if (action === 'easel' && (first.distance > 4.5 || runtime.current?.focus.current === 'seat')) return null;
+            if (action) return action;
             return first?.object.userData.artworkId as string | undefined;
         }
         async function init() {
@@ -128,6 +160,11 @@ export default function Visit(props: Props) {
             setCurrent(0);
             setSeconds(0);
             setHint(null);
+            setNearSeat(null);
+            setByLift(null);
+            setLiftStatus(null);
+            setStation(null);
+            setTurning(false);
             travel.current = 0;
             const forced = params.get('quality') as QualityMode;
             const initial = qualityModes.includes(forced) ? forced : 'auto';
@@ -178,22 +215,55 @@ export default function Visit(props: Props) {
             }
             world.setQuality(activeQuality);
             world.setTimeMode(state.current.timeMode);
+            const focus = new VisitFocus(camera);
+            const lift = new LiftRide(world.lift, camera, (status) => {
+                setLiftStatus(status);
+                if (status) {
+                    const arrived = ['arriving', 'leaving', 'sealing'].includes(status.stage);
+                    setRoom(arrived ? status.to : status.from);
+                } else {
+                    setByLift(liftAt(camera.position.x, camera.position.y, camera.position.z));
+                    if (!blocked()) canvas.focus({ preventScroll: true });
+                }
+            });
             controls = new Controls(
                 canvas,
                 camera,
-                () => !blocked() && state.current.props.mode === 'free',
-                (x, y) => {
-                    const id = hit(x, y);
+                () => !blocked() && !lift.active && !focus.moving &&
+                    (focus.current === 'seat' || (!focus.current && state.current.props.mode === 'free')),
+                (x, y, keyboard) => {
+                    if (keyboard && focus.current === 'seat') { leaveStation(); return; }
+                    const id = hit(x, y) ?? (keyboard ? nearAction() : null);
                     if (id) {
                         controls?.reset();
                         inspect(id);
                     }
                 },
             );
+            let beganOnEasel = false;
+            canvas.addEventListener('pointerdown', () => { beganOnEasel = focus.current === 'easel'; }, { signal: events.signal });
+            canvas.addEventListener('click', (event) => {
+                if (blocked() || lift.active || focus.moving) return;
+                const rect = canvas.getBoundingClientRect();
+                const id = hit(2 * (event.clientX - rect.left) / rect.width - 1, 1 - 2 * (event.clientY - rect.top) / rect.height);
+                if (beganOnEasel && focus.current === 'easel' && id === 'easel') turnPage(1);
+                else if (state.current.props.mode === 'guided' && !focus.current && id) inspect(id);
+            }, { signal: events.signal });
+            window.addEventListener('keydown', (event) => {
+                if (blocked() || !focus.current || event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
+                if (event.key === 'Escape') { event.preventDefault(); leaveStation(); }
+                else if (focus.current === 'easel' && ['ArrowLeft','ArrowRight'].includes(event.key)) {
+                    event.preventDefault();
+                    turnPage(event.key === 'ArrowRight' ? 1 : -1);
+                }
+            }, { signal: events.signal });
             const device = diag;
             runtime.current = {
                 camera,
                 controls,
+                lift,
+                focus,
+                easel: world.easel,
                 scene,
                 diag,
                 previewTime(value) {
@@ -217,7 +287,10 @@ export default function Visit(props: Props) {
                 const elapsed = frameTime ? Math.max(0, (time - frameTime) / 1000) : 0;
                 frameTime = time;
                 if (!device.beforeFrame(time)) {
-                    if (state.current.props.mode === 'guided') {
+                    if (lift.active) lift.update(elapsed);
+                    else if (focus.moving) focus.update(elapsed);
+                    else if (focus.current === 'seat') controls?.update(Math.min(0.12, elapsed), true);
+                    else if (!focus.current && state.current.props.mode === 'guided') {
                         if (state.current.playing) {
                             travel.current = Math.min(1, travel.current + Math.min(0.25, elapsed) / tourDuration);
                             sampleRoute(camera, travel.current);
@@ -225,16 +298,20 @@ export default function Visit(props: Props) {
                         }
                         setCurrent(activeStop(travel.current));
                         setSeconds(Math.floor(travel.current * tourDuration));
-                    } else controls?.update(Math.min(0.12, elapsed));
+                    } else if (!focus.current) controls?.update(Math.min(0.12, elapsed));
                 }
+                const wasTurning = world!.easel.busy;
                 world!.updateView(camera.position.x, camera.position.z, camera.position.y, elapsed);
-                if (time - lastHover > 200) {
+                if (wasTurning && !world!.easel.busy) setTurning(false);
+                if (!lift.active && !focus.moving && focus.current !== 'easel' && time - lastHover > 160) {
                     setRoom(roomAt(camera.position.x, camera.position.z, camera.position.y));
-                    setByLift(
-                        camera.position.x < 0 &&
-                            Math.hypot(camera.position.x, camera.position.z - liftZ * metresPerPlanUnit) < 2.7,
-                    );
-                    setHint(hit(0, 0) ?? null);
+                    setByLift(liftAt(camera.position.x, camera.position.y, camera.position.z));
+                    const target = hit(0, 0);
+                    const nearby = nearAction();
+                    const seat = target?.startsWith('seat-') ? target : nearby?.startsWith('seat-') ? nearby : null;
+                    setNearSeat(seat);
+                    const suggested = target ?? nearby;
+                    setHint(suggested === 'lift-call' || suggested?.startsWith('seat-') ? null : suggested ?? null);
                     lastHover = time;
                 }
                 renderer!.render(scene, camera);
@@ -287,10 +364,14 @@ export default function Visit(props: Props) {
     }
     function closeDrawer() {
         setDrawer(null);
-        requestAnimationFrame(() => returnFocus.current?.focus());
+        requestAnimationFrame(() => {
+            const target = returnFocus.current;
+            if (target?.isConnected) target.focus({ preventScroll: true });
+            else mount.current?.querySelector('canvas')?.focus({ preventScroll: true });
+        });
     }
     function openDrawer(which: Drawer) {
-        if (!drawer) returnFocus.current = document.activeElement as HTMLElement;
+        if (!state.current.drawer) returnFocus.current = document.activeElement as HTMLElement;
         if (which === 'diagnostics') describe();
         runtime.current?.controls.reset();
         setDrawer(which);
@@ -300,6 +381,33 @@ export default function Visit(props: Props) {
         if (r) setReport(JSON.stringify(r.diag.report(r.scene), null, 2));
     }
     function inspect(id: string) {
+        if (id === 'lift-call') { callLift(); return; }
+        if (id === 'easel' || id.startsWith('seat-')) {
+            const r = runtime.current;
+            if (!r || r.lift.active || r.focus.current || r.focus.moving) return;
+            const seat = id === 'easel' ? undefined : seats.find(s => s.id === id);
+            if (id !== 'easel' && !seat) return;
+            const kind = seat ? 'seat' : 'easel';
+            const distance = Math.max(2.12, 0.53 / (Math.tan(r.camera.fov * Math.PI / 360) * r.camera.aspect));
+            const view: Pose = seat?.pose ?? {
+                position: [artistEasel.x + 0.09, 1.55, artistEasel.z + distance / metresPerPlanUnit],
+                target: [artistEasel.x, 1.08, artistEasel.z],
+            };
+            r.controls.reset();
+            if (!r.focus.enter(kind, view, reducedMotion())) return;
+            resumeTour.current = state.current.playing;
+            setPlaying(false);
+            setStation(kind);
+            setHint(null);
+            setEaselIndex(r.easel.index);
+            return;
+        }
+        if (id.startsWith('room-')) {
+            const gallery = rooms.find(r => 'room-' + r.id === id);
+            if (gallery) { setHall(gallery.id); openDrawer('room'); }
+            return;
+        }
+        if (id === 'court') { openDrawer('court'); return; }
         const photo = archivePhotos.findIndex((_, i) => id === 'archive-photo-' + i);
         if (photo < 0) {
             state.current.props.onArtwork(id);
@@ -308,30 +416,62 @@ export default function Visit(props: Props) {
         setPhotoIndex(photo);
         openDrawer('artist');
     }
-    function go(place: Place, atLift = false, view?: Pose) {
+    function turnPage(step: -1 | 1) {
+        const r = runtime.current;
+        if (!r || r.focus.current !== 'easel' || r.easel.busy || state.current.drawer) return;
+        r.easel.turn(step, reducedMotion());
+        setEaselIndex(r.easel.index);
+        setTurning(r.easel.busy);
+    }
+    function leaveStation() {
+        const r = runtime.current;
+        if (!r?.focus.current) return;
+        r.controls.reset();
+        r.focus.leave(reducedMotion());
+        setStation(null);
+        setPlaying(resumeTour.current);
+        resumeTour.current = false;
+        mount.current?.querySelector('canvas')?.focus({ preventScroll: true });
+    }
+    function callLift() {
+        const r = runtime.current;
+        if (!r || r.lift.active || r.focus.current || r.focus.moving) return;
+        const { x, y, z } = r.camera.position;
+        const floor = liftAt(x, y, z);
+        if (!floor) return;
+        clearTimeout(cutTimer.current);
+        setCut(false);
+        setPlaying(false);
+        setHint(null);
+        r.controls.reset();
+        r.lift.call(floor, reducedMotion());
+    }
+    function go(place: Place, view?: Pose) {
         const r = runtime.current;
         if (!r) return;
         const stopIndex = stops.findIndex((s) => s.id === (place === 'archive' ? 'sculpture' : place));
         if (stopIndex < 0) return;
+        r.lift.cancel();
+        r.focus.clear();
+        setStation(null);
+        resumeTour.current = false;
         setPlaying(false);
         closeDrawer();
         r.controls.reset();
         clearTimeout(cutTimer.current);
         const change = () => {
-            placeCamera(
-                r.camera,
-                atLift && place === 'sculpture'
-                    ? { position: [-1.2, 1.65, liftZ], target: poses.sculpture.position }
-                    : (view ?? poses[place]),
-            );
+            const guidedEasel = place === 'entry' && props.mode === 'guided' && drawer !== 'map';
+            placeCamera(r.camera, view ?? (guidedEasel ? easelApproach : poses[place]));
             travel.current = stops[stopIndex].t;
             setCurrent(stopIndex);
             setSeconds(Math.floor(travel.current * tourDuration));
             setRoom(roomAt(r.camera.position.x, r.camera.position.z, r.camera.position.y));
+            setByLift(liftAt(r.camera.position.x, r.camera.position.y, r.camera.position.z));
+            setNearSeat(null);
             setHint(null);
             setCut(false);
         };
-        if (matchMedia('(prefers-reduced-motion:reduce)').matches) change();
+        if (drawer === 'map' || matchMedia('(prefers-reduced-motion:reduce)').matches) change();
         else {
             setCut(true);
             cutTimer.current = setTimeout(change, 165);
@@ -390,10 +530,12 @@ export default function Visit(props: Props) {
                     <header className="visit__top">
                         <div className="visit__location">
                             <MuseumMark />
-                            <span>
-                                {room === 'outside' ? 'Exterior' : room === 'archive' ? 'Planta alta' : 'Planta baja'}
+                            <div className="visit__room">
+                                <span className="visit__floor-label">
+                                    {room === 'outside' ? 'Exterior' : room === 'archive' ? 'Planta alta' : 'Planta baja'}
+                                </span>
                                 <strong>{here.title}</strong>
-                            </span>
+                            </div>
                         </div>
                         <nav aria-label="Controles de visita">
                             <button onClick={() => openDrawer('map')}>Plano</button>
@@ -404,7 +546,7 @@ export default function Visit(props: Props) {
                             <button onClick={props.onExit}>Salir</button>
                         </nav>
                     </header>
-                    {props.mode === 'free' && (
+                    {props.mode === 'free' && !liftStatus && !station && (
                         <>
                             <span className="visit__aim" aria-hidden="true">
                                 ·
@@ -435,27 +577,31 @@ export default function Visit(props: Props) {
                             </div>
                         </>
                     )}
-                    {byLift && (
-                        <button
-                            className="visit__lift"
-                            onClick={() => go(room === 'archive' ? 'sculpture' : 'archive', true)}
-                        >
-                            {room === 'archive' ? 'Bajar a escultura' : 'Subir al archivo fotográfico'}
+                    {byLift && !liftStatus && !station && (
+                        <button className="visit__lift" onClick={callLift} aria-label="Llamar al ascensor">
+                            <span aria-hidden="true">{byLift === 'archive' ? '↓' : '↑'}</span>
+                            <strong>Llamar al ascensor</strong>
+                            <small>{byLift === 'archive' ? 'Planta baja · Escultura' : 'Planta alta · Archivo fotográfico'}</small>
                         </button>
                     )}
-                    {hint && (
+                    <div className="visit__lift-status" role="status" aria-live="polite" aria-atomic="true">
+                        {liftStatus && liftMessage(liftStatus)}
+                    </div>
+                    {station === 'easel' && <EaselControls index={easelIndex} busy={turning} onTurn={turnPage}
+                        onBio={() => { setPhotoIndex(easelIndex); openDrawer('artist'); }} onLeave={leaveStation} />}
+                    {station === 'seat' && <button className="visit__stand" onClick={leaveStation}>Levantarse de la banca</button>}
+                    {nearSeat && !station && !liftStatus && <button className="visit__sit" onClick={() => inspect(nearSeat)}>Sentarse en la banca</button>}
+                    {hint && !liftStatus && station !== 'easel' && (
                         <button className="visit__inspect" onClick={() => inspect(hint)}>
-                            {hint.startsWith('archive-photo-')
-                                ? 'Ver fotografía de Byron Gálvez'
-                                : 'Ver obra · ' + artworkById.get(hint)?.title}
+                            {actionTitle(hint)}
                         </button>
                     )}
-                    {props.mode === 'guided' && room === 'archive' && (
+                    {props.mode === 'guided' && room === 'archive' && !liftStatus && !station && (
                         <button className="visit__tour" onClick={() => go('sculpture')}>
                             Volver al recorrido
                         </button>
                     )}
-                    {props.mode === 'guided' && room !== 'archive' && (
+                    {props.mode === 'guided' && room !== 'archive' && !liftStatus && !station && (
                         <div className="visit__tour">
                             <small>
                                 Recorrido guiado · {current + 1} / {stops.length}{' '}
@@ -491,7 +637,7 @@ export default function Visit(props: Props) {
                             </div>
                         </div>
                     )}
-                    <button className="visit__audio" onClick={toggleSound} aria-pressed={!muted}>
+                    <button className={'visit__audio' + (station === 'easel' ? ' visit__audio--reading' : '')} onClick={toggleSound} aria-pressed={!muted}>
                         {muted ? 'Activar sonido' : 'Silenciar'}
                     </button>
                 </>
@@ -509,6 +655,8 @@ export default function Visit(props: Props) {
                             ? 'Ajustes de visita'
                             : drawer === 'artist'
                               ? 'Byron Gálvez'
+                              : drawer === 'room' ? 'Cartela de sala'
+                              : drawer === 'court' ? 'Patio del olivo'
                               : 'Diagnóstico gráfico'
                 }
                 onCancel={(e) => {
@@ -526,7 +674,9 @@ export default function Visit(props: Props) {
                             camera={runtime.current?.camera}
                             room={room}
                             onGo={go}
-                            onGardenView={(view) => go('outside', false, gardenViews[view])}
+                            onGardenView={(view) => go('outside', gardenViews[view])}
+                            onLift={(floor) => go(floor, liftLobbyPose(floor))}
+                            onEasel={() => go('entry', easelApproach)}
                             onArtwork={(id) => {
                                 closeDrawer();
                                 props.onArtwork(id);
@@ -534,6 +684,13 @@ export default function Visit(props: Props) {
                         />
                     </>
                 )}
+                {drawer === 'room' && <RoomGuide id={hall} onEnter={() => go(hall)}
+                    onArtwork={id => { closeDrawer(); props.onArtwork(id); }} />}
+                {drawer === 'court' && <>
+                    <h2>Patio del olivo</h2>
+                    <p>Las seis salas rodean este patio. Sobre el olivo, los anillos del tragaluz dejan entrar la luz de la plaza. Mira hacia arriba para seguir sus nervaduras.</p>
+                    <button onClick={() => go('entry', { position: oliveCourtView.position, target: [0, courtHeight, courtZ] })}>Mirar el tragaluz</button>
+                </>}
                 {drawer === 'artist' && (
                     <>
                         <h2>Byron Gálvez</h2>
@@ -571,9 +728,10 @@ export default function Visit(props: Props) {
                             táctil, mueve el círculo con un dedo y mira con el otro.
                         </p>
                         <p>
-                            Toca una obra para abrir su ficha o el retrato de la entrada para conocer a Byron Gálvez.
-                            Encontrarás el ascensor al archivo fotográfico en la sala de escultura.
+                            Toca una obra para abrir su ficha. En el patio del olivo, el caballete de madera reúne cuatro fotografías de Byron. Pasa los lienzos con las flechas y abre «Sobre Byron» para leer su semblanza.
                         </p>
+                        <p>Acércate a una banca para sentarte. Puedes girar la vista mientras descansas. Selecciona una cartela junto a la puerta de una sala para descubrir sus obras. Con el teclado, apunta y pulsa E.</p>
+                        <p>En la sala de escultura, pulsa la botonera del ascensor o «Llamar al ascensor» para viajar al archivo fotográfico.</p>
                         <button onClick={() => openDrawer('diagnostics')}>Diagnóstico gráfico</button>
                     </>
                 )}

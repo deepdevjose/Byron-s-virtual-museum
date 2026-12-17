@@ -18,7 +18,9 @@ import {
 import {
     archiveRoom,
     sculptureStands,
-    entrancePortrait,
+    artistEasel,
+    liftFrontX,
+    liftHalfSpan,
     liftZ,
     arc,
     courtZ,
@@ -34,6 +36,7 @@ import {
     mounts,
     tree,
     portalWidth,
+    type LiftFloor,
     type Place,
 } from '../world/groundPlan';
 import { stops } from './navigation';
@@ -50,9 +53,11 @@ type Props = {
     room: Place;
     onGo: (place: Place) => void;
     onGardenView: (view: 'pisal' | 'fountain') => void;
+    onLift: (floor: LiftFloor) => void;
+    onEasel: () => void;
     onArtwork: (id: string) => void;
 };
-export function FloorPlan({ camera, room, onGo, onGardenView, onArtwork }: Props) {
+export function FloorPlan({ camera, room, onGo, onGardenView, onLift, onEasel, onArtwork }: Props) {
     const [upper, setUpper] = useState(room === 'archive');
     const floors = (
         <div className="visit__floors" role="group" aria-label="Plantas del museo">
@@ -82,9 +87,7 @@ export function FloorPlan({ camera, room, onGo, onGardenView, onArtwork }: Props
                             y2={r.back + 0.16}
                         />
                     ))}
-                    <text x={-1.8} y={liftZ}>
-                        Ascensor
-                    </text>
+                    {liftMarker('archive')}
                     {room === 'archive' && camera && (
                         <circle
                             className="you"
@@ -121,6 +124,16 @@ export function FloorPlan({ camera, room, onGo, onGardenView, onArtwork }: Props
                 {children}
             </a>
         );
+    }
+    function liftMarker(floor: LiftFloor) {
+        return <a href="#ascensor" aria-label={'Ir al ascensor de planta ' + (floor === 'archive' ? 'alta' : 'baja')}
+            onClick={(event) => { event.preventDefault(); onLift(floor); }}>
+            <rect className="visit__shaft" x={liftFrontX} y={liftZ - liftHalfSpan}
+                width={archiveRoom.right - liftFrontX} height={2 * liftHalfSpan} />
+            <text x={floor === 'archive' ? -2.45 : liftFrontX / 2} y={liftZ + 0.22}>
+                {floor === 'archive' ? 'Ascensor' : '↕'}
+            </text>
+        </a>;
     }
     return (
         <>
@@ -173,7 +186,7 @@ export function FloorPlan({ camera, room, onGo, onGardenView, onArtwork }: Props
                                     y={poolZ - poolDepth / 2}
                                     width={poolWidth}
                                     height={poolDepth}
-                                    className="skylight"
+                                    className="visit__pool"
                                 />
                                 <rect
                                     className="bench"
@@ -206,13 +219,6 @@ export function FloorPlan({ camera, room, onGo, onGardenView, onArtwork }: Props
                                     ]
                                         .map((p) => p.join(','))
                                         .join(' ')}
-                                />
-                                <rect
-                                    className="bench"
-                                    x={entrancePortrait.x - entrancePortrait.width / (2 * metresPerPlanUnit)}
-                                    y={entrancePortrait.z - 0.14}
-                                    width={entrancePortrait.width / metresPerPlanUnit}
-                                    height=".28"
                                 />
                                 <circle cx="0" cy={courtZ} r={innerRadius} />
                                 <circle className="skylight" cx="0" cy={courtZ} r={innerRadius * 0.49} />
@@ -283,6 +289,11 @@ export function FloorPlan({ camera, room, onGo, onGardenView, onArtwork }: Props
                                 </>,
                             );
                         })}
+                        <a href="#caballete" aria-label="Ir al caballete de Byron" onClick={(event) => { event.preventDefault(); onEasel(); }}>
+                            <circle className="visit__easel-pin" cx={artistEasel.x} cy={artistEasel.z} r=".66" />
+                            <path className="visit__easel-symbol" transform={`translate(${artistEasel.x} ${artistEasel.z})`} d="M-.33 .38 0 -.38 .33 .38 M-.38 .18 H.38" />
+                        </a>
+                        {liftMarker('sculpture')}
                         {mounts.map((m) => (
                             <circle
                                 key={m.id}
@@ -328,8 +339,10 @@ export function FloorPlan({ camera, room, onGo, onGardenView, onArtwork }: Props
                         </button>
                     ))}
                     <button onClick={() => onGo('outside')}>Plaza de acceso</button>
+                    <button onClick={onEasel}>Caballete de Byron</button>
                     <button onClick={() => onGardenView('pisal')}>Explanada de El Pisal</button>
                     <button onClick={() => onGardenView('fountain')}>Espejo de agua</button>
+                    <button onClick={() => onLift('sculpture')}>Ir al ascensor</button>
                 </div>
             </div>
             <section className="visit__map-artworks" aria-label="Obras en exposición">

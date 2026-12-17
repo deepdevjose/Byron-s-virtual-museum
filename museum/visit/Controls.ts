@@ -16,7 +16,7 @@ export class Controls {
         private canvas: HTMLCanvasElement,
         private camera: PerspectiveCamera,
         private enabled: () => boolean,
-        private select: (x: number, y: number) => void,
+        private select: (x: number, y: number, keyboard?: boolean) => void,
     ) {
         const options = { signal: this.listeners.signal };
         window.addEventListener(
@@ -47,7 +47,7 @@ export class Controls {
                     this.keys.add(event.code);
                     event.preventDefault();
                 }
-                if (event.code === 'KeyE' && !event.repeat) this.select(0, 0);
+                if (event.code === 'KeyE' && !event.repeat) this.select(0, 0, true);
             },
             options,
         );
@@ -125,10 +125,11 @@ export class Controls {
     joystick(x: number, y: number) {
         this.stick = { x, y };
     }
-    update(dt: number) {
+    update(dt: number, seated = false) {
         this.camera.rotateZ(-this.roll);
         const k = this.keys;
         turn(this.camera, (Number(k.has('ArrowRight')) - Number(k.has('ArrowLeft'))) * dt * 1.55, 0);
+        if (seated) return;
         const speed = k.has('ShiftLeft') || k.has('ShiftRight') ? 4.8 : 2.9;
         this.intent
             .set(

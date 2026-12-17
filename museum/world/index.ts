@@ -35,8 +35,11 @@ import { buildExterior } from './exterior';
 import { dressOlive } from './olive';
 import { sculptureStudies } from './sculptureStudies';
 import { buildArtistRooms } from './artistRooms';
+import { buildArtistEasel } from './artistEasel';
+import { addSeatTargets } from './seats';
+import { buildLift, type LiftModel } from './lift';
 import { buildGroundFloor } from './groundFloor';
-import { mounts, sculptureStands, rooms, polar, innerRadius, type Point } from './groundPlan';
+import { doorAngle, galleryDoorHeight, mounts, sculptureStands, rooms, polar, innerRadius, type Point } from './groundPlan';
 export { floorAt, poses, roomAt } from './groundPlan';
 import { polishedFloor, type FloorQuality } from './polishedFloor';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -59,20 +62,25 @@ function lettering(
     c.height = Math.round((1024 * height) / width);
     const ctx = c.getContext('2d');
     if (!ctx) throw new Error('No se pudo crear la cartela.');
+    ctx.fillStyle = '#302b25';
+    ctx.fillRect(0, 0, c.width, c.height);
+    ctx.fillStyle = '#bd9b68';
+    ctx.fillRect(0, 0, c.width, Math.max(3, c.height * 0.018));
     ctx.textAlign = align;
     for (const { text, font, y, color } of lines) {
-        ctx.fillStyle = color || '#493d2c';
+        ctx.fillStyle = color || '#fff7e7';
         ctx.font = font;
-        ctx.fillText(text, align === 'center' ? 512 : 15, y);
+        let size = Number(font.match(/(\d+)px/)?.[1]);
+        while (ctx.measureText(text).width > 940 && size > 20) ctx.font = font.replace(/\d+px/, --size + 'px');
+        ctx.fillText(text, align === 'center' ? 512 : 42, y);
     }
     const texture = new CanvasTexture(c);
     texture.colorSpace = SRGBColorSpace;
+    texture.anisotropy = 4;
     return new Mesh(
         new PlaneGeometry(width / metresPerPlanUnit, height),
         new MeshBasicMaterial({
             map: texture,
-            transparent: true,
-            depthWrite: false,
             toneMapped: false,
             polygonOffset: true,
             polygonOffsetFactor: -1,
@@ -80,29 +88,41 @@ function lettering(
     );
 }
 
-function addArchitectureLabels(root: Group) {
+function addArchitectureLabels(root: Group, targets: Mesh[]) {
     const inscription = lettering(
         [
-            { text: 'MUSEO VIRTUAL', font: '500 36px sans-serif', y: 72 },
-            { text: 'Byron Gálvez', font: '134px Georgia, serif', y: 246 },
-            { text: '1941 — 2009', font: '46px Georgia, serif', y: 325 },
+            { text: 'MUSEO VIRTUAL', font: '500 44px sans-serif', y: 83, color: '#ead2ab' },
+            { text: 'Byron Gálvez', font: '142px Georgia, serif', y: 237 },
+            { text: '1941 — 2009', font: '53px Georgia, serif', y: 324 },
         ],
-        3.4,
-        1.3,
+        3.9,
+        1.44,
         'center',
     );
-    inscription.position.fromArray(polar(innerRadius - 0.22, Math.PI, 2.4));
+    inscription.position.fromArray(polar(innerRadius - 0.06, Math.PI, 2.05));
+    inscription.userData.action = 'court';
     root.add(inscription);
-    for (const room of rooms) {
+    targets.push(inscription);
+    for (const [i, room] of rooms.entries()) {
         const sign = lettering(
-            [{ text: room.title.toLocaleUpperCase('es'), font: '54px Georgia, serif', y: 86, color: '#34271c' }],
-            3.1,
-            0.34,
+            [{ text: room.title, font: 'bold 95px Georgia, serif', y: 104 }],
+            4.35,
+            0.61,
             'center',
         );
-        sign.position.fromArray(polar(innerRadius - 0.18, room.angle, 3.78));
+        sign.position.fromArray(polar(innerRadius - 0.065, room.angle, galleryDoorHeight + 0.36));
         sign.rotation.y = room.angle + Math.PI;
-        root.add(sign);
+        const angle = room.angle - doorAngle - 0.074;
+        const plaque = lettering([
+            { text: 'SALA ' + ['I', 'II', 'III', 'IV', 'V', 'VI'][i], font: 'bold 54px sans-serif', y: 99, color: '#ead2ab' },
+            { text: room.title, font: '102px Georgia, serif', y: 223 },
+            { text: 'Obras de la sala', font: '46px sans-serif', y: 308 },
+        ], 1.75, 0.61);
+        plaque.position.fromArray(polar(innerRadius - 0.055, angle, 1.58));
+        plaque.rotation.y = angle + Math.PI;
+        sign.userData.action = plaque.userData.action = 'room-' + room.id;
+        root.add(sign, plaque);
+        targets.push(sign, plaque);
     }
 }
 
@@ -130,19 +150,22 @@ function hangWork(p: Placement, texture: Texture) {
     canvas.userData.artworkId = p.id;
     const label = lettering(
         [
-            { text: p.title, font: '64px Georgia, serif', y: 90 },
-            { text: 'Byron Gálvez', font: '42px sans-serif', y: 158 },
+            { text: p.title, font: 'bold 120px Georgia, serif', y: 147 },
+            { text: 'Byron Gálvez', font: '72px sans-serif', y: 243, color: '#ead2ab' },
         ],
-        0.86,
-        0.18,
+        1.03,
+        0.29,
     );
     label.scale.x = metresPerPlanUnit;
-    label.position.set(p.width * 0.5 - 0.43, -p.height * 0.5 - 0.18, 0.066);
+    label.position.set(p.width * 0.5 - 0.515, -p.height * 0.5 - 0.235, 0.066);
+    label.userData.artworkId = p.id;
     group.add(backing, rim, canvas, label);
-    return { group, target: canvas };
+    return { group, targets: [canvas, label] };
 }
 
 export type MuseumWorld = {
+    lift: LiftModel;
+    easel: ReturnType<typeof buildArtistEasel>;
     updateView: (x: number, z: number, eyeY: number, elapsed?: number) => void;
     setTimeMode: (mode: TimeMode) => void;
     targets: Object3D[];
@@ -157,6 +180,7 @@ export async function buildWorld(
     const root = new Group(),
         targets: Mesh[] = [];
     let artistRooms: ReturnType<typeof buildArtistRooms> | undefined;
+    let artistEasel: ReturnType<typeof buildArtistEasel> | undefined;
     let daylight: ReturnType<typeof createDaylight> | undefined;
     const manager = new LoadingManager();
     manager.setURLModifier((url) =>
@@ -181,6 +205,7 @@ export async function buildWorld(
     const dispose = () => {
         disposed = true;
         artistRooms?.dispose();
+        artistEasel?.dispose();
         reflection.dispose();
         scene.remove(root);
         daylight?.dispose();
@@ -327,23 +352,29 @@ export async function buildWorld(
         for (const stand of sculptureStands) {
             const card = lettering(
                 [
-                    { text: catalogue.find((w) => w.id === stand.id)!.title, font: '65px Georgia', y: 85 },
-                    { text: 'Estudio volumétrico a partir de la fotografía', font: '38px sans-serif', y: 149 },
+                    { text: catalogue.find((w) => w.id === stand.id)!.title, font: 'bold 100px Georgia', y: 121 },
+                    { text: 'Estudio a partir de una fotografía', font: '53px sans-serif', y: 208, color: '#ead2ab' },
                 ],
-                0.9,
-                0.17,
+                1.03,
+                0.25,
                 'center',
             );
             card.rotation.y = stand.angle + Math.PI;
             card.position.fromArray(stand.position);
             card.position.y = 0.56;
             card.translateZ(0.53 / metresPerPlanUnit);
+            card.userData.artworkId = stand.id;
+            targets.push(card);
             root.add(card);
         }
-        artistRooms = buildArtistRooms(stone, floor, targets, signature);
-        root.add(artistRooms.group);
+        artistRooms = buildArtistRooms(stone, floor, targets);
+        const easel = buildArtistEasel(targets, signature);
+        artistEasel = easel;
+        const lift = buildLift(stone, hdrTargets ? galleryProbe : null, targets);
+        root.add(artistRooms.group, lift.group, easel.group);
+        addSeatTargets(root, targets);
         const garden = await buildSculptureGarden(stone, renderer.capabilities.getMaxAnisotropy());
-        await artistRooms.ready;
+        await easel.ready;
         root.add(garden);
         for (const mesh of interior.children) {
             if (mesh instanceof Mesh && mesh.material.name === 'Gesso') baked.add(mesh.material);
@@ -368,7 +399,7 @@ export async function buildWorld(
                 const width = Math.min(mount.maxWidth, mount.maxHeight * aspect);
                 const work = hangWork({ ...mount, title: record.title, width, height: width / aspect }, texture);
                 interior.add(work.group);
-                targets.push(work.target);
+                targets.push(...work.targets);
             } catch {
                 retryAfter.set(mount.id, performance.now() + 15000);
                 pending.delete(mount.id);
@@ -419,6 +450,7 @@ export async function buildWorld(
             sky.focusShadows(x, z);
             updateLighting(elapsed);
             artistRooms?.update(eyeY);
+            easel.update(elapsed);
 
             for (const mount of mounts) {
                 if (pending.has(mount.id) || Math.abs(mount.position[1] - eyeY) > 3) continue;
@@ -430,7 +462,7 @@ export async function buildWorld(
                 if ((retryAfter.get(mount.id) ?? 0) <= performance.now()) void loadMount(mount);
             }
         }
-        addArchitectureLabels(root);
+        addArchitectureLabels(root, targets);
         function setQuality(quality: FloorQuality) {
             sky.setShadowResolution(Math.min(quality === 'high' ? 2048 : 1024, renderer.capabilities.maxTextureSize));
             renderer.shadowMap.type = PCFShadowMap;
@@ -441,7 +473,7 @@ export async function buildWorld(
         root.scale.set(metresPerPlanUnit, 1, metresPerPlanUnit);
         scene.add(root);
         updateLighting(0);
-        return { targets, updateView, setTimeMode, setQuality, dispose };
+        return { targets, lift, easel, updateView, setTimeMode, setQuality, dispose };
     } catch (error) {
         dispose();
         throw error;

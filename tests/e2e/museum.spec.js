@@ -39,10 +39,14 @@ test('visita guiada desde la plaza, seis salas de planta baja y ficha de una obr
     await expect(location).toContainText('Plaza de acceso');
     await page.getByRole('button', { name: 'Siguiente', exact: true }).click();
     await expect(location).toContainText('Vestíbulo');
-    await page.getByRole('button', { name: 'Ver fotografía de Byron Gálvez' }).click();
+    await page.getByRole('button', { name: 'Hojear las fotografías de Byron' }).click();
+    const easel = page.getByRole('region', { name: 'Caballete fotográfico de Byron Gálvez' });
+    await expect(easel.getByRole('heading')).toHaveText('Retrato de Byron Gálvez');
+    await easel.getByRole('button', { name: 'Sobre Byron' }).click();
     const tribute = page.getByRole('dialog', { name: 'Byron Gálvez' });
     await expect(tribute.locator('figcaption')).toHaveText('Retrato de Byron Gálvez');
     await tribute.getByRole('button', { name: 'Cerrar' }).click();
+    await easel.getByRole('button', { name: 'Dejar el caballete' }).click();
     await page.getByRole('button', { name: 'Plano', exact: true }).click();
 
     const plan = page.getByRole('dialog', { name: 'Plano del museo' });
@@ -242,10 +246,17 @@ test('el archivo fotográfico abre en planta alta y permite regresar a la sala d
             .toBe(true);
     }
     await viewer.getByRole('button', { name: 'Cerrar' }).click();
-    await page.getByRole('button', { name: 'Bajar a escultura' }).click();
+    const call = page.getByRole('button', { name: 'Llamar al ascensor' });
+    const status = page.locator('.visit__lift-status');
+    await call.click();
+    await expect(status).toHaveText('Bajando a la sala de escultura');
     await expect(page.locator('.visit__location')).toContainText('Escultura y volumen');
-    await page.getByRole('button', { name: 'Subir al archivo fotográfico' }).click();
+    await expect(status).toHaveText('Cerrando puertas del rellano');
+    await call.click();
+    await expect(status).toHaveText('Subiendo al archivo fotográfico');
     await expect(page.locator('.visit__location')).toContainText('Archivo fotográfico');
+    await expect(call).toBeVisible();
+    await expect(status).toBeEmpty();
     expect(errors).toEqual([]);
 });
 
@@ -254,6 +265,7 @@ test('la firma y las dos vistas de la plaza se conservan al recorrer el jardín 
 }) => {
     await page.route('**/el-pisal-fragment.glb', (route) => route.abort());
     await page.goto('./');
+    await expect(page.locator('img.bg-mark').first()).toHaveAttribute('src', /firma-byron\.webp$/);
     await expect
         .poll(() =>
             page
@@ -263,6 +275,8 @@ test('la firma y las dos vistas de la plaza se conservan al recorrer el jardín 
         )
         .toBe(true);
     await page.getByRole('button', { name: 'Explorar museo' }).click();
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await expect(page.locator('.visit__location img.bg-mark')).toBeVisible();
     const plan = page.getByRole('button', { name: 'Plano', exact: true });
     await plan.click();
     await page.getByRole('button', { name: 'Explanada de El Pisal' }).click();
@@ -275,4 +289,148 @@ test('la firma y las dos vistas de la plaza se conservan al recorrer el jardín 
     await plan.click();
     expect(Number(await pin.getAttribute('cy'))).toBeGreaterThan(65);
     expect(Number(await pin.getAttribute('cx'))).toBeLessThan(-6);
+});
+
+async function observeVisitCamera(page) {
+    await page.addInitScript(() => {
+        window.__THREE_DEVTOOLS__ = new EventTarget();
+        window.__THREE_DEVTOOLS__.addEventListener('observe', ({ detail: renderer }) => {
+            if (!renderer.isWebGLRenderer) return;
+            const render = renderer.render;
+            renderer.render = function (scene, camera) {
+                if (!window.visitView && camera.isPerspectiveCamera && !this.getRenderTarget()) {
+                    window.visitView = { scene, camera };
+                }
+                return render.call(this, scene, camera);
+            };
+        });
+    });
+}
+
+test('el caballete conserva los cuatro lienzos y devuelve a la caminata', async ({ page, isMobile }) => {
+    await observeVisitCamera(page);
+    if (!isMobile) await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.goto('./');
+    const button = (name) => page.getByRole('button', { name, exact: true });
+    if (!isMobile) await button('Saltar introducción').click();
+    await button('Explorar museo').click();
+    await button('Plano').click();
+    await button('Caballete de Byron').click();
+    const pose = () => page.evaluate(() => window.visitView.camera.position.toArray());
+    const start = await pose();
+    await button('Hojear las fotografías de Byron').click();
+    const panel = page.getByRole('region', { name: 'Caballete fotográfico de Byron Gálvez' });
+    const next = panel.getByRole('button', { name: 'Fotografía siguiente' });
+    const prev = panel.getByRole('button', { name: 'Fotografía anterior' });
+    await expect(panel.getByRole('heading')).toHaveText('Retrato de Byron Gálvez');
+    await expect(next).toBeFocused();
+    await page.keyboard.press('ArrowRight');
+    await expect(panel.getByRole('heading')).toHaveText('En la mesa de trabajo');
+    if (!isMobile) {
+        // Native WebGL geometry moves over its top binding while the next print is visible beneath it.
+        await page.waitForFunction(() => {
+            const page = window.visitView.scene.getObjectByName('Retrato de Byron Gálvez');
+            return Math.abs(page.geometry.getAttribute('position').getZ(48)) > 0.12;
+        });
+    }
+    for (const title of ['El trazo en el taller', 'Un encuentro al aire libre', 'Retrato de Byron Gálvez']) {
+        await expect(next).toHaveAttribute('aria-disabled', 'false');
+        await next.click();
+        await expect(panel.getByRole('heading')).toHaveText(title);
+    }
+    await expect(prev).toHaveAttribute('aria-disabled', 'false');
+    await prev.click();
+    await expect(panel.getByRole('heading')).toHaveText('Un encuentro al aire libre');
+    await button('Sobre Byron').click();
+    await expect(page.locator('dialog[open] figcaption')).toHaveText('Un encuentro al aire libre');
+    await button('Cerrar').click();
+    await page.keyboard.press('Escape');
+    await expect(panel).toBeHidden();
+    await expect.poll(pose).toEqual(start);
+});
+
+test('las bancas permiten mirar sentado y las cartelas llevan a las obras de su sala', async ({ page, isMobile }) => {
+    await observeVisitCamera(page);
+    await page.goto('./');
+    const button = (name) => page.getByRole('button', { name, exact: true });
+    await button('Explorar museo').click();
+    const go = async (name) => {
+        await button('Plano').click();
+        await button(name).click();
+    };
+    await go('La figura humana');
+    const sit = button('Sentarse en la banca');
+    await page.keyboard.down('w');
+    try {
+        await expect(sit).toBeVisible({ timeout: 15000 });
+    } finally {
+        await page.keyboard.up('w');
+    }
+    const pose = () => page.evaluate(() => window.visitView.camera.position.toArray());
+    const before = await pose();
+    await sit.click();
+    const stand = button('Levantarse de la banca');
+    await expect(stand).toBeVisible();
+    const seated = await pose();
+    expect(seated[1]).toBeCloseTo(1.18, 2);
+    await page.keyboard.down('w');
+    await page.keyboard.down('ArrowLeft');
+    const yaw = await page.evaluate(() => window.visitView.camera.quaternion.y);
+    try {
+        await expect.poll(() => page.evaluate(() => window.visitView.camera.quaternion.y)).not.toBe(yaw);
+    } finally {
+        await page.keyboard.up('w');
+        await page.keyboard.up('ArrowLeft');
+    }
+    expect(await pose()).toEqual(seated);
+    await stand.click();
+    await expect.poll(pose).toEqual(before);
+    await go('La figura humana');
+    await page.keyboard.down('s');
+    // Back out of the gallery along the entry sightline; the label is mounted on its courtyard side.
+    try {
+        await page.waitForFunction(() => window.visitView.camera.position.x < 16.5);
+    } finally {
+        await page.keyboard.up('s');
+    }
+    const target = await page.evaluate(() => {
+        const { camera, scene } = window.visitView;
+        const signs = [];
+        scene.traverse((mesh) => {
+            if (mesh.userData.action === 'room-gallery') signs.push(mesh);
+        });
+        const wallLabel = signs.find((sign) => sign.position.y < 2);
+        const center = wallLabel.getWorldPosition(camera.position.clone());
+        const ahead = camera.getWorldDirection(camera.position.clone());
+        const dx = center.x - camera.position.x,
+            dz = center.z - camera.position.z;
+        let yaw = Math.atan2(-dx, -dz) - Math.atan2(-ahead.x, -ahead.z);
+        yaw = Math.atan2(Math.sin(yaw), Math.cos(yaw));
+        return { yaw, range: center.distanceTo(camera.position) };
+    });
+    expect(target.range).toBeLessThan(8);
+    if (isMobile) {
+        // Center the small target in the narrower portrait field of view.
+        const canvas = await page.locator('.visit canvas').boundingBox();
+        const x = canvas.x + canvas.width * 0.55,
+            y = canvas.y + canvas.height * 0.45;
+        await page.mouse.move(x, y);
+        await page.mouse.down();
+        await page.mouse.move(x - target.yaw / 0.004, y, { steps: 6 });
+        await page.mouse.up();
+    }
+    const label = await page.evaluate(() => {
+        const { camera, scene } = window.visitView;
+        let label;
+        scene.traverse((o) => {
+            if (o.userData.action === 'room-gallery' && o.position.y < 2) label = o;
+        });
+        const p = label.getWorldPosition(camera.position.clone()).project(camera);
+        return { x: ((1 + p.x) * innerWidth) / 2, y: ((1 - p.y) * innerHeight) / 2 };
+    });
+    await page.locator('.visit canvas').click({ position: label });
+    const guide = page.getByRole('dialog', { name: 'Cartela de sala' });
+    await expect(guide.getByRole('heading', { name: 'La figura humana' })).toBeVisible();
+    await guide.getByRole('button', { name: 'Velitas' }).click();
+    await expect(page.locator('.ed-dialog[open]')).toContainText('Velitas');
 });

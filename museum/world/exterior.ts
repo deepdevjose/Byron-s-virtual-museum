@@ -28,7 +28,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { bark, canvasMap, limestone, seeded, timber } from './exteriorMaterials';
 import { gardenExtension, rearWalkStart, sideArcadeStart, walkEndZ } from './gardenPlan';
 import { metresPerPlanUnit } from './scale';
-import { entranceBays, entranceGlassZ, entranceHalfDoor, foyerHeight } from './groundPlan';
+import { entranceBays, entranceGlassZ, entranceHalfDoor, foyerHeight, galleryHeight } from './groundPlan';
 
 type Point = [number, number];
 const up = new Vector3(0, 1, 0);
@@ -226,7 +226,7 @@ function curvedEntrance(bank: Masonry, group: Group, stone: CanvasTexture, signa
         [8.02, 4.82, 0.46],
     ]) {
         bank.bar(ash, new Vector3(x, -0.78, z), new Vector3(x, foyerHeight + 0.06, z), r, r, 32);
-        for (const y of [1.74, 3.55, 5.36, 7.17]) {
+        for (let y = 1.74; y < foyerHeight - 0.1; y += 1.81) {
             bank.bar(dark, new Vector3(x, y - 0.007, z), new Vector3(x, y + 0.007, z), r + 0.005, r + 0.005, 32);
         }
     }
@@ -249,14 +249,18 @@ function curvedEntrance(bank: Masonry, group: Group, stone: CanvasTexture, signa
     for (const x of [-5.08, 5.08]) {
         bank.bar(bronze, new Vector3(x, 0.006, 9.19), new Vector3(x, 0.025, 9.19), 0.14, 0.14, 16);
         bank.bar(uplight, new Vector3(x, 0.026, 9.19), new Vector3(x, 0.031, 9.19), 0.105, 0.105, 16);
-        const wash = new SpotLight('#ffcf98', 6, 8, 0.54, 0.84, 2);
+        const wash = new SpotLight('#ffcf98', 6, foyerHeight + 1, 0.54, 0.84, 2);
         wash.position.set(x, 0.07, 9.19);
-        wash.target.position.set(x, 4.1, 8.05);
+        wash.target.position.set(x, foyerHeight / 2, 8.05);
         wash.userData.dayGlow = 6;
         wash.userData.nightGlow = 52;
         group.add(wash, wash.target);
     }
     const panes: BufferGeometry[] = [];
+    const doorHead = 2.78;
+    const upperGlass = foyerHeight - 0.04 - doorHead;
+    const rows = Math.ceil(upperGlass / 2.8);
+    const transoms = Array.from({ length: rows + 1 }, (_, row) => doorHead + (row * upperGlass) / rows);
     for (let i = 0; i < entranceBays.length - 1; i++) {
         const a = entranceBays[i],
             b = entranceBays[i + 1],
@@ -265,13 +269,13 @@ function curvedEntrance(bank: Masonry, group: Group, stone: CanvasTexture, signa
         const angle = -Math.atan2(zb - za, b - a);
         const width = Math.hypot(b - a, zb - za);
         const door = a >= -entranceHalfDoor && b <= entranceHalfDoor;
-        const bottom = door ? 2.77 : 0.05;
+        const bottom = door ? doorHead - 0.01 : 0.05;
         const top = foyerHeight;
         const pane = new PlaneGeometry(width, top - bottom);
         pane.rotateY(angle).translate((a + b) / 2, (top + bottom) / 2, (za + zb) / 2);
         panes.push(pane.clone().translate(0, 0, -entranceGlassZ(0)));
         bank.add(glass, pane, false);
-        for (const y of door ? [2.78, 5.38, foyerHeight - 0.04] : [0.08, 2.78, 5.38, foyerHeight - 0.04]) {
+        for (const y of door ? transoms : [0.08, ...transoms]) {
             bank.box(bronze, (a + b) / 2, y, (za + zb) / 2 + 0.035, width, 0.075, 0.13, angle);
         }
     }
@@ -279,7 +283,7 @@ function curvedEntrance(bank: Masonry, group: Group, stone: CanvasTexture, signa
     panes.forEach((p) => p.dispose());
     group.add(gardenReflection(glazing));
     for (const x of entranceBays) {
-        const bottom = x === 0 ? 2.78 : -0.04;
+        const bottom = x === 0 ? doorHead : -0.04;
         bank.box(
             bronze,
             x,
@@ -292,6 +296,10 @@ function curvedEntrance(bank: Masonry, group: Group, stone: CanvasTexture, signa
     }
     // Twin lateral volumes follow the same radius vocabulary as the atrium.
     const wingZ = (x: number) => 6.5 + 1.45 * Math.sin((x - 6.3) * 0.24);
+    const pavingLevel = -0.75;
+    const wingBase = pavingLevel - 0.05;
+    const wingTop = galleryHeight + 0.535;
+    const wingHeight = wingTop - wingBase;
     // Built-in wash lights along the planter face. A second UV set keeps their
     // footprint on the stone independent of the metre-scaled limestone grain.
     const wall = warm.clone();
@@ -299,7 +307,7 @@ function curvedEntrance(bank: Masonry, group: Group, stone: CanvasTexture, signa
     wall.emissiveMap = canvasMap(384, 128, (ctx) => {
         const pixels = ctx.createImageData(384, 128);
         for (let y = 0; y < 128; y++) {
-            const height = 5.645 - (y / 127) * 6.445;
+            const height = wingTop - (y / 127) * wingHeight;
             const spread = 0.22 + Math.max(0, height + 0.45) * 0.46;
             for (let x = 0; x < 384; x++) {
                 const offset = 5.85 + (x / 383) * 15.81;
@@ -330,12 +338,12 @@ function curvedEntrance(bank: Masonry, group: Group, stone: CanvasTexture, signa
             [sign * 8.15, -1.6],
             ...arc(8.15, 8.15, Math.PI / 2, Math.asin(5.85 / 8.15), 16).map(([x, z]): Point => [sign * x, z]),
         ];
-        const face = wedge([...front(0), ...front(-0.48).reverse()], -0.8, 5.635);
+        const face = wedge([...front(0), ...front(-0.48).reverse()], wingBase, wingTop);
         const positions = face.getAttribute('position');
         const uv1 = new Float32Array(positions.count * 2);
         for (let i = 0; i < positions.count; i++) {
             uv1[i * 2] = (Math.abs(positions.getX(i)) - 5.85) / 15.81;
-            uv1[i * 2 + 1] = (positions.getY(i) + 0.8) / 6.445;
+            uv1[i * 2 + 1] = (positions.getY(i) - wingBase) / wingHeight;
         }
         face.setAttribute('uv1', new Float32BufferAttribute(uv1, 2));
         bank.add(wall, face);
@@ -348,29 +356,32 @@ function curvedEntrance(bank: Masonry, group: Group, stone: CanvasTexture, signa
                     [sign * 21.17, wingZ(21.17)],
                     [sign * 21.17, -1.6],
                 ],
-                -0.8,
-                5.635,
+                wingBase,
+                wingTop,
             ),
         );
-        bank.add(dark, wedge(footprint(0.11), 5.585, 5.665));
-        bank.add(light, wedge(footprint(0.38), 5.665, 5.955));
+        bank.add(dark, wedge(footprint(0.11), wingTop - 0.05, wingTop + 0.03));
+        bank.add(light, wedge(footprint(0.38), wingTop + 0.03, wingTop + 0.32));
         // Staggered ashlar joints follow the curved masonry and shift with each course.
-        for (let course = 0; course < 6; course++) {
-            const y = -0.75 + course * 1.065;
+        const courseCount = Math.round((wingTop - pavingLevel) / 1.065);
+        const courseHeight = (wingTop - pavingLevel) / courseCount;
+        for (let course = 0; course < courseCount; course++) {
+            const y = pavingLevel + course * courseHeight;
             for (let i = 0; i < wing.length - 1; i++) {
                 const [x0, z0] = wing[i],
                     [x1, z1] = wing[i + 1];
                 bank.box(
                     dark,
                     (x0 + x1) / 2,
-                    y + 1.06,
+                    y + courseHeight - 0.005,
                     (z0 + z1) / 2 + 0.012,
                     Math.hypot(x1 - x0, z1 - z0),
                     0.012,
                     0.025,
                     -Math.atan2(z1 - z0, x1 - x0),
                 );
-                if (i % 3 === course % 3) bank.box(dark, x0, y + 0.53, z0 + 0.012, 0.014, 1.046, 0.022);
+                if (i % 3 === course % 3)
+                    bank.box(dark, x0, y + courseHeight / 2, z0 + 0.012, 0.014, courseHeight - 0.018, 0.022);
             }
         }
     }

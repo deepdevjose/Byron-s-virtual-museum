@@ -12,7 +12,7 @@ import {
     type Texture,
 } from 'three';
 import { archiveImage, archivePhotos } from '../editorial/artistArchive';
-import { archiveRoom as room, entrancePortrait as portrait, liftZ } from './groundPlan';
+import { archiveRoom as room, liftFrontX, liftHalfSpan, liftZ } from './groundPlan';
 
 function slab(
     parent: Group,
@@ -40,7 +40,7 @@ function print(width: number, height: number, draw: (ctx: CanvasRenderingContext
     return texture;
 }
 
-export function buildArtistRooms(stone: Texture, floor: Texture, targets: Mesh[], signature: HTMLImageElement) {
+export function buildArtistRooms(stone: Texture, floor: Texture, targets: Mesh[]) {
     const group = new Group();
     const bronze = new MeshStandardMaterial({ color: '#51402e', metalness: 0.46, roughness: 0.38 });
     const plaster = new MeshStandardMaterial({
@@ -56,7 +56,6 @@ export function buildArtistRooms(stone: Texture, floor: Texture, targets: Mesh[]
         emissive: '#40382e',
         emissiveIntensity: 0.32,
     });
-    const brass = new MeshStandardMaterial({ color: '#be9960', roughness: 0.4, metalness: 0.45 });
     const bulb = new MeshStandardMaterial({ color: '#fff0d1', emissive: '#ffdb97', emissiveIntensity: 2.1 });
     const upper = new Group();
     upper.name = 'Archivo fotográfico';
@@ -80,45 +79,25 @@ export function buildArtistRooms(stone: Texture, floor: Texture, targets: Mesh[]
     const floorMaterial = paving.clone();
     floorMaterial.map = floorMaterial.bumpMap = floorMap;
     floorMaterial.bumpScale = 0.012;
-    targets.push(slab(upper, floorMaterial, cx, base - 0.09, cz, width + 0.18, 0.18, depth + 0.18));
+    function floorSection(left: number, right: number, back: number, front: number) {
+        const part = slab(upper, floorMaterial, (left + right) / 2, base - 0.09, (back + front) / 2,
+            right - left, 0.18, front - back);
+        // Keep the stone courses continuous across the three sides of the shaft opening.
+        const pos = part.geometry.getAttribute('position');
+        const uv = part.geometry.getAttribute('uv');
+        for (let i = 0; i < pos.count; i++) {
+            if (Math.abs(part.geometry.getAttribute('normal').getY(i)) < 0.5) continue;
+            uv.setXY(i, (pos.getX(i) + part.position.x - room.left) / width, (room.front - pos.getZ(i) - part.position.z) / depth);
+        }
+        targets.push(part);
+    }
+    floorSection(room.left - 0.09, liftFrontX, room.back - 0.09, room.front + 0.09);
+    floorSection(liftFrontX, room.right + 0.09, room.back - 0.09, liftZ - liftHalfSpan);
+    floorSection(liftFrontX, room.right + 0.09, liftZ + liftHalfSpan, room.front + 0.09);
     targets.push(slab(upper, plaster, cx, base + room.height + 0.09, cz, width + 0.25, 0.18, depth + 0.25));
     for (const z of [cz - 1.3, cz + 1.3]) {
         slab(upper, bronze, cx, base + room.height - 0.05, z, width - 0.6, 0.1, 0.13);
         slab(upper, bulb, cx, base + room.height - 0.11, z, width - 0.72, 0.02, 0.04);
-    }
-    const plaque = print(600, 160, (ctx) => {
-        ctx.fillStyle = '#342e29';
-        ctx.fillRect(0, 0, 600, 160);
-        ctx.fillStyle = '#f1dbaf';
-        ctx.font = '52px Georgia';
-        ctx.textAlign = 'center';
-        ctx.fillText('Ascensor', 300, 75);
-        ctx.font = '26px sans-serif';
-        ctx.fillText('ESCULTURA  ·  ARCHIVO', 300, 125);
-    });
-    for (const [parent, level] of [
-        [group, 0],
-        [upper, base],
-    ] as const) {
-        for (const side of [-1, 1])
-            slab(
-                parent,
-                bronze,
-                -0.14,
-                level + 1.13,
-                liftZ + (side * 0.41) / metresPerPlanUnit,
-                0.08,
-                2.26,
-                0.8 / metresPerPlanUnit,
-            );
-        slab(parent, brass, -0.195, level + 2.29, liftZ, 0.045, 0.09, 1.78 / metresPerPlanUnit);
-        const sign = new Mesh(
-            new PlaneGeometry(1.14 / metresPerPlanUnit, 0.304),
-            new MeshBasicMaterial({ map: plaque, toneMapped: false }),
-        );
-        sign.rotation.y = -Math.PI / 2;
-        sign.position.set(-0.18, level + 2.59, liftZ);
-        parent.add(sign);
     }
     const panels: { mesh: Mesh<PlaneGeometry, MeshBasicMaterial>; index: number; w: number; h: number }[] = [];
     function panel(parent: Group, index: number, x: number, y: number, z: number, w: number, h: number) {
@@ -133,17 +112,6 @@ export function buildArtistRooms(stone: Texture, floor: Texture, targets: Mesh[]
         targets.push(surface);
         panels.push({ mesh: surface, index, w, h });
     }
-    slab(
-        group,
-        paving,
-        portrait.x,
-        0.105,
-        portrait.z,
-        (portrait.width + 0.18) / metresPerPlanUnit,
-        0.21,
-        0.34 / metresPerPlanUnit,
-    );
-    panel(group, 0, portrait.x, portrait.height / 2 + 0.18, portrait.z, portrait.width, portrait.height);
     const lighting = new Group();
     lighting.visible = false;
     upper.add(lighting);
@@ -170,10 +138,9 @@ export function buildArtistRooms(stone: Texture, floor: Texture, targets: Mesh[]
         const pw = 900,
             ph = Math.round((pw * h) / w);
         const map = print(pw, ph, (ctx) => {
-            ctx.fillStyle = index === 0 ? '#30241f' : '#eee5d4';
+            ctx.fillStyle = '#eee5d4';
             ctx.fillRect(0, 0, pw, ph);
-            const margin = index === 0 ? 25 : 45,
-                foot = index === 0 ? 245 : 108;
+            const margin = 45, foot = 108;
             if (picture.naturalWidth) {
                 const scale = Math.min(
                     (pw - 2 * margin) / picture.naturalWidth,
@@ -183,35 +150,20 @@ export function buildArtistRooms(stone: Texture, floor: Texture, targets: Mesh[]
                     ih = picture.naturalHeight * scale;
                 ctx.drawImage(picture, (pw - iw) / 2, margin + (ph - margin - foot - ih) / 2, iw, ih);
             }
-            ctx.fillStyle = index === 0 ? '#f5e5c8' : '#392e26';
-            ctx.font = index === 0 ? '88px Georgia' : '49px Georgia';
-            ctx.fillText(index === 0 ? 'Byron Gálvez' : item.title, margin + 12, ph - (index === 0 ? 145 : 46));
-            if (!index) {
-                const signatureWidth = 175;
-                ctx.drawImage(
-                    signature,
-                    pw - margin - signatureWidth,
-                    ph - 129,
-                    signatureWidth,
-                    (signatureWidth * signature.height) / signature.width,
-                );
-                ctx.font = '32px sans-serif';
-                ctx.fillText('Mixquiahuala, Hidalgo  ·  1941–2009', margin + 14, ph - 89);
-                ctx.font = 'italic 36px Georgia';
-                ctx.fillText('Pintor, escultor y grabador', margin + 14, ph - 38);
-            }
+            ctx.fillStyle = '#392e26';
+            ctx.font = '49px Georgia';
+            ctx.fillText(item.title, margin + 12, ph - 46, pw - 2 * margin);
         });
         mesh.material.map = map;
         mesh.material.needsUpdate = true;
     }
     return {
         group,
-        ready: photograph(panels[0]),
         update(eyeY: number) {
             lighting.visible = eyeY > base;
             if (lighting.visible && !archiveLoading) {
                 archiveLoading = true;
-                for (const p of panels.slice(1)) void photograph(p);
+                for (const p of panels) void photograph(p);
             }
         },
         dispose() {

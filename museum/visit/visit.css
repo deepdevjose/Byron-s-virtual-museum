@@ -68,7 +68,7 @@
     align-items: center;
     text-shadow: 0 1px 7px #241708;
 }
-.visit__location span:last-child {
+.visit__floor-label {
     font:
         13px Arial,
         sans-serif;
@@ -299,8 +299,19 @@
     }
 }
 @media (max-width: 580px) {
+    .visit__location {
+        display: grid;
+        grid-template-columns: 42px auto;
+        gap: 2px 7px;
+        min-width: 0;
+    }
     .visit__location .bg-mark {
-        display: none;
+        width: 42px;
+        margin: 0;
+        transform: none;
+    }
+    .visit__room {
+        display: contents;
     }
     .visit__top {
         align-items: flex-start;
@@ -317,6 +328,7 @@
         bottom: 75px;
     }
     .visit__location strong {
+        grid-column: 1 / -1;
         font-size: 21px;
     }
     .visit__dialog {
@@ -345,6 +357,14 @@
     fill: none;
     stroke: #9b8c72;
     stroke-dasharray: 0.35 0.22;
+}
+.visit__plan .visit__pool {
+    fill: #497074;
+    stroke: #a4bfbb;
+    stroke-width: .16;
+}
+.visit__plan a:is(:hover, :focus-visible) .visit__pool {
+    fill: #60898c;
 }
 .visit__plan .compass {
     fill: #dfd2b5;
@@ -534,4 +554,78 @@
 }
 .visit__floors { display:flex; gap:.55rem; margin:0 0 1rem; }
 .visit__floors button[aria-pressed=true] { background:#ebdcc3; color:#342c23; }
-.visit__lift { position:absolute; right:clamp(16px,3vw,42px); bottom:90px; border:1px solid #b9aa91; border-radius:4px; background:#312922; color:#fff0d7; padding:.8rem 1rem; }
+.visit__lift, .visit__lift-status:not(:empty) {
+    position: absolute;
+    right: clamp(16px, 3vw, 42px);
+    bottom: 90px;
+    color: #fff0d7;
+    background: #302820f0;
+    border: 1px solid #b9aa91;
+    border-radius: 4px;
+    padding: .7rem .95rem;
+}
+.visit__lift {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: center;
+    gap: .15rem .7rem;
+    text-align: left;
+}
+.visit__lift > span {
+    grid-row: span 2;
+    display: grid;
+    place-items: center;
+    width: 1.8rem;
+    height: 1.8rem;
+    border: 1px solid #c3a47a;
+    border-radius: 50%;
+    color: #ffe0a2;
+}
+.visit__lift strong { font-weight: 500; }
+.visit__lift small { color: #deccb1; }
+.visit__lift-status { pointer-events: none; }
+.visit__plan .visit__shaft { fill: #675442; stroke: #e4c48c; stroke-width: .11; }
+.visit__easel,
+.visit__stand {
+    position: absolute;
+    left: clamp(15px, 3vw, 42px);
+    bottom: max(22px, env(safe-area-inset-bottom));
+    border: 1px solid #b8a482;
+    border-radius: 4px;
+    background: #2b231ef5;
+    color: #fff2df;
+}
+.visit__stand, .visit__sit { min-height: 44px; padding: .65rem 1.05rem; }
+.visit__sit {
+    position: absolute; right: clamp(15px, 3vw, 42px); bottom: 80px;
+    border: 1px solid #b8a482; border-radius: 4px; background: #2b231ef5; color: #fff2df;
+}
+.visit__easel { max-width: calc(100% - 30px); padding: .9rem 1.05rem; }
+.visit__easel-caption small { color: #e7d2b1; font-size: .78rem; }
+.visit__easel-caption small span { padding-left: .65rem; font-variant-numeric: tabular-nums; }
+.visit__easel-caption h2 { margin: .22rem 0 .66rem; font: 1.45rem/1.15 Georgia, serif; }
+.visit__easel-actions { display: flex; flex-wrap: wrap; gap: .33rem; }
+.visit__easel-actions button {
+    min-height: 44px;
+    min-width: 44px;
+    border: 1px solid #a99579;
+    border-radius: 3px;
+    padding: .3rem .66rem;
+    color: #fff4e1;
+    background: #3c322b;
+}
+.visit__easel-actions button[aria-disabled="true"] { color: #b5a99b; }
+.visit__sr {
+    position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+    overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0;
+}
+.visit__plan .visit__easel-pin { fill: #79583b; stroke: #f3ddae; stroke-width: .1; }
+.visit__plan .visit__easel-symbol { fill: none; stroke: #fff0ce; stroke-width: .1; }
+.visit__enter-room { margin-top: 1rem; }
+@media (max-width: 600px) {
+    .visit__easel { left: 12px; right: 12px; max-width: none; padding: .65rem .75rem; bottom: max(10px, env(safe-area-inset-bottom)); }
+    .visit__easel-caption h2 { font-size: 1.2rem; margin-bottom: .4rem; }
+    .visit__easel-actions button { font-size: .84rem; }
+    .visit__audio--reading { top: 76px; bottom: auto; right: 14px; }
+    .visit__inspect { min-width: 0; width: max-content; max-width: calc(100% - 28px); }
+}

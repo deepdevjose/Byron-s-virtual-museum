@@ -1,20 +1,20 @@
-# Guía para colaborar
+# Contributing
 
-Gracias por ayudar a mejorar el Museo Virtual Byron Gálvez. Los cambios deben mantener la experiencia existente, respetar la procedencia de los recursos culturales y poder verificarse localmente.
+Thank you for helping improve the Byron Gálvez Virtual Museum. Changes should preserve the existing experience, respect the provenance of cultural assets, and be verifiable locally.
 
-## Preparar el entorno
+## Set Up Your Environment
 
-1. Instala Node.js 22.12 o posterior de la rama 22.
-2. Clona el repositorio e instala las dependencias con `npm ci`.
-3. Para trabajar en la interfaz, ejecuta `npm run dev` y abre <http://127.0.0.1:8000/>.
-4. Para pruebas E2E, instala Chromium con `npx playwright install chromium`.
+1. Install Node.js 22.12 or later in the 22.x release line.
+2. Clone the repository and install dependencies with `npm ci`.
+3. To work on the interface, run `npm run dev` and open <http://127.0.0.1:8000/>.
+4. To run E2E tests, install Chromium with `npx playwright install chromium`.
 
-## Proponer un cambio
+## Propose a Change
 
-1. Crea una rama desde la versión actual de `main`.
-2. Mantén el cambio enfocado y conserva las convenciones del código existente.
-3. Actualiza la documentación si cambia el comportamiento, la arquitectura o el flujo de trabajo.
-4. Ejecuta las comprobaciones pertinentes antes de abrir un pull request:
+1. Create a branch from the current `main` branch.
+2. Keep the change focused and follow existing code conventions.
+3. Update the documentation when behavior, architecture, or workflow changes.
+4. Run the relevant checks before opening a pull request:
 
     ```sh
     npm run validate
@@ -24,15 +24,15 @@ Gracias por ayudar a mejorar el Museo Virtual Byron Gálvez. Los cambios deben m
     npm run test:e2e
     ```
 
-5. En el pull request, describe el problema, la solución, las comprobaciones ejecutadas y cualquier limitación pendiente. Incluye capturas si el cambio modifica la interfaz.
+5. In the pull request, describe the problem, solution, checks performed, and any remaining limitations. Include screenshots when the change affects the interface.
 
-## Cambios en obras y recursos
+## Artwork and Asset Changes
 
-- Los datos curatoriales de las obras están en `src/data/artworks.json`; la asignación espacial está en `museum/world/observations.ts` y el plano en `museum/world/groundPlan.ts`.
-- Registra cada medio y su estado de autorización en `content/asset-provenance.json`. Sigue el formato y las relaciones de procedencia existentes; no publiques recursos con permisos pendientes o vencidos.
-- Ejecuta `npm run validate` después de cambiar el catálogo o los medios. La comprobación de publicación es `npm run build:release`; una compilación normal no representa autorización para distribuir los recursos.
-- No copies ni añadas medios de terceros sin verificar su titularidad, licencia, atribución y usos permitidos. Consulta [NOTICE.md](NOTICE.md).
+- Artwork records are in `src/data/artworks.json`; spatial assignments are in `museum/world/observations.ts` and the floor plan is in `museum/world/groundPlan.ts`.
+- Register every asset and its authorization status in `content/asset-provenance.json`. Follow the existing provenance format and relationships; do not publish assets with pending or expired permissions.
+- Run `npm run validate` after changing the catalog or media. The release check is `npm run build:release`; a regular build does not authorize distribution.
+- Do not copy or add third-party media without verifying ownership, license, attribution, and permitted uses. See [NOTICE.md](NOTICE.md).
 
-## Alcance de las pruebas
+## Test Scope
 
-Usa `npm run validate` para comprobar catálogo, procedencia, sintaxis y montaje estático; `npm run lint` y `npm run format` para calidad y formato; `npm run build` para tipos y compilación; y `npm run test:e2e` para flujos de navegador en escritorio y móvil. Consulta [pruebas y validación](docs/12-testing-and-validation.md) para más detalles.
+Use `npm run validate` to check the catalog, provenance, syntax, and static entry point; `npm run lint` and `npm run format` for code quality and formatting; `npm run build` for types and compilation; and `npm run test:e2e` for desktop and mobile browser flows. See [testing and validation](docs/12-testing-and-validation.md) for details.

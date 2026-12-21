@@ -1,27 +1,27 @@
-# Pruebas y validación
+# Testing and Validation
 
-Este documento describe los comandos configurados en el repositorio y lo que comprueban. La cobertura automatizada no reemplaza la revisión visual ni las pruebas en dispositivos físicos.
+This document describes the commands configured in the repository and what they check. Automated coverage does not replace visual review or testing on physical devices.
 
-## Requisitos
+## Requirements
 
-- Node.js 22.12 o posterior de la rama 22 y npm.
-- Chromium de Playwright para las pruebas E2E: `npx playwright install chromium`.
+- Node.js 22.12 or later in the 22.x release line, and npm.
+- Playwright Chromium for E2E tests: `npx playwright install chromium`.
 
-Instala dependencias reproducibles con `npm ci`.
+Install reproducible dependencies with `npm ci`.
 
-## Comandos
+## Commands
 
-| Comando                 | Comprueba                                                                                          |
-| ----------------------- | -------------------------------------------------------------------------------------------------- |
-| `npm run validate`      | Catálogo de obras, manifiesto de procedencia, sintaxis de scripts y montaje estático.              |
-| `npm run lint`          | Reglas ESLint del repositorio.                                                                     |
-| `npm run format`        | Formato de los archivos mantenidos explícitamente por el proyecto.                                 |
-| `npm run build`         | Comprobación TypeScript y compilación Vite de revisión.                                            |
-| `npm run test:e2e`      | Compila y ejecuta los flujos Playwright en proyectos Chromium de escritorio y móvil.               |
-| `npm test`              | Ejecuta `validate`, `lint` y `test:e2e`.                                                           |
-| `npm run build:release` | Valida la procedencia para distribución pública y compila solo si pasan los controles de permisos. |
+| Command                 | Checks                                                                              |
+| ----------------------- | ----------------------------------------------------------------------------------- |
+| `npm run validate`      | Artwork catalog, provenance manifest, script syntax, and static entry point.        |
+| `npm run lint`          | Repository ESLint rules.                                                            |
+| `npm run format`        | Formatting of files explicitly maintained by the project.                           |
+| `npm run build`         | TypeScript check and Vite review build.                                             |
+| `npm run test:e2e`      | Builds and runs Playwright flows in desktop and mobile Chromium projects.           |
+| `npm test`              | Runs `validate`, `lint`, and `test:e2e`.                                            |
+| `npm run build:release` | Validates provenance for public distribution and builds only if rights checks pass. |
 
-Para una comprobación completa antes de proponer cambios:
+For a complete check before proposing changes:
 
 ```sh
 npm run validate
@@ -32,31 +32,31 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-La suite E2E también ejecuta una compilación y abre el sitio bajo `/museo/`, lo que ayuda a detectar rutas de recursos que fallarían en un despliegue bajo subruta.
+The E2E suite also builds the application and serves it under `/museo/`, helping detect asset paths that would fail when deployed under a subpath.
 
-Playwright usa el puerto 8180 por defecto. Si ya está ocupado, elige otro sin detener el servicio existente:
+Playwright uses port 8180 by default. If that port is already in use, choose another without stopping the existing service:
 
 ```sh
 PLAYWRIGHT_PORT=8765 npm run test:e2e
 ```
 
-## Cobertura de validación
+## Validation Coverage
 
-`npm run validate` reúne cuatro comprobaciones:
+`npm run validate` combines four checks:
 
-1. `scripts/validate-artworks.js` valida el JSON del catálogo, campos, IDs, coordenadas y referencias a recursos.
-2. `scripts/release/provenance.mjs` comprueba el inventario, las ubicaciones, los hashes y la relación de cada recurso con su procedencia. En `npm run build:release` también bloquea la publicación de recursos sin autorización vigente para ese uso.
-3. `scripts/check-js-syntax.js` comprueba la sintaxis de los scripts JavaScript seleccionados.
-4. `scripts/smoke-test.js` comprueba los elementos esenciales de la página de entrada.
+1. `scripts/validate-artworks.js` validates the catalog JSON, fields, IDs, coordinates, and asset references.
+2. `scripts/release/provenance.mjs` checks the inventory, locations, hashes, and relationships between assets and their provenance. With `npm run build:release`, it also blocks the release of assets without current authorization for that use.
+3. `scripts/check-js-syntax.js` checks the syntax of selected JavaScript scripts.
+4. `scripts/smoke-test.js` checks the essential page entry points.
 
-Las pruebas de navegador están en `tests/e2e/`. Playwright configura Chromium de escritorio y un viewport móvil. Para añadir cobertura, reproduce una interacción de usuario observable y evita depender de detalles internos de renderizado que no representen el comportamiento esperado.
+Browser tests live in `tests/e2e/`. Playwright configures desktop Chromium and a mobile viewport. When adding coverage, exercise observable user behavior and avoid relying on rendering internals that do not represent expected behavior.
 
-## Límites y revisión manual
+## Limitations and Manual Review
 
-- El proyecto no simula todos los navegadores, GPU ni dispositivos físicos.
-- La emulación móvil verifica controles y dimensiones; no sustituye pruebas térmicas, de batería, audio o rendimiento en teléfonos reales.
-- Los resultados de benchmarks solo son comparables si se conservan equipo, navegador, calidad, resolución, alimentación, caché y protocolo.
-- Las comprobaciones de procedencia validan el manifiesto y sus evidencias registradas; no sustituyen el asesoramiento legal ni conceden derechos.
-- La suite automatizada no determina si la presentación artística, las cartelas y la iluminación son curatorialmente correctas.
+- The project does not emulate every browser, GPU, or physical device.
+- Mobile emulation checks controls and viewport dimensions; it does not replace thermal, battery, audio, or performance tests on real phones.
+- Benchmark results are comparable only when device, browser, quality, resolution, power state, cache, and protocol are consistent.
+- Provenance checks validate the manifest and its recorded evidence; they do not replace legal advice or grant rights.
+- Automated tests cannot determine whether the artistic presentation, labels, and lighting are curatorially correct.
 
-Para una aceptación visual o medición de rendimiento, consulta [las decisiones de ingeniería](18-engineering-decisions.md) y el [protocolo de benchmarks](../scripts/museum-benchmark/README.md).
+For visual acceptance or performance measurements, see [engineering decisions](18-engineering-decisions.md) and the [benchmark protocol](../scripts/museum-benchmark/README.md).

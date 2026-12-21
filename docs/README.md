@@ -1,24 +1,24 @@
-# Documentación
+# Documentation
 
-Este índice distingue la documentación de la aplicación vigente de los informes conservados de una edición anterior. Para resolver dudas de implementación, usa primero las guías actuales y el código de `museum/`.
+This index distinguishes current application documentation from reports retained from a previous edition. For implementation questions, start with the current guides and the code under `museum/`.
 
-## Guías vigentes
+## Current Guides
 
-| Documento                                                    | Contenido                                                                                  |
-| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------ |
-| [Decisiones de ingeniería](18-engineering-decisions.md)      | Arquitectura, decisiones técnicas, rendimiento y estado de validación de la visita actual. |
-| [Mantenimiento](17-maintenance-guide.md)                     | Estructura, datos, recursos, derechos y tareas habituales.                                 |
-| [Pruebas y validación](12-testing-and-validation.md)         | Comandos disponibles, cobertura automatizada y límites de las pruebas.                     |
-| [Visión curatorial](curatorial-vision.md)                    | Concepto del museo y organización interpretativa de la visita.                             |
-| [Documentación del código](code-documentation.md)            | Convenciones para documentar módulos y datos.                                              |
-| [Benchmark de visita](../scripts/museum-benchmark/README.md) | Procedimiento para mediciones de escritorio y dispositivos móviles.                        |
+| Document                                                 | Contents                                                                                     |
+| -------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| [Engineering decisions](18-engineering-decisions.md)     | Architecture, technical decisions, performance, and validation status for the current visit. |
+| [Maintenance](17-maintenance-guide.md)                   | Structure, data, assets, rights, and common maintenance tasks.                               |
+| [Testing and validation](12-testing-and-validation.md)   | Available commands, automated coverage, and testing limitations.                             |
+| [Curatorial vision](curatorial-vision.md)                | Museum concept and interpretive organization of the visit.                                   |
+| [Code documentation](code-documentation.md)              | Conventions for documenting modules and data.                                                |
+| [Visit benchmark](../scripts/museum-benchmark/README.md) | Procedure for desktop and mobile measurements.                                               |
 
-## Recursos de referencia
+## Reference Materials
 
-- `diagrams/`: diagramas de arquitectura e interacción. Algunos describen el prototipo anterior; comprueba el punto de entrada actual antes de usarlos como guía de implementación.
-- `tables/`, `figures/` y `benchmarks/`: métricas, resultados y material de apoyo. Las cifras dependen del equipo y del protocolo documentado.
-- `review/`: capturas de referencia de la visita.
+- `diagrams/`: architecture and interaction diagrams. Some describe the previous prototype; check the current entry point before using them as implementation guidance.
+- `tables/`, `figures/`, and `benchmarks/`: metrics, results, and supporting materials. Results depend on the device and documented protocol.
+- `review/`: reference images of the visit.
 
-## Informes de la edición anterior
+## Previous-Edition Reports
 
-Los capítulos `00`–`11` y `13`–`16` se redactaron para una edición anterior, principalmente la aplicación estática r128. Se conservan como registro histórico y material de investigación; algunas rutas, tecnologías, flujos y métricas ya no representan la aplicación actual. Para el estado vigente, consulta `README.md`, las guías actuales y el código bajo `museum/`.
+Chapters `00`–`11` and `13`–`16` were written for a previous edition, primarily the static r128 application. They are retained as a historical record and research material; some paths, technologies, workflows, and metrics no longer describe the current application. For current information, consult `README.md`, the current guides above, and the code under `museum/`.

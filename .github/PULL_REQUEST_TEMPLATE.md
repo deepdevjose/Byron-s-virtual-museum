@@ -1,21 +1,21 @@
-## Resumen
+## Summary
 
-<!-- Describe el problema y la solución propuesta. -->
+<!-- Describe the problem and proposed solution. -->
 
-## Comprobaciones
+## Checks
 
 - [ ] `npm run validate`
 - [ ] `npm run lint`
 - [ ] `npm run format`
 - [ ] `npm run build`
-- [ ] `npm run test:e2e` (si el cambio afecta a la experiencia)
+- [ ] `npm run test:e2e` (if the change affects the experience)
 
-## Recursos y documentación
+## Assets and Documentation
 
-- [ ] Actualicé la documentación relacionada.
-- [ ] Si añadí o cambié medios, actualicé `content/asset-provenance.json` y verifiqué sus permisos.
-- [ ] Incluí capturas cuando el cambio afecta a la interfaz.
+- [ ] I updated the relevant documentation.
+- [ ] If I added or changed media, I updated `content/asset-provenance.json` and verified its permissions.
+- [ ] I included screenshots when the change affects the interface.
 
-## Notas
+## Notes
 
-<!-- Añade riesgos, decisiones o tareas pendientes. -->
+<!-- Add risks, decisions, or outstanding work. -->

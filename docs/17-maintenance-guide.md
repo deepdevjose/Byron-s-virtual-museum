@@ -1,57 +1,57 @@
-# Guía de mantenimiento
+# Maintenance Guide
 
-Esta guía describe la aplicación vigente. El código ejecutado por Vite está bajo `museum/`; consulta [el índice de documentación](README.md) para distinguir estas referencias de los informes históricos.
+This guide describes the current application. Vite-served code lives under `museum/`; see the [documentation index](README.md) to distinguish these references from historical reports.
 
-## Flujo de trabajo local
+## Local Workflow
 
-Requiere Node.js 22.12 o posterior de la rama 22. Instala dependencias con `npm ci` y arranca el servidor de desarrollo:
+Requires Node.js 22.12 or later in the 22.x release line. Install dependencies with `npm ci` and start the development server:
 
 ```sh
 npm run dev
 ```
 
-Vite sirve la aplicación en <http://127.0.0.1:8000/>. Para comprobar la versión compilada:
+Vite serves the application at <http://127.0.0.1:8000/>. To inspect a compiled build:
 
 ```sh
 npm run build
 npm run preview -- --port 4173
 ```
 
-La compilación de revisión no comprueba el permiso para publicación pública. Antes de distribuirla, usa `npm run build:release`, que comprueba el manifiesto de procedencia y detiene la compilación si hay recursos no autorizados.
+The review build does not verify permission for public release. Before distributing it, run `npm run build:release`; this checks the provenance manifest and stops the build if assets lack authorization.
 
-## Mapa del código
+## Code Map
 
-| Ruta                            | Responsabilidad                                                     |
-| ------------------------------- | ------------------------------------------------------------------- |
-| `museum/main.tsx`               | Punto de entrada de la aplicación.                                  |
-| `museum/editorial/`             | Catálogo, portada, biografía e interfaz editorial.                  |
-| `museum/visit/`                 | Controles, movimiento, interacción y recorrido del visitante.       |
-| `museum/world/`                 | Edificio, distribución espacial, materiales, iluminación y objetos. |
-| `museum/diagnostics/`           | Diagnósticos gráficos y fixture de comparación.                     |
-| `src/data/artworks.json`        | Registros curatoriales y rutas de los medios.                       |
-| `src/assets/` y `public/`       | Recursos visuales, sonoros y otros recursos del sitio.              |
-| `content/asset-provenance.json` | Procedencia, permisos y relaciones de los recursos distribuidos.    |
-| `authoring/`                    | Scripts Python para generar y preparar recursos arquitectónicos.    |
-| `scripts/`                      | Validación, publicación y benchmarks.                               |
-| `tests/e2e/`                    | Pruebas automatizadas con Playwright.                               |
+| Path                            | Responsibility                                                     |
+| ------------------------------- | ------------------------------------------------------------------ |
+| `museum/main.tsx`               | Application entry point.                                           |
+| `museum/editorial/`             | Catalog, landing page, biography, and editorial interface.         |
+| `museum/visit/`                 | Visitor controls, movement, interactions, and guided tour.         |
+| `museum/world/`                 | Building, spatial layout, materials, lighting, and objects.        |
+| `museum/diagnostics/`           | Graphics diagnostics and rendering fixture.                        |
+| `src/data/artworks.json`        | Curatorial records and media paths.                                |
+| `src/assets/` and `public/`     | Visual, audio, and other site assets.                              |
+| `content/asset-provenance.json` | Provenance, permissions, and relationships for distributed assets. |
+| `authoring/`                    | Python scripts for generating and preparing architectural assets.  |
+| `scripts/`                      | Validation, release, and benchmark tools.                          |
+| `tests/e2e/`                    | Automated Playwright tests.                                        |
 
-`src/js/` y `src/css/` conservan código de la edición anterior; no son los módulos de entrada de la aplicación vigente. No los uses como referencia de comportamiento sin confirmar antes que el cambio realmente afecta a ese prototipo.
+`src/js/` and `src/css/` preserve code from the previous edition; they are not entry modules for the current application. Do not use them as behavior references without first confirming that a change actually affects that prototype.
 
-## Actualizar el catálogo y los medios
+## Updating the Catalog and Media
 
-1. Edita el registro correspondiente en `src/data/artworks.json`, preservando IDs estables y el esquema ya usado por las demás obras.
-2. Para cambiar la ubicación o colocación de una obra, revisa `museum/world/observations.ts` y `museum/world/groundPlan.ts`; los datos curatoriales y el diseño espacial cumplen funciones distintas.
-3. Mantén las rutas de imágenes y audio coherentes con los archivos existentes. Para los medios locales, actualiza el manifiesto `content/asset-provenance.json` con fuente, titularidad, licencia, usos permitidos, revisión y hash SHA-256 cuando corresponda.
-4. Ejecuta `npm run validate`. Esta comprobación detecta referencias rotas, hashes incorrectos, relaciones inconsistentes y datos de derechos incompletos.
-5. Si el cambio afecta una interacción, añade o ajusta una prueba en `tests/e2e/` y ejecuta `npm run test:e2e`.
+1. Edit the relevant record in `src/data/artworks.json`, preserving stable IDs and the schema used by other artworks.
+2. To change an artwork's position, review `museum/world/observations.ts` and `museum/world/groundPlan.ts`; curatorial data and spatial layout have separate responsibilities.
+3. Keep image and audio paths consistent with existing files. For local media, update `content/asset-provenance.json` with the source, rights holder, license, permitted uses, review information, and SHA-256 hash where applicable.
+4. Run `npm run validate`. It detects broken references, hash mismatches, inconsistent relationships, and incomplete rights data.
+5. If the change affects an interaction, add or update a test in `tests/e2e/` and run `npm run test:e2e`.
 
-No uses `npm run build` como autorización de publicación. La compilación abierta de revisión puede incluir medios con permisos pendientes; `npm run build:release` aplica el bloqueo correspondiente.
+Do not treat `npm run build` as authorization to publish. The review build may include assets with pending permissions; `npm run build:release` enforces the release check.
 
-## Crear o preparar arquitectura
+## Creating or Preparing Architecture
 
-Los scripts de `authoring/` generan y preparan el edificio y sus mapas de iluminación. Para reproducir el flujo se requieren Blender y las dependencias externas indicadas en los propios scripts y en [las decisiones de ingeniería](18-engineering-decisions.md). Revisa el resultado visualmente y valida la compilación antes de aceptar cambios en recursos generados.
+Scripts in `authoring/` generate and prepare the building and its light maps. Reproducing this workflow requires Blender and the external dependencies listed in the scripts and in [engineering decisions](18-engineering-decisions.md). Visually review the results and validate the build before accepting changes to generated assets.
 
-## Comprobaciones recomendadas
+## Recommended Checks
 
 ```sh
 npm run validate
@@ -62,4 +62,4 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-`npm test` reúne la validación, el lint y las pruebas E2E. `npm run format` verifica los documentos y scripts mantenidos explícitamente por el proyecto. Para mediciones de rendimiento, sigue el protocolo de [benchmarks](../scripts/museum-benchmark/README.md) y registra el equipo, navegador, perfil de calidad y condiciones de energía.
+`npm test` combines validation, linting, and E2E tests. `npm run format` checks the documents and scripts explicitly maintained by the project. For performance measurements, follow the [benchmark protocol](../scripts/museum-benchmark/README.md) and record the device, browser, quality profile, and power conditions.

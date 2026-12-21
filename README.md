@@ -1,93 +1,93 @@
-# Museo Virtual Byron Gálvez
+# Byron Gálvez Virtual Museum
 
-Museo virtual en español dedicado a la obra de Byron Gálvez. La experiencia combina una colección curada, una visita 3D libre y un recorrido guiado por el edificio, con controles adaptados a escritorio y dispositivos táctiles.
+A Spanish-language virtual museum dedicated to the work of Byron Gálvez. The experience combines a curated collection, free 3D exploration, and a guided tour through the building, with controls adapted for desktop and touch devices.
 
-> **Estado de publicación:** este repositorio contiene medios de la colección para desarrollo y evaluación. La publicación abierta está bloqueada hasta contar con autorización vigente para todos los recursos; consulta [NOTICE.md](NOTICE.md) y el [manifiesto de procedencia](content/asset-provenance.json).
+> **Publication status:** this repository contains collection media for development and evaluation. Public release is blocked until current authorization is available for every asset. See [NOTICE.md](NOTICE.md) and the [asset provenance manifest](content/asset-provenance.json).
 
-## Empezar
+## Getting Started
 
-### Requisitos
+### Requirements
 
-- Node.js 22.12 o posterior de la rama 22.
-- npm incluido con Node.js.
-- Chromium instalado por Playwright para ejecutar las pruebas de navegador.
+- Node.js 22.12 or later in the 22.x release line.
+- npm, included with Node.js.
+- Chromium installed through Playwright to run browser tests.
 
-### Desarrollo local
+### Local Development
 
 ```sh
 npm ci
 npm run dev
 ```
 
-Abre <http://127.0.0.1:8000/>. Si el puerto 8000 está ocupado, puedes elegir otro puerto: `npm run dev -- --port 8001`.
+Open <http://127.0.0.1:8000/>. If port 8000 is occupied, choose another port with `npm run dev -- --port 8001`.
 
-Para comprobar la versión compilada:
+To inspect a compiled build:
 
 ```sh
 npm run build
 npm run preview -- --port 4173
 ```
 
-Abre <http://127.0.0.1:4173/>. `npm run build` genera una compilación de revisión; no la publiques sin pasar antes la comprobación de derechos:
+Open <http://127.0.0.1:4173/>. `npm run build` creates a review build; do not publish it without first running the rights check:
 
 ```sh
 npm run build:release
 ```
 
-El paso de publicación termina con error si algún recurso carece de autorización vigente. Consulta [procedencia y derechos](content/asset-provenance.json) y el [aviso de derechos](NOTICE.md).
+The release command exits with an error if any asset lacks current authorization. See [asset provenance and rights](content/asset-provenance.json) and the [rights notice](NOTICE.md).
 
-## La visita
+## The Visit
 
-- **Exploración libre:** elige un personaje y recorre el museo. En escritorio, usa WASD para moverte, el ratón para mirar y Esc para liberar el puntero. En pantallas táctiles, usa el control de movimiento y arrastra para mirar.
-- **Interacción:** apunta a una obra u objeto cercano y pulsa E, haz clic o toca el punto central para abrir fichas y activar elementos interactivos.
-- **Recorrido guiado:** sigue los capítulos **Música**, **Abstracción**, **Mujeres** y **Luces**. El plano permite consultar las obras y desplazarse por el museo.
-- **Accesibilidad y diagnóstico:** desde los ajustes puedes cambiar el momento del día; la ayuda incluye preferencias de movimiento y diagnóstico gráfico.
+- **Free exploration:** choose a character and explore the museum. On desktop, use WASD to move, the mouse to look around, and Esc to release the pointer. On touch screens, use the movement control and drag to look around.
+- **Interactions:** aim at a nearby artwork or object and press E, click, or tap the center point to open artwork details and activate interactive objects.
+- **Guided tour:** follow the chapters **Music**, **Abstraction**, **Women**, and **Light**. Use the floor plan to browse artworks and move through the museum.
+- **Accessibility and diagnostics:** adjust the time of day in settings; navigation help includes motion preferences and graphics diagnostics.
 
-## Estructura del repositorio
+## Repository Structure
 
 ```text
 .
-├── .github/                 Automatización de CI y plantilla de pull request
-├── authoring/               Scripts Blender para crear y preparar recursos
-├── content/                 Manifiesto de procedencia y derechos
-├── docs/                    Guías técnicas, decisiones, diagramas e informes
+├── .github/                 CI automation and pull request template
+├── authoring/               Blender scripts for creating and preparing assets
+├── content/                 Asset provenance and rights manifest
+├── docs/                    Technical guides, decisions, diagrams, and reports
 ├── museum/
-│   ├── editorial/           Catálogo y experiencia editorial
-│   ├── visit/               Navegación, controles y visita interactiva
-│   ├── world/               Edificio, iluminación y objetos 3D
-│   └── diagnostics/         Diagnóstico y pruebas de renderizado
-├── public/                  Recursos servidos sin transformación por Vite
-├── scripts/                 Validación, publicación y benchmarks
+│   ├── editorial/           Catalog and editorial experience
+│   ├── visit/               Navigation, controls, and interactive visit
+│   ├── world/               Building, lighting, and 3D objects
+│   └── diagnostics/         Graphics diagnostics and rendering tests
+├── public/                  Assets served directly by Vite
+├── scripts/                 Validation, release, and benchmark tools
 ├── src/
-│   ├── data/                Catálogo de obras
-│   ├── assets/              Medios y recursos de la colección
-│   └── js/, css/            Prototipo de la edición anterior
-└── tests/e2e/               Pruebas de navegador con Playwright
+│   ├── data/                Artwork catalog
+│   ├── assets/              Collection media and assets
+│   └── js/, css/            Previous-edition prototype
+└── tests/e2e/               Playwright browser tests
 ```
 
-La aplicación vigente se inicia en `museum/main.tsx`; el catálogo se mantiene en `src/data/artworks.json`. Los archivos heredados de `src/js/` y `src/css/` no son el punto de entrada de la aplicación actual. Consulta el [índice de documentación](docs/README.md) antes de usar los documentos de la edición anterior como referencia técnica.
+The current application starts at `museum/main.tsx`; the catalog is maintained in `src/data/artworks.json`. The legacy files under `src/js/` and `src/css/` are not entry points for the current application. See the [documentation index](docs/README.md) before using previous-edition documents as implementation references.
 
-## Comprobaciones
+## Checks
 
 ```sh
-npm run validate       # Catálogo, derechos, sintaxis y entrada estática
+npm run validate       # Catalog, rights, syntax, and static entry point
 npm run lint           # ESLint
-npm run format         # Comprueba el formato de los archivos mantenidos
-npm run build          # TypeScript y compilación de revisión
+npm run format         # Check formatting of maintained files
+npm run build          # TypeScript and review build
 npx playwright install chromium
-npm run test:e2e       # Pruebas en Chromium de escritorio y móvil
-npm test               # validate, lint y test:e2e
+npm run test:e2e       # Desktop and mobile Chromium tests
+npm test               # validate, lint, and test:e2e
 ```
 
-Las pruebas E2E construyen la aplicación y la sirven en una subruta local. Si el puerto 8180 ya está en uso, selecciona otro con `PLAYWRIGHT_PORT=8765 npm run test:e2e`. Los benchmarks de hardware y la prueba térmica en teléfono están documentados en [scripts/museum-benchmark/README.md](scripts/museum-benchmark/README.md).
+E2E tests build the application and serve it under a local subpath. If port 8180 is already in use, choose another with `PLAYWRIGHT_PORT=8765 npm run test:e2e`. Hardware benchmarks and the mobile thermal test are documented in [scripts/museum-benchmark/README.md](scripts/museum-benchmark/README.md).
 
-## Documentación y contribuciones
+## Documentation and Contributions
 
-- [Índice de documentación](docs/README.md)
-- [Guía para colaborar](CONTRIBUTING.md)
-- [Decisiones de ingeniería y arquitectura](docs/18-engineering-decisions.md)
-- [Guía de mantenimiento](docs/17-maintenance-guide.md)
-- [Pruebas y validación](docs/12-testing-and-validation.md)
-- [Visión curatorial](docs/curatorial-vision.md)
+- [Documentation index](docs/README.md)
+- [Contribution guide](CONTRIBUTING.md)
+- [Engineering and architecture decisions](docs/18-engineering-decisions.md)
+- [Maintenance guide](docs/17-maintenance-guide.md)
+- [Testing and validation](docs/12-testing-and-validation.md)
+- [Curatorial vision](docs/curatorial-vision.md)
 
-La obra artística y los recursos culturales no forman parte de la licencia MIT del software. Consulta [LICENSE](LICENSE) y [NOTICE.md](NOTICE.md) antes de reutilizar código o medios.
+The artworks and cultural assets are not covered by the software's MIT license. Consult [LICENSE](LICENSE) and [NOTICE.md](NOTICE.md) before reusing code or media.

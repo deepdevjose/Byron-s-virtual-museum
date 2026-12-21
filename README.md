@@ -1,6 +1,6 @@
 # Museo Virtual Byron Gálvez
 
-Visita en español dedicada a la pintura de Byron Gálvez. La portada presenta _Velitas_ y da acceso al catálogo de 29 fichas, a la exploración libre y al recorrido guiado. La plaza da paso a una planta baja con un patio central bajo el tragaluz y seis salas a su alrededor. Desde el plano se puede saltar a cada sala y consultar sus obras.
+Visita en español dedicada a la pintura de Byron Gálvez. La portada da acceso al catálogo de 29 fichas, a la exploración libre y al recorrido guiado. La plaza da paso a una planta baja con un patio central bajo el tragaluz y un pasillo continuo con cuatro capítulos. El muro interior de 5,025 m sigue el perímetro sin cerrar los extremos del pasillo. El montaje reúne 48 obras en el pasillo y el retrato de Byron en el patio. El catálogo conserva sus 29 fichas, incluidas cinco lecturas alternativas de imágenes compartidas. Desde el plano se puede saltar a cada capítulo y consultar sus obras.
 
 ## Abrir la vista previa local
 
@@ -24,17 +24,25 @@ La calidad automática ajusta la resolución durante la visita. Para revisar el 
 
 ## Durante la visita
 
-- Caminar con WASD, mantener Mayús para correr y arrastrar para mirar. Las flechas permiten avanzar, retroceder y girar. Un doble clic captura el puntero y Escape lo libera. El balanceo de los pasos respeta la preferencia de movimiento reducido.
+- En la visita libre eliges personaje. La primera vez puedes activar el sonido y practicar los controles. En el ordenador, un clic en la vista fija el ratón y Esc lo libera. Camina con WASD y mantén Mayús para correr. En una pantalla táctil, usa el círculo para caminar, arrastra para mirar y toca para interactuar con el punto central.
+- Acércate y apunta al objeto que quieras usar. Haz clic o pulsa E para pasar un lienzo, llamar al ascensor, leer la biografía, probar una bebida o acariciar a un animal del jardín. Las manos acompañan la zancada y el gesto se completa antes de aceptar otro movimiento.
 - En móvil, usar el círculo para caminar y arrastrar en el espacio libre para mirar.
+- La puerta de vidrio del acceso principal se abre al acercarse desde la plaza o el vestíbulo.
+- En la primera visita puedes activar el sonido o continuar en silencio. La música sale de las bocinas y se oye desde la plaza cuando se abre la puerta de acceso. Se oyen los pasos según el suelo, la fuente al acercarte y la campanilla del ascensor. En el jardín, de día se ven y se oyen aves. De noche se oyen insectos y aparecen luciérnagas junto a las jardineras. Puedes silenciar la visita en cualquier momento.
 - En el patio del olivo, acercarse al **Caballete de Byron** para hojear cuatro lienzos fotográficos. Las flechas del teclado y los botones pasan la fotografía. **Sobre Byron** abre la semblanza y **Dejar el caballete** o Escape devuelve al punto de partida. También se llega desde el plano.
 - Acercarse a una banca y elegir **Sentarse en la banca**. Se puede mirar alrededor y abrir las fichas de las obras desde el asiento. **Levantarse de la banca** devuelve al pasillo.
-- Las cartelas junto a las seis puertas muestran las obras de cada sala. La inscripción del patio permite mirar el tragaluz.
-- En **Escultura y volumen**, pulsar la botonera o **Llamar al ascensor**. La cabina abre, recoge al visitante y lo deja en el archivo fotográfico. La botonera de la planta alta permite bajar. El plano también da acceso a ambos pisos.
+- Desde la entrada, el olivo queda a la izquierda y las tres esculturas en el patio. El recorrido comienza a la derecha y sigue la línea de latón por **Música**, **Abstracción**, **Mujeres** y **Luces**. Las cartelas del muro bajo abren las fichas de cada capítulo. En el patio, el retrato de Byron cuelga bajo su firma de aluminio. Desde el plano se puede ir directamente al retrato.
+- La iluminación del pasillo cambia de ámbar en **Música** a blanco marfil en **Abstracción**, rosa suave en **Mujeres** y blanco frío en **Luces**. Los focos se intensifican al anochecer. Los tonos se reflejan en las paredes, el techo y el piso y se conserva el color original de las obras.
+- En **Mujeres**, detrás del muro de la firma, pulsar la botonera o **Llamar al ascensor**. La cabina abre, recoge al visitante y lo deja en el archivo fotográfico. La botonera de la planta alta permite bajar. El plano también da acceso a ambos pisos.
 - Desde el vestíbulo, mirar hacia la plaza para ver el _Mosaico Homenaje a la Mujer_ y el jardín de esculturas.
-- En **Ajustes → Momento del día** se puede elegir Día, Tarde, Noche o el ciclo automático de seis minutos. El navegador recuerda la elección.
-- Seleccionar una pintura para abrir su ficha. El plano también permite elegir una sala o consultar sus obras con teclado.
+- En **Ajustes → Momento del día** se puede elegir Día, Tarde, Noche o el ciclo automático de 18 minutos. El navegador recuerda la elección.
+- Las 23 obras del muro bajo permiten abrir la ficha y elegir **Ver animación**. Frente a ellas hay 25 pinturas para contemplar. Los puntos salmón del plano señalan las obras con ficha y los marfil, las de contemplación.
 - El recorrido guiado se puede pausar, avanzar o volver a empezar. El ajuste de movimiento reducido inicia la visita guiada en pausa.
 - En **Ayuda de navegación → Diagnóstico gráfico** se puede ver el backend, consultar el perfil y descargar el informe de la visita.
+
+## Pinturas de la colección oficial
+
+Las [imágenes del sitio de Byron Gálvez](https://www.byrongalvez.com/en/work/) se sirven desde `public/museum/obras/`. Los códigos BG identifican los archivos de origen. El montaje de `museum/world/observations.ts` asigna una sala y una diagonal en metros a cada imagen y conserva sus proporciones. El inventario de procedencia registra el origen y el uso autorizado para desarrollo y presentación a afiliados. La publicación abierta sigue pendiente de autorización.
 
 ## Desarrollo y validación
 

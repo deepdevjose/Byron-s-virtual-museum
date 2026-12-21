@@ -65,7 +65,11 @@ export function limestone() {
                         6 * aggregate(u, v) +
                         7 * (random() - 0.5) -
                         13 * Math.max(0, beds - 0.35);
-                    pixels.data.set([221 + d, 209 + d, 191 + d, 255], (y * 512 + x) * 4);
+                    const offset = (y * 512 + x) * 4;
+                    pixels.data[offset] = 221 + d;
+                    pixels.data[offset + 1] = 209 + d;
+                    pixels.data[offset + 2] = 191 + d;
+                    pixels.data[offset + 3] = 255;
                 }
             ctx.putImageData(pixels, 0, 0);
             for (let i = 0; i < 4900; i++) {
@@ -81,7 +85,7 @@ export function limestone() {
     );
 }
 
-export function timber() {
+export function timber(joined = true) {
     const random = seeded(711),
         knot = noiseField(3, 3, random),
         longGrain = noiseField(5, 110, random);
@@ -95,10 +99,14 @@ export function timber() {
                         n = knot(u, v);
                     const grain = longGrain(u, v + 0.033 * n);
                     const d = 12 * n + 16 * grain + 4 * (random() - 0.5);
-                    pixels.data.set([166 + d, 118 + d * 0.84, 76 + d * 0.64, 255], (y * 512 + x) * 4);
+                    const offset = (y * 512 + x) * 4;
+                    pixels.data[offset] = 166 + d;
+                    pixels.data[offset + 1] = 118 + d * 0.84;
+                    pixels.data[offset + 2] = 76 + d * 0.64;
+                    pixels.data[offset + 3] = 255;
                 }
             ctx.putImageData(pixels, 0, 0);
-            for (let i = 0; i < 8; i++) {
+            for (let i = 0; joined && i < 8; i++) {
                 ctx.fillStyle = 'rgba(60,41,25,.56)';
                 ctx.fillRect(0, 32 * i, 512, 1.1);
                 ctx.fillStyle = 'rgba(248,200,145,.31)';
@@ -129,7 +137,11 @@ export function bark() {
                         36 * Math.max(0, (-groove - 0.21) * 1.6) +
                         15 * scales(u + 0.025 * d, v) +
                         8 * (random() - 0.5);
-                    pixels.data.set([128 + relief, 111 + relief * 0.92, 88 + relief * 0.84, 255], (y * 384 + x) * 4);
+                    const offset = (y * 384 + x) * 4;
+                    pixels.data[offset] = 128 + relief;
+                    pixels.data[offset + 1] = 111 + relief * 0.92;
+                    pixels.data[offset + 2] = 88 + relief * 0.84;
+                    pixels.data[offset + 3] = 255;
                 }
             ctx.putImageData(pixels, 0, 0);
         }),

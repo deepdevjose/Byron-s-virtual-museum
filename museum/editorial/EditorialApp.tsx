@@ -80,8 +80,8 @@ function Home({ onVisit, onTour, onSelect, onCredits }: { onVisit: () => void; o
     <footer className="ed-home-foot">
       <button className="ed-text-link ed-credits-link" onClick={onCredits}>Créditos</button>
       <div className="ed-art-caption">
-        <button className="ed-caption-name" aria-label={'Ver ficha de ' + work.title} onClick={() => onSelect(work)}>
-          <span>Obra en portada</span><em>{work.title}</em>
+        <button className="ed-caption-name" aria-label={'Ver ficha de ' + work.label} onClick={() => onSelect(work)}>
+          <span>Obra en portada</span><em>{work.room}</em>
         </button>
         <div className="ed-folio">
           <button aria-label="Obra anterior en portada" type="button" onClick={() => step(-1)}><Arrow direction="left" /></button>
@@ -112,11 +112,11 @@ function Tour({ onStart }: { onStart: () => void }) {
   return <main id="ed-main" className="ed-secondary ed-split ed-tour">
     <figure className="ed-tour-picture"><img src={assetUrl(artworkById.get('byron-galvez')!.image)} alt="Byron Gálvez" /></figure>
     <div className="ed-prose"><p className="ed-small">Visita guiada</p><h1>Recorrido<br />curatorial</h1>
-      <p className="ed-lede">Seis salas alrededor del patio del olivo.</p>
+      <p className="ed-lede">Un pasillo rodea el patio del olivo. La historia empieza a la derecha y vuelve al patio por la izquierda.</p>
       <ol className="ed-stops">
-        <li><strong>Desde la plaza</strong><span>La fachada, el vestíbulo y la luz del patio</span></li>
-        <li><strong>Planta baja</strong><span>Abstracción y materia · La figura humana · Luz y movimiento</span></li>
-        <li><strong>Del volumen al legado</strong><span>Escultura y volumen · Arte público · Legado</span></li>
+        <li><strong>Desde la plaza</strong><span>El caballete de Byron y las tres esculturas del patio</span></li>
+        <li><strong>Música y Abstracción</strong><span>Del ritmo de los instrumentos a las formas del color</span></li>
+        <li><strong>Mujeres y Luces</strong><span>Del gesto de una mujer al resplandor de una vela</span></li>
       </ol>
       <button className="ed-btn ed-btn--ivory" onClick={onStart}><PlayIcon /> Comenzar recorrido</button></div>
   </main>;
@@ -133,7 +133,7 @@ function Collection({ onSelect }: { onSelect: (work: Artwork) => void }) {
     <p className="ed-count" aria-live="polite">{results.length} {results.length === 1 ? 'ficha' : 'fichas'}</p>
     <div className="ed-grid">{results.map((work, i) => <button key={work.id} className="ed-work" onClick={() => onSelect(work)}>
       <span className="ed-work-image"><img src={assetUrl(work.image)} alt="" loading={i >= 3 ? 'lazy' : 'eager'} /></span>
-      <span className="ed-work-title">{work.title}</span><span className="ed-work-room">{work.room}</span></button>)}</div>
+      <span className="ed-work-title">{work.label}</span><span className="ed-work-room">{work.room}</span></button>)}</div>
   </main>;
 }
 
@@ -156,12 +156,12 @@ function Detail({ work, onClose }: { work: Artwork; onClose: () => void }) {
   const [mediaFailed, setMediaFailed] = useState(false);
   return <Dialog titleId="ed-detail-title" onClose={onClose}>
     <div className="ed-detail">
-      <div tabIndex={view === 'zoom' ? 0 : undefined} aria-label={view === 'zoom' ? 'Imagen ampliada de ' + work.title : undefined} role={view === 'zoom' ? 'region' : undefined} className={'ed-detail-image' + (view === 'zoom' ? ' ed-detail-image--zoom' : '')}>
+      <div tabIndex={view === 'zoom' ? 0 : undefined} aria-label={view === 'zoom' ? 'Imagen ampliada de ' + work.label : undefined} role={view === 'zoom' ? 'region' : undefined} className={'ed-detail-image' + (view === 'zoom' ? ' ed-detail-image--zoom' : '')}>
         {view === 'video' && work.video && !mediaFailed ? <video src={assetUrl(work.video)} controls playsInline autoPlay onError={() => setMediaFailed(true)} /> :
-          <img src={assetUrl(work.image)} alt={work.title + ', ' + work.artist} />}
+          <img src={assetUrl(work.image)} alt={work.description} />}
       </div>
       <div className="ed-detail-copy">
-        <p className="ed-small">{work.room}</p><h2 id="ed-detail-title">{work.title}</h2>
+        <p className="ed-small">{work.room}</p><h2 id="ed-detail-title">{work.label}</h2>
         <p className="ed-artist-line">{work.artist}</p><p className="ed-technique">{work.technique}</p>
         <p className="ed-curatorial">{work.curatorialText}</p>
         <details><summary>Lectura formal</summary><p>{work.formalReading}</p></details>
@@ -171,7 +171,7 @@ function Detail({ work, onClose }: { work: Artwork; onClose: () => void }) {
           {work.video && <button type="button" className="ed-btn ed-btn--glass" aria-pressed={view === 'video'} onClick={() => { setMediaFailed(false); setView(view === 'video' ? 'image' : 'video'); }}>{view === 'video' ? 'Volver a la imagen' : 'Ver animación'}</button>}
         </div>
         {mediaFailed && view === 'video' && <p role="status">La animación no está disponible. Puedes seguir viendo la imagen.</p>}
-        {work.audio && <audio aria-label={'Audio de ' + work.title} controls preload="none" src={assetUrl(work.audio)} />}
+        {work.audio && <audio aria-label={'Audio de ' + work.label} controls preload="none" src={assetUrl(work.audio)} />}
       </div>
     </div>
   </Dialog>;
@@ -232,6 +232,7 @@ export default function EditorialApp() {
     {work && <Detail key={work.id} work={work} onClose={() => setWork(null)} />}
     {credits && <Dialog titleId="ed-credits-title" compact onClose={() => setCredits(false)}>
       <div className="ed-prose ed-credits"><MuseumMark /><h2 id="ed-credits-title">Créditos</h2>
+        <p>Modelos de visitantes, gatos y perros por <a href="https://vinish.dev/free-3d-models/" target="_blank" rel="noreferrer">vinish.dev</a>, bajo <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a>. Adaptación para la vista en primera persona y la interacción del museo.</p>
         <dl><dt>Obra artística</dt><dd>Byron Gálvez</dd><dt>Dirección tecnológica, investigación y desarrollo 3D</dt><dd className="ed-credit-author"><img src={assetUrl('./src/assets/credits/jose.png')} alt="" width="54" height="54" /><span>José Manuel Cortés Cerón<br /><a className="ed-text-link" href="https://josepo-s-portfolio.pages.dev/" target="_blank" rel="noreferrer">Portfolio</a> · <a className="ed-text-link" href="https://www.instagram.com/deepdevjose" target="_blank" rel="noreferrer">@deepdevjose</a></span></dd></dl>
         <p>Las obras, las imágenes y los materiales audiovisuales pertenecen a sus respectivos titulares.</p>
       </div>

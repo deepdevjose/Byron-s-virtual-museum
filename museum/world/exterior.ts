@@ -8,6 +8,7 @@ import {
     ExtrudeGeometry,
     Float32BufferAttribute,
     Group,
+    MathUtils,
     Material,
     Matrix4,
     Mesh,
@@ -173,6 +174,8 @@ function curvedEntrance(bank: Masonry, group: Group, stone: CanvasTexture, signa
     light.bumpScale = 0.008;
     const downlight = lamp('Focos empotrados', '#ffd9a1', 0.85, 4);
     const dark = mineral('Juntas rehundidas', '#aaa191', stone);
+    // The narrow joints sit against the masonry. Their shadows alias on the wall at a distance.
+    dark.userData.castShadow = false;
     const bronze = mineral('Carpintería bronce', '#514d40');
     bronze.roughness = 0.48;
     bronze.metalness = 0.38;
@@ -181,8 +184,8 @@ function curvedEntrance(bank: Masonry, group: Group, stone: CanvasTexture, signa
         ...arc(rx, rz, -radius, radius),
         ...arc(ix, iz, radius, -radius),
     ];
-    bank.add(oak, wedge(ring(10.85, 11.43, 8.08, 5.85), foyerHeight + 0.01, foyerHeight + 0.08));
-    bank.add(warm, wedge(ring(10.85, 11.43, 8.08, 5.85), foyerHeight + 0.08, foyerHeight + 0.76));
+    bank.add(oak, wedge(ring(10.85, 11.43, 8.08, 5.85), foyerHeight + 0.01, foyerHeight + 0.09));
+    bank.add(warm, wedge(ring(10.84, 11.42, 8.09, 5.86), foyerHeight + 0.075, foyerHeight + 0.76));
     bank.add(light, wedge(ring(10.88, 11.46, 8.05, 5.82), foyerHeight + 0.74, foyerHeight + 0.79));
     for (let i = -10; i <= 10; i++) {
         const a = i * 0.125;
@@ -230,7 +233,7 @@ function curvedEntrance(bank: Masonry, group: Group, stone: CanvasTexture, signa
             bank.bar(dark, new Vector3(x, y - 0.007, z), new Vector3(x, y + 0.007, z), r + 0.005, r + 0.005, 32);
         }
     }
-    // Slightly faceted, full-height screen with a permanent double doorway.
+    // Slightly faceted, full-height screen with a clear opening for the sliding doors.
     const glass = new MeshPhysicalMaterial({
         name: 'Vidrio de bajo contenido en hierro',
         color: '#adc0ba',
@@ -296,6 +299,8 @@ function curvedEntrance(bank: Masonry, group: Group, stone: CanvasTexture, signa
     }
     // Twin lateral volumes follow the same radius vocabulary as the atrium.
     const wingZ = (x: number) => 6.5 + 1.45 * Math.sin((x - 6.3) * 0.24);
+    const wingInnerEdge = entranceBays.at(-1)! + 0.008;
+    const wingOuterEdge = 21.66;
     const pavingLevel = -0.75;
     const wingBase = pavingLevel - 0.05;
     const wingTop = galleryHeight + 0.535;
@@ -310,11 +315,15 @@ function curvedEntrance(bank: Masonry, group: Group, stone: CanvasTexture, signa
             const height = wingTop - (y / 127) * wingHeight;
             const spread = 0.22 + Math.max(0, height + 0.45) * 0.46;
             for (let x = 0; x < 384; x++) {
-                const offset = 5.85 + (x / 383) * 15.81;
+                const offset = wingInnerEdge + (x / 383) * (wingOuterEdge - wingInnerEdge);
                 let light = 0;
                 for (const spot of [8.7, 12.1, 15.7, 19.5]) light += Math.exp(-1.4 * ((offset - spot) / spread) ** 2);
                 const v = Math.round(255 * Math.min(1, light / (1 + 0.33 * Math.max(0, height)) ** 1.9));
-                pixels.data.set([v, v, v, 255], (y * 384 + x) * 4);
+                const pixel = (y * 384 + x) * 4;
+                pixels.data[pixel] = v;
+                pixels.data[pixel + 1] = v;
+                pixels.data[pixel + 2] = v;
+                pixels.data[pixel + 3] = 255;
             }
         }
         ctx.putImageData(pixels, 0, 0);
@@ -326,7 +335,7 @@ function curvedEntrance(bank: Masonry, group: Group, stone: CanvasTexture, signa
     for (const sign of [-1, 1]) {
         const wing: Point[] = [];
         for (let i = 0; i <= 17; i++) {
-            const x = 5.85 + i * 0.93;
+            const x = MathUtils.lerp(wingInnerEdge, wingOuterEdge, i / 17);
             wing.push([sign * x, wingZ(x)]);
         }
         // The inhabited galleries extend behind this frontage. Preserve the
@@ -336,13 +345,13 @@ function curvedEntrance(bank: Masonry, group: Group, stone: CanvasTexture, signa
             ...front(offset),
             [sign * 21.65, -1.6],
             [sign * 8.15, -1.6],
-            ...arc(8.15, 8.15, Math.PI / 2, Math.asin(5.85 / 8.15), 16).map(([x, z]): Point => [sign * x, z]),
+            ...arc(8.15, 8.15, Math.PI / 2, Math.asin(wingInnerEdge / 8.15), 16).map(([x, z]): Point => [sign * x, z]),
         ];
         const face = wedge([...front(0), ...front(-0.48).reverse()], wingBase, wingTop);
         const positions = face.getAttribute('position');
         const uv1 = new Float32Array(positions.count * 2);
         for (let i = 0; i < positions.count; i++) {
-            uv1[i * 2] = (Math.abs(positions.getX(i)) - 5.85) / 15.81;
+            uv1[i * 2] = (Math.abs(positions.getX(i)) - wingInnerEdge) / (wingOuterEdge - wingInnerEdge);
             uv1[i * 2 + 1] = (positions.getY(i) - wingBase) / wingHeight;
         }
         face.setAttribute('uv1', new Float32BufferAttribute(uv1, 2));
@@ -352,8 +361,8 @@ function curvedEntrance(bank: Masonry, group: Group, stone: CanvasTexture, signa
             wedge(
                 [
                     [sign * 21.65, -1.6],
-                    [sign * 21.65, wingZ(21.65)],
-                    [sign * 21.17, wingZ(21.17)],
+                    [sign * 21.65, wingZ(21.65) - 0.24],
+                    [sign * 21.17, wingZ(21.17) - 0.24],
                     [sign * 21.17, -1.6],
                 ],
                 wingBase,
@@ -425,6 +434,7 @@ function gardenReflection(glazing: BufferGeometry) {
                 }`,
             fragmentShader: `uniform sampler2D tDiffuse; uniform float amount; varying vec4 projected; varying vec3 point, facing;
                 void main() {
+                    if (amount <= 0.) discard;
                     vec2 uv = projected.xy / projected.w;
                     vec3 n = normalize(facing);
                     uv.x -= n.x * .17;
@@ -462,6 +472,8 @@ function gardenReflection(glazing: BufferGeometry) {
 
 function forecourt(bank: Masonry, stone: CanvasTexture) {
     const fill = mineral('Terreno ajardinado', '#777258', stone);
+    const terrain = fill.clone();
+    terrain.userData.castShadow = false;
     const edge = mineral('Cantos de escalinata', '#efe4d1', stone);
     const treadLight = lamp('Líneas de luz bajo huella', '#ffcf83', 0.36, 2.7);
     const brass = mineral('Bisel de las balizas', '#5e4933');
@@ -503,7 +515,7 @@ function forecourt(bank: Masonry, stone: CanvasTexture) {
     };
     const pavingStart = 17,
         pavingEnd = rearWalkStart;
-    bank.box(fill, 0, -0.91, 10 + gardenExtension / 2, 180, 0.3, 160 + gardenExtension);
+    bank.box(terrain, 0, -0.93, 10 + gardenExtension / 2, 180, 0.3, 160 + gardenExtension);
     bank.box(pave, 0, -0.812, (pavingStart + pavingEnd) / 2, 19.6, 0.124, pavingEnd - pavingStart);
     const rearEnd = walkEndZ + 0.2;
     bank.box(pave, 0, -0.812, (rearWalkStart + rearEnd) / 2, 39.1, 0.124, rearEnd - rearWalkStart);
@@ -519,7 +531,9 @@ function forecourt(bank: Masonry, stone: CanvasTexture) {
         );
     }
     for (const side of [-1, 1]) bank.box(pave, side * 12.4, -0.812, 19.5, 5.2, 0.124, 5);
-    bank.box(pave, 0, -0.086, 8.74, 15.7, 0.17, 4.59);
+    // The landing ends at the ramp and stair joint, flush with their first edge.
+    const landingBack = 6.445;
+    bank.box(pave, 0, -0.085, (landingBack + 11) / 2, 15.7, 0.17, 11 - landingBack);
     // Reversed PlaneGeometry UVs would make the running bond appear to slide on the incline.
     const ramp = new PlaneGeometry(4.5, Math.hypot(6, 0.75));
     ramp.rotateX(-Math.PI / 2 + Math.atan2(0.75, 6)).translate(0, -0.375, 14);
@@ -537,7 +551,7 @@ function forecourt(bank: Masonry, stone: CanvasTexture) {
             const height = (6 - i) * 0.125;
             const z = 11.5 + i;
             bank.box(deep, side * 5.05, -0.75 + (height - 0.048) / 2, z, 5.6, height - 0.048, 0.994);
-            bank.box(pave, side * 5.05, -0.75 + height - 0.024, z + 0.014, 5.6, 0.048, 1.026);
+            bank.box(pave, side * 5.05, -0.75 + height - 0.024, z + 0.014, 5.6, 0.048, 1.028);
             bank.box(treadLight, side * 5.05, -0.75 + height - 0.057, z + 0.501, 5.18, 0.013, 0.012);
         }
         for (const z of [12.12, 15.1]) {
@@ -662,7 +676,8 @@ function leafCard(center: Vector3, width: number, angle: number, pitch: number, 
     return card;
 }
 
-function grove(bank: Masonry, earth: MeshStandardMaterial, leaves: MeshStandardMaterial) {
+function grove(group: Group, earth: MeshStandardMaterial, leaves: MeshStandardMaterial) {
+    const bank = new Masonry();
     const random = seeded(24194);
     const source = new Vector3(),
         toLamp = new Vector3(),
@@ -829,6 +844,7 @@ function grove(bank: Masonry, earth: MeshStandardMaterial, leaves: MeshStandardM
                 }
             }
         }
+        bank.finish(group);
     };
     trunk(-10.2, -0.24, 16, 7.7, 4.6);
     trunk(11.8, -0.47, 21.8, 8.7, 5.3);
@@ -1017,12 +1033,12 @@ export function buildExterior(signature: HTMLImageElement): Group {
     const stone = limestone();
     curvedEntrance(bank, group, stone, signature);
     forecourt(bank, stone);
+    plantedBorders(bank);
+    bank.finish(group);
     const trunks = mineral('Corteza de fresnos', '#e1d9cc', bark());
     trunks.bumpMap = trunks.map;
     trunks.bumpScale = 0.032;
-    grove(bank, trunks, bayLeaves());
-    plantedBorders(bank);
-    bank.finish(group);
+    grove(group, trunks, bayLeaves());
     columnContactShadows(group);
     return group;
 }

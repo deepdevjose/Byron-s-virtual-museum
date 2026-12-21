@@ -46,9 +46,241 @@
       "attributionText": "Producción 3D del Museo Virtual Byron Gálvez.",
       "reviewedBy": null,
       "reviewedAt": null
+    },
+    "official-collection": {
+      "creator": "Byron Gálvez",
+      "rightsHolder": null,
+      "acquiredAt": "2026-12-19",
+      "licenseIdOrTerms": "Autorización para el desarrollo del proyecto y su presentación a afiliados. Carta formal pendiente.",
+      "evidenceRef": "Mensaje de Eva del 16 de diciembre de 2026 aportado por el responsable del proyecto.",
+      "permittedUses": [
+        "development",
+        "affiliate-presentation"
+      ],
+      "restrictions": [
+        "Queda pendiente la autorización para la publicación abierta en la web."
+      ],
+      "validUntil": null,
+      "attributionText": "Byron Gálvez · Colección del sitio oficial · https://www.byrongalvez.com/en/work/",
+      "reviewedBy": null,
+      "reviewedAt": null
     }
   },
   "assets": [
+    {
+      "assetId": "audio-visit-purr",
+      "kind": "audio",
+      "artworkIds": [],
+      "pathOrDeliveryUrl": "src/assets/audio/visit/purr.mp3",
+      "sourceUri": "https://commons.wikimedia.org/wiki/File:Purring_cat.oga",
+      "rightsProfile": "authored",
+      "creator": "Mysid",
+      "rightsHolder": "Mysid",
+      "licenseIdOrTerms": "Public Domain dedication by the author",
+      "evidenceRef": "https://commons.wikimedia.org/wiki/File:Purring_cat.oga",
+      "attributionText": "Mysid · Public Domain dedication by the author · https://commons.wikimedia.org/wiki/File:Purring_cat.oga",
+      "permittedUses": [
+        "web-publication",
+        "derivatives"
+      ],
+      "restrictions": [],
+      "reviewedBy": "Codex",
+      "reviewedAt": "2026-12-18",
+      "status": "approved",
+      "transform": "Extracto de 0,65 a 2,23 s, filtrado, fundidos y MP3 mono.",
+      "sha256": "84523205af345db7697a97fc46e563bdca2bb57c4fcdceed57a00ab87407227a"
+    },
+    {
+      "assetId": "audio-visit-bark",
+      "kind": "audio",
+      "artworkIds": [],
+      "pathOrDeliveryUrl": "src/assets/audio/visit/bark.mp3",
+      "sourceUri": "https://freesound.org/people/kwahmah_02/sounds/277058/",
+      "rightsProfile": "authored",
+      "creator": "kwahmah_02",
+      "rightsHolder": "kwahmah_02",
+      "licenseIdOrTerms": "CC0-1.0",
+      "evidenceRef": "https://freesound.org/people/kwahmah_02/sounds/277058/",
+      "attributionText": "kwahmah_02 · CC0-1.0 · https://freesound.org/people/kwahmah_02/sounds/277058/",
+      "permittedUses": [
+        "web-publication",
+        "derivatives"
+      ],
+      "restrictions": [],
+      "reviewedBy": "Codex",
+      "reviewedAt": "2026-12-18",
+      "status": "approved",
+      "transform": "Filtrado, fundido de salida y MP3 mono a partir de la preescucha pública.",
+      "sha256": "1825004f02b81ddabb8542fc49a6fa4aa1d6edfe997760ca3eaf6dbf62dfb0c6"
+    },
+    {
+      "assetId": "model-vinish-dachshund",
+      "kind": "model",
+      "artworkIds": [],
+      "pathOrDeliveryUrl": "src/3d/dachshund.glb",
+      "sourceUri": "https://vinish.dev/free-3d-models/dogs#dachshund",
+      "rightsProfile": "authored",
+      "creator": "vinish.dev",
+      "rightsHolder": "vinish.dev",
+      "licenseIdOrTerms": "CC BY 4.0",
+      "evidenceRef": "https://vinish.dev/free-3d-models/dogs",
+      "attributionText": "\"Dachshund\" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0",
+      "permittedUses": [
+        "web-publication",
+        "derivatives"
+      ],
+      "restrictions": [
+        "Atribuir la autoría y señalar los cambios conforme a CC BY 4.0."
+      ],
+      "reviewedBy": "Codex",
+      "reviewedAt": "2026-12-18",
+      "status": "approved",
+      "sha256": "bb015e78ed63256c877064fa59080354204fbda7e95fb085ff4dbe16d107de59"
+    },
+    {
+      "assetId": "model-vinish-grandfather-with-cane",
+      "kind": "model",
+      "artworkIds": [],
+      "pathOrDeliveryUrl": "src/3d/grandfather-with-cane.glb",
+      "sourceUri": "https://vinish.dev/free-3d-models/older-people#grandfather-with-cane",
+      "rightsProfile": "authored",
+      "creator": "vinish.dev",
+      "rightsHolder": "vinish.dev",
+      "licenseIdOrTerms": "CC BY 4.0",
+      "evidenceRef": "https://vinish.dev/free-3d-models/older-people",
+      "attributionText": "\"Grandfather with Cane\" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0",
+      "permittedUses": [
+        "web-publication",
+        "derivatives"
+      ],
+      "restrictions": [
+        "Atribuir la autoría y señalar los cambios conforme a CC BY 4.0."
+      ],
+      "reviewedBy": "Codex",
+      "reviewedAt": "2026-12-18",
+      "status": "approved",
+      "sha256": "093a6ebaa92ff7de30797c7f32b04937fa880cda66b79abc8142d9d3ae7b489e"
+    },
+    {
+      "assetId": "model-vinish-older-man-in-overcoat",
+      "kind": "model",
+      "artworkIds": [],
+      "pathOrDeliveryUrl": "src/3d/older-man-in-overcoat.glb",
+      "sourceUri": "https://vinish.dev/free-3d-models/older-people#older-man-in-overcoat",
+      "rightsProfile": "authored",
+      "creator": "vinish.dev",
+      "rightsHolder": "vinish.dev",
+      "licenseIdOrTerms": "CC BY 4.0",
+      "evidenceRef": "https://vinish.dev/free-3d-models/older-people",
+      "attributionText": "\"Older Man in Overcoat\" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0",
+      "permittedUses": [
+        "web-publication",
+        "derivatives"
+      ],
+      "restrictions": [
+        "Atribuir la autoría y señalar los cambios conforme a CC BY 4.0."
+      ],
+      "reviewedBy": "Codex",
+      "reviewedAt": "2026-12-18",
+      "status": "approved",
+      "sha256": "afdeafbc862ad50c80d4accbc0d3e0f20e50f37def903f65a1b2e9a81a9706c8"
+    },
+    {
+      "assetId": "model-vinish-older-woman-with-handbag",
+      "kind": "model",
+      "artworkIds": [],
+      "pathOrDeliveryUrl": "src/3d/older-woman-with-handbag.glb",
+      "sourceUri": "https://vinish.dev/free-3d-models/older-people#older-woman-with-handbag",
+      "rightsProfile": "authored",
+      "creator": "vinish.dev",
+      "rightsHolder": "vinish.dev",
+      "licenseIdOrTerms": "CC BY 4.0",
+      "evidenceRef": "https://vinish.dev/free-3d-models/older-people",
+      "attributionText": "\"Older Woman with Handbag\" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0",
+      "permittedUses": [
+        "web-publication",
+        "derivatives"
+      ],
+      "restrictions": [
+        "Atribuir la autoría y señalar los cambios conforme a CC BY 4.0."
+      ],
+      "reviewedBy": "Codex",
+      "reviewedAt": "2026-12-18",
+      "status": "approved",
+      "sha256": "0b4ea4c28f816ab28bd1b5e7b7c19fa9f63991d1abec2ba87476c3d2164436c8"
+    },
+    {
+      "assetId": "model-vinish-older-woman-with-walking-stick",
+      "kind": "model",
+      "artworkIds": [],
+      "pathOrDeliveryUrl": "src/3d/older-woman-with-walking-stick.glb",
+      "sourceUri": "https://vinish.dev/free-3d-models/older-people#older-woman-with-walking-stick",
+      "rightsProfile": "authored",
+      "creator": "vinish.dev",
+      "rightsHolder": "vinish.dev",
+      "licenseIdOrTerms": "CC BY 4.0",
+      "evidenceRef": "https://vinish.dev/free-3d-models/older-people",
+      "attributionText": "\"Older Woman with Walking Stick\" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0",
+      "permittedUses": [
+        "web-publication",
+        "derivatives"
+      ],
+      "restrictions": [
+        "Atribuir la autoría y señalar los cambios conforme a CC BY 4.0."
+      ],
+      "reviewedBy": "Codex",
+      "reviewedAt": "2026-12-18",
+      "status": "approved",
+      "sha256": "d022db6dc1cd4fd7483fb1a363f5a1ccdd52e024c8014440407f4e8fc42fdcf0"
+    },
+    {
+      "assetId": "model-vinish-ragdoll",
+      "kind": "model",
+      "artworkIds": [],
+      "pathOrDeliveryUrl": "src/3d/ragdoll.glb",
+      "sourceUri": "https://vinish.dev/free-3d-models/cats#ragdoll",
+      "rightsProfile": "authored",
+      "creator": "vinish.dev",
+      "rightsHolder": "vinish.dev",
+      "licenseIdOrTerms": "CC BY 4.0",
+      "evidenceRef": "https://vinish.dev/free-3d-models/cats",
+      "attributionText": "\"Ragdoll Cat\" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0",
+      "permittedUses": [
+        "web-publication",
+        "derivatives"
+      ],
+      "restrictions": [
+        "Atribuir la autoría y señalar los cambios conforme a CC BY 4.0."
+      ],
+      "reviewedBy": "Codex",
+      "reviewedAt": "2026-12-18",
+      "status": "approved",
+      "sha256": "5916e285d7347c4db86d72185dc1b12d19fb94ba1ee1c98a9b52bbecdaf041b2"
+    },
+    {
+      "assetId": "model-vinish-tuxedo",
+      "kind": "model",
+      "artworkIds": [],
+      "pathOrDeliveryUrl": "src/3d/tuxedo.glb",
+      "sourceUri": "https://vinish.dev/free-3d-models/cats#tuxedo",
+      "rightsProfile": "authored",
+      "creator": "vinish.dev",
+      "rightsHolder": "vinish.dev",
+      "licenseIdOrTerms": "CC BY 4.0",
+      "evidenceRef": "https://vinish.dev/free-3d-models/cats",
+      "attributionText": "\"Tuxedo Cat\" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0",
+      "permittedUses": [
+        "web-publication",
+        "derivatives"
+      ],
+      "restrictions": [
+        "Atribuir la autoría y señalar los cambios conforme a CC BY 4.0."
+      ],
+      "reviewedBy": "Codex",
+      "reviewedAt": "2026-12-18",
+      "status": "approved",
+      "sha256": "a340b713d7788cc263a2cde92e8607c5d119e3146720a450303ebfe0ad425391"
+    },
     {
       "assetId": "audio-ambient-sound",
       "kind": "audio",
@@ -70,6 +302,262 @@
       "rightsProfile": "inherited",
       "status": "pending",
       "sha256": "332e5dce4bbcee4b5b8f13882bcb04fd14e5e38ecfa4c9234726a18aa9ef6ac9"
+    },
+    {
+      "assetId": "audio-davidgallie-walking-on-crunchy-leaves-139033",
+      "kind": "audio",
+      "artworkIds": [],
+      "pathOrDeliveryUrl": "src/assets/audio/davidgallie-walking-on-crunchy-leaves-139033.mp3",
+      "sourceUri": "repo:src/assets/audio/davidgallie-walking-on-crunchy-leaves-139033.mp3",
+      "rightsProfile": "inherited",
+      "status": "pending",
+      "sha256": "af1ca15b29d8a4a3c193201108f1d31adda0d7715f7e45da861feb29f12a45b3"
+    },
+    {
+      "assetId": "audio-fidelfortune-woman-voice-very-nice-voice-and-melody-304199",
+      "kind": "audio",
+      "artworkIds": [],
+      "pathOrDeliveryUrl": "src/assets/audio/fidelfortune-woman-voice-very-nice-voice-and-melody-304199.mp3",
+      "sourceUri": "repo:src/assets/audio/fidelfortune-woman-voice-very-nice-voice-and-melody-304199.mp3",
+      "rightsProfile": "inherited",
+      "status": "pending",
+      "sha256": "da5d86eee62c84173d1702d81bb107502a3bccb587af4df22603943548b3a12a"
+    },
+    {
+      "assetId": "audio-floraphonic-gospel-choir-heavenly-transition-3-186880",
+      "kind": "audio",
+      "artworkIds": [],
+      "pathOrDeliveryUrl": "src/assets/audio/floraphonic-gospel-choir-heavenly-transition-3-186880.mp3",
+      "sourceUri": "repo:src/assets/audio/floraphonic-gospel-choir-heavenly-transition-3-186880.mp3",
+      "rightsProfile": "inherited",
+      "status": "pending",
+      "sha256": "c38dd42936206cc51c011d474759564c40aa78e947f31815ef5b6e10b991b8ef"
+    },
+    {
+      "assetId": "audio-freesound-community-042022-woman-humming-75962",
+      "kind": "audio",
+      "artworkIds": [],
+      "pathOrDeliveryUrl": "src/assets/audio/freesound_community-042022_woman-humming-75962.mp3",
+      "sourceUri": "repo:src/assets/audio/freesound_community-042022_woman-humming-75962.mp3",
+      "rightsProfile": "inherited",
+      "status": "pending",
+      "sha256": "1faa0a9c122395c12c52144b9c2a5e9f3f80dde5aad0082a9e952424ccf16890"
+    },
+    {
+      "assetId": "audio-freesound-community-a7p2-original-96569-1",
+      "kind": "audio",
+      "artworkIds": [],
+      "pathOrDeliveryUrl": "src/assets/audio/freesound_community-a7p2_original-96569 (1).mp3",
+      "sourceUri": "repo:src/assets/audio/freesound_community-a7p2_original-96569 (1).mp3",
+      "rightsProfile": "inherited",
+      "status": "pending",
+      "sha256": "1b52aeeffb1ba1c147b59f0dc3df850bd343f12d3a1ae4018c009cff4b507eba"
+    },
+    {
+      "assetId": "audio-freesound-community-a7p2-original-96569",
+      "kind": "audio",
+      "artworkIds": [],
+      "pathOrDeliveryUrl": "src/assets/audio/freesound_community-a7p2_original-96569.mp3",
+      "sourceUri": "repo:src/assets/audio/freesound_community-a7p2_original-96569.mp3",
+      "rightsProfile": "inherited",
+      "status": "pending",
+      "sha256": "1b52aeeffb1ba1c147b59f0dc3df850bd343f12d3a1ae4018c009cff4b507eba"
+    },
+    {
+      "assetId": "audio-freesound-community-birds-19624",
+      "kind": "audio",
+      "artworkIds": [],
+      "pathOrDeliveryUrl": "src/assets/audio/freesound_community-birds-19624.mp3",
+      "sourceUri": "repo:src/assets/audio/freesound_community-birds-19624.mp3",
+      "rightsProfile": "inherited",
+      "status": "pending",
+      "sha256": "c57b038435b2511fe38f3363cebd22528692df0efcbeaacab81f833501f2a039"
+    },
+    {
+      "assetId": "audio-freesound-community-elevator-ding-at-arenco-tower-dubai-38520",
+      "kind": "audio",
+      "artworkIds": [],
+      "pathOrDeliveryUrl": "src/assets/audio/freesound_community-elevator-ding-at-arenco-tower-dubai-38520.mp3",
+      "sourceUri": "repo:src/assets/audio/freesound_community-elevator-ding-at-arenco-tower-dubai-38520.mp3",
+      "rightsProfile": "inherited",
+      "status": "pending",
+      "sha256": "f5a3b3512d59b23da35055c811bf920d0a71c3443bfcc0574bb07015fd162c73"
+    },
+    {
+      "assetId": "audio-freesound-community-late-jazz-piano-26155",
+      "kind": "audio",
+      "artworkIds": [],
+      "pathOrDeliveryUrl": "src/assets/audio/freesound_community-late-jazz-piano-26155.mp3",
+      "sourceUri": "repo:src/assets/audio/freesound_community-late-jazz-piano-26155.mp3",
+      "rightsProfile": "inherited",
+      "status": "pending",
+      "sha256": "2b6090b514b1abe151dd035ef754099dcbc4f393948ca52bec191d648f26d9a3"
+    },
+    {
+      "assetId": "audio-freesound-community-night-ambience-17064",
+      "kind": "audio",
+      "artworkIds": [],
+      "pathOrDeliveryUrl": "src/assets/audio/freesound_community-night-ambience-17064.mp3",
+      "sourceUri": "repo:src/assets/audio/freesound_community-night-ambience-17064.mp3",
+      "rightsProfile": "inherited",
+      "status": "pending",
+      "sha256": "2c79c0edbf188318c5aa4faf743b526c504520a8dffbf043619f7e39a5e83b36"
+    },
+    {
+      "assetId": "audio-freesound-community-outdoor-ambience-day-48774",
+      "kind": "audio",
+      "artworkIds": [],
+      "pathOrDeliveryUrl": "src/assets/audio/freesound_community-outdoor-ambience-day-48774.mp3",
+      "sourceUri": "repo:src/assets/audio/freesound_community-outdoor-ambience-day-48774.mp3",
+      "rightsProfile": "inherited",
+      "status": "pending",
+      "sha256": "b821c71238398973460d8d24ea0f7c5122cb1224f883e2a2a0e8ff16a8f5305d"
+    },
+    {
+      "assetId": "audio-freesound-community-small-fountain-7073",
+      "kind": "audio",
+      "artworkIds": [],
+      "pathOrDeliveryUrl": "src/assets/audio/freesound_community-small-fountain-7073.mp3",
+      "sourceUri": "repo:src/assets/audio/freesound_community-small-fountain-7073.mp3",
+      "rightsProfile": "inherited",
+      "status": "pending",
+      "sha256": "e6ec35941d4ad83ff5e1c1f99a82123d13a358d02c8aa9ea6cca2d99e387f1d8"
+    },
+    {
+      "assetId": "audio-freesound-community-stone-steps-6748",
+      "kind": "audio",
+      "artworkIds": [],
+      "pathOrDeliveryUrl": "src/assets/audio/freesound_community-stone-steps-6748.mp3",
+      "sourceUri": "repo:src/assets/audio/freesound_community-stone-steps-6748.mp3",
+      "rightsProfile": "inherited",
+      "status": "pending",
+      "sha256": "cc57b5ca13774077045a8da3467b1cbc9cc1deb9532c27132a82a249a587793d"
+    },
+    {
+      "assetId": "audio-freesound-community-walking-on-a-wooden-floor-32056",
+      "kind": "audio",
+      "artworkIds": [],
+      "pathOrDeliveryUrl": "src/assets/audio/freesound_community-walking-on-a-wooden-floor-32056.mp3",
+      "sourceUri": "repo:src/assets/audio/freesound_community-walking-on-a-wooden-floor-32056.mp3",
+      "rightsProfile": "inherited",
+      "status": "pending",
+      "sha256": "efb206925e2f47153c2788ed0ab2ff1680dc8f3f5ee5d58b8d63d40124881604"
+    },
+    {
+      "assetId": "audio-fronbondi-skegs-field-crickets-chirping-light-rain-and-rolling-thunder-recording-10577",
+      "kind": "audio",
+      "artworkIds": [],
+      "pathOrDeliveryUrl": "src/assets/audio/fronbondi_skegs-field-crickets-chirping-light-rain-and-rolling-thunder-recording-10577.mp3",
+      "sourceUri": "repo:src/assets/audio/fronbondi_skegs-field-crickets-chirping-light-rain-and-rolling-thunder-recording-10577.mp3",
+      "rightsProfile": "inherited",
+      "status": "pending",
+      "sha256": "ee341bc28d172e3e5b6b410467c0be021444768ca2e0d2d3aa13ce2800c2e508"
+    },
+    {
+      "assetId": "audio-sranikiii-steps-in-the-nature-513654",
+      "kind": "audio",
+      "artworkIds": [],
+      "pathOrDeliveryUrl": "src/assets/audio/sranikiii-steps-in-the-nature-513654.mp3",
+      "sourceUri": "repo:src/assets/audio/sranikiii-steps-in-the-nature-513654.mp3",
+      "rightsProfile": "inherited",
+      "status": "pending",
+      "sha256": "52de2cca0a3cb66ada9b7367458d5a974ebd643becc9a74311b48a45cc81d857"
+    },
+    {
+      "assetId": "audio-visit-day",
+      "kind": "audio",
+      "artworkIds": [],
+      "pathOrDeliveryUrl": "src/assets/audio/visit/day.mp3",
+      "sourceUri": "repo:src/assets/audio/freesound_community-outdoor-ambience-day-48774.mp3",
+      "rightsProfile": "inherited",
+      "status": "pending",
+      "sha256": "bdfc6bb458f4bb9b7ea4533c849134407365aa996a987905cdc3c94f3047eed3",
+      "derivedFrom": "audio-freesound-community-outdoor-ambience-day-48774",
+      "transform": "Recorte de 54 a 94 s, fundido en bucle, ajuste de nivel y codificación MP3."
+    },
+    {
+      "assetId": "audio-visit-night",
+      "kind": "audio",
+      "artworkIds": [],
+      "pathOrDeliveryUrl": "src/assets/audio/visit/night.mp3",
+      "sourceUri": "repo:src/assets/audio/freesound_community-night-ambience-17064.mp3",
+      "rightsProfile": "inherited",
+      "status": "pending",
+      "sha256": "c98a6334e5ef8c9d7734e424560100278d17ffb08b178c22769f67f4b420ce41",
+      "derivedFrom": "audio-freesound-community-night-ambience-17064",
+      "transform": "Recorte de 124 a 171 s, fundido en bucle, ajuste de nivel y codificación MP3."
+    },
+    {
+      "assetId": "audio-visit-birds",
+      "kind": "audio",
+      "artworkIds": [],
+      "pathOrDeliveryUrl": "src/assets/audio/visit/birds.mp3",
+      "sourceUri": "repo:src/assets/audio/freesound_community-birds-19624.mp3",
+      "rightsProfile": "inherited",
+      "status": "pending",
+      "sha256": "849ed56af61eb77d7bb8e5b78b918725f188581f2d46b62969082db7fedfde02",
+      "derivedFrom": "audio-freesound-community-birds-19624",
+      "transform": "Recorte de 57 a 96 s, fundido en bucle, ajuste de nivel y codificación MP3."
+    },
+    {
+      "assetId": "audio-visit-water",
+      "kind": "audio",
+      "artworkIds": [],
+      "pathOrDeliveryUrl": "src/assets/audio/visit/water.mp3",
+      "sourceUri": "repo:src/assets/audio/freesound_community-small-fountain-7073.mp3",
+      "rightsProfile": "inherited",
+      "status": "pending",
+      "sha256": "b66887cd5a5e54968c06a83f997beec1384a91f6d6a6aaf80ad663064bba7c5f",
+      "derivedFrom": "audio-freesound-community-small-fountain-7073",
+      "transform": "Recorte de 2 a 24 s, fundido en bucle, ajuste de nivel y codificación MP3."
+    },
+    {
+      "assetId": "audio-visit-lift",
+      "kind": "audio",
+      "artworkIds": [],
+      "pathOrDeliveryUrl": "src/assets/audio/visit/lift.mp3",
+      "sourceUri": "repo:src/assets/audio/freesound_community-elevator-ding-at-arenco-tower-dubai-38520.mp3",
+      "rightsProfile": "inherited",
+      "status": "pending",
+      "sha256": "8c12e937105a3ed3a039a776064ca5ffd77c2b873dcbddfba2c58bb057f02e9f",
+      "derivedFrom": "audio-freesound-community-elevator-ding-at-arenco-tower-dubai-38520",
+      "transform": "Recorte de 0,02 a 2,36 s, fundido de salida, ajuste de nivel y codificación MP3."
+    },
+    {
+      "assetId": "audio-visit-leaves",
+      "kind": "audio",
+      "artworkIds": [],
+      "pathOrDeliveryUrl": "src/assets/audio/visit/leaves.mp3",
+      "sourceUri": "repo:src/assets/audio/davidgallie-walking-on-crunchy-leaves-139033.mp3",
+      "rightsProfile": "inherited",
+      "status": "pending",
+      "sha256": "923cf4eac1dd44d344f8f1258d93ee96c248f32bb2161db3864d647ffc5f1bdc",
+      "derivedFrom": "audio-davidgallie-walking-on-crunchy-leaves-139033",
+      "transform": "Selección de cuatro pisadas, ajuste de nivel, fundidos cortos y codificación MP3 mono."
+    },
+    {
+      "assetId": "audio-visit-stone",
+      "kind": "audio",
+      "artworkIds": [],
+      "pathOrDeliveryUrl": "src/assets/audio/visit/stone.mp3",
+      "sourceUri": "repo:src/assets/audio/freesound_community-stone-steps-6748.mp3",
+      "rightsProfile": "inherited",
+      "status": "pending",
+      "sha256": "622a7aa657dbe81e59617b3a496ae97c06aa220ff3318edd1631b35d4aadf88c",
+      "derivedFrom": "audio-freesound-community-stone-steps-6748",
+      "transform": "Selección de cuatro pisadas, ajuste de nivel, fundidos cortos y codificación MP3 mono."
+    },
+    {
+      "assetId": "audio-visit-wood",
+      "kind": "audio",
+      "artworkIds": [],
+      "pathOrDeliveryUrl": "src/assets/audio/visit/wood.mp3",
+      "sourceUri": "repo:src/assets/audio/freesound_community-walking-on-a-wooden-floor-32056.mp3",
+      "rightsProfile": "inherited",
+      "status": "pending",
+      "sha256": "1eca6dcfba4443555c78158303e7442f97e7274831a13b7f25d9a05e9e19453e",
+      "derivedFrom": "audio-freesound-community-walking-on-a-wooden-floor-32056",
+      "transform": "Selección de cuatro pisadas, ajuste de nivel, fundidos cortos y codificación MP3 mono."
     },
     {
       "assetId": "photo-jose",
@@ -1366,6 +1854,281 @@
       "sha256": "31c9722829e2894ad94b6a292576f228c8d6bac071e58bb377706a41c964495c",
       "sourceSha256": "a1948bb7921d341ea133ea6636539de7e50bc435c1692d432d13d6a24a70343e",
       "prompt": "Racimo de jacaranda mexicana en flor, fotografiado con luz difusa, aislado sobre transparencia. Una rama lateral amplia con abundantes panículas de flores lila, corolas violeta con gargantas claras y follaje verde bipinnado. Textura de copa para un árbol 3D, cuadrada y nítida, con la rama entera dentro del encuadre y huecos transparentes naturales entre las hojas."
+    },
+    {
+      "assetId": "official-bg-001",
+      "kind": "image",
+      "artworkIds": [],
+      "pathOrDeliveryUrl": "public/museum/obras/bg-001.webp",
+      "sourceUri": "https://www.byrongalvez.com/en/work/painting/bg-001/",
+      "sourceImage": "https://www.byrongalvez.com/_astro/bg-001.BMc7NHcG_Z1WDXIN.webp",
+      "rightsProfile": "official-collection",
+      "status": "pending",
+      "sha256": "a288c1c0738b2f3641b89bed738d67af55ce768683a52f2ad2109068f0b6152c"
+    },
+    {
+      "assetId": "official-bg-009",
+      "kind": "image",
+      "artworkIds": [],
+      "pathOrDeliveryUrl": "public/museum/obras/bg-009.webp",
+      "sourceUri": "https://www.byrongalvez.com/en/work/painting/bg-009/",
+      "sourceImage": "https://www.byrongalvez.com/_astro/bg-009.D-ZHHDxi_Z2elAz9.webp",
+      "rightsProfile": "official-collection",
+      "status": "pending",
+      "sha256": "413263db9cea33f9d79b59274c20b3eb902ae6a020c949fb0a2cbddd6c9f058c"
+    },
+    {
+      "assetId": "official-bg-012",
+      "kind": "image",
+      "artworkIds": [],
+      "pathOrDeliveryUrl": "public/museum/obras/bg-012.webp",
+      "sourceUri": "https://www.byrongalvez.com/en/work/painting/bg-012/",
+      "sourceImage": "https://www.byrongalvez.com/_astro/bg-012.DeBFEJyR_1P2cmp.webp",
+      "rightsProfile": "official-collection",
+      "status": "pending",
+      "sha256": "f847e6bf3435c59610fc31a6092897e57680913787094a80fd6074b7a74d328f"
+    },
+    {
+      "assetId": "official-bg-016",
+      "kind": "image",
+      "artworkIds": [],
+      "pathOrDeliveryUrl": "public/museum/obras/bg-016.webp",
+      "sourceUri": "https://www.byrongalvez.com/en/work/painting/bg-016/",
+      "sourceImage": "https://www.byrongalvez.com/_astro/bg-016.CvKU-aAM_ZnNl6n.webp",
+      "rightsProfile": "official-collection",
+      "status": "pending",
+      "sha256": "d06b22acbd3192eae1e96287dc3f94187a0df0e38cc5afc11097de04eb4e92fd"
+    },
+    {
+      "assetId": "official-bg-017",
+      "kind": "image",
+      "artworkIds": [],
+      "pathOrDeliveryUrl": "public/museum/obras/bg-017.webp",
+      "sourceUri": "https://www.byrongalvez.com/en/work/painting/bg-017/",
+      "sourceImage": "https://www.byrongalvez.com/_astro/bg-017.BFZZ0Yg6_ZNgu3w.webp",
+      "rightsProfile": "official-collection",
+      "status": "pending",
+      "sha256": "e415020bfe0d40af8316a4ca5aac997402d6e750ab6f95cf8e9e06ac5a0fa37a"
+    },
+    {
+      "assetId": "official-bg-022",
+      "kind": "image",
+      "artworkIds": [],
+      "pathOrDeliveryUrl": "public/museum/obras/bg-022.webp",
+      "sourceUri": "https://www.byrongalvez.com/en/work/painting/bg-022/",
+      "sourceImage": "https://www.byrongalvez.com/_astro/bg-022.DWBPVRPt_2ttPXW.webp",
+      "rightsProfile": "official-collection",
+      "status": "pending",
+      "sha256": "e6b992e41ae8f0526f2bf56ab0899bb7a3f2d739ffa4dc126b49ab89669b73fe"
+    },
+    {
+      "assetId": "official-bg-028",
+      "kind": "image",
+      "artworkIds": [],
+      "pathOrDeliveryUrl": "public/museum/obras/bg-028.webp",
+      "sourceUri": "https://www.byrongalvez.com/en/work/painting/bg-028/",
+      "sourceImage": "https://www.byrongalvez.com/_astro/bg-028.D5yPk9dU_VAsCl.webp",
+      "rightsProfile": "official-collection",
+      "status": "pending",
+      "sha256": "50af511492bd8ee1eaf2aa6f0fe6af85b1706cb2c4787406721e6b3381d2c78f"
+    },
+    {
+      "assetId": "official-bg-030",
+      "kind": "image",
+      "artworkIds": [],
+      "pathOrDeliveryUrl": "public/museum/obras/bg-030.webp",
+      "sourceUri": "https://www.byrongalvez.com/en/work/painting/bg-030/",
+      "sourceImage": "https://www.byrongalvez.com/_astro/bg-030.ChSrXUWY_yV3SB.webp",
+      "rightsProfile": "official-collection",
+      "status": "pending",
+      "sha256": "33b43d6f0dd992098c38cd52b497010f640ab160b8a18ddc8ba4f430167face0"
+    },
+    {
+      "assetId": "official-bg-031",
+      "kind": "image",
+      "artworkIds": [],
+      "pathOrDeliveryUrl": "public/museum/obras/bg-031.webp",
+      "sourceUri": "https://www.byrongalvez.com/en/work/painting/bg-031/",
+      "sourceImage": "https://www.byrongalvez.com/_astro/bg-031.E9OAPAwx_2f2ijN.webp",
+      "rightsProfile": "official-collection",
+      "status": "pending",
+      "sha256": "5f1c4cc3a6a03e56d6ee5dfc574436adb52fb382ad879f826157c896638c00a2"
+    },
+    {
+      "assetId": "official-bg-033",
+      "kind": "image",
+      "artworkIds": [],
+      "pathOrDeliveryUrl": "public/museum/obras/bg-033.webp",
+      "sourceUri": "https://www.byrongalvez.com/en/work/painting/bg-033/",
+      "sourceImage": "https://www.byrongalvez.com/_astro/bg-033.B74u3vfD_Z1FD9Qk.webp",
+      "rightsProfile": "official-collection",
+      "status": "pending",
+      "sha256": "309488f93b5ceec3e475e77794177dafb97c5d277eb45447f5ff9fe9d7a578f1"
+    },
+    {
+      "assetId": "official-bg-035",
+      "kind": "image",
+      "artworkIds": [],
+      "pathOrDeliveryUrl": "public/museum/obras/bg-035.webp",
+      "sourceUri": "https://www.byrongalvez.com/en/work/painting/bg-035/",
+      "sourceImage": "https://www.byrongalvez.com/_astro/bg-035.SLr-54xW_iWNOc.webp",
+      "rightsProfile": "official-collection",
+      "status": "pending",
+      "sha256": "cc7d68ab6b4233a348a838fd55a743d367a82bb20cbac976eceb6ce4b5a4b11e"
+    },
+    {
+      "assetId": "official-bg-043",
+      "kind": "image",
+      "artworkIds": [],
+      "pathOrDeliveryUrl": "public/museum/obras/bg-043.webp",
+      "sourceUri": "https://www.byrongalvez.com/en/work/painting/bg-043/",
+      "sourceImage": "https://www.byrongalvez.com/_astro/bg-043.ktkerobw_260E9x.webp",
+      "rightsProfile": "official-collection",
+      "status": "pending",
+      "sha256": "5868a06b5c3aefd50e0492b8983292b429d1cbbdb32b82a3066634743eeab771"
+    },
+    {
+      "assetId": "official-bg-047",
+      "kind": "image",
+      "artworkIds": [],
+      "pathOrDeliveryUrl": "public/museum/obras/bg-047.webp",
+      "sourceUri": "https://www.byrongalvez.com/en/work/painting/bg-047/",
+      "sourceImage": "https://www.byrongalvez.com/_astro/bg-047.o1JZSyDe_6qAVG.webp",
+      "rightsProfile": "official-collection",
+      "status": "pending",
+      "sha256": "67362bbde2aaa706a54a37300f4593390377043c50a3a02c11b4d7ef8677d9f9"
+    },
+    {
+      "assetId": "official-bg-048",
+      "kind": "image",
+      "artworkIds": [],
+      "pathOrDeliveryUrl": "public/museum/obras/bg-048.webp",
+      "sourceUri": "https://www.byrongalvez.com/en/work/painting/bg-048/",
+      "sourceImage": "https://www.byrongalvez.com/_astro/bg-048.DYXhODlq_VWe2z.webp",
+      "rightsProfile": "official-collection",
+      "status": "pending",
+      "sha256": "a8e04db93ba444b6abb21bc7c8000a668a793a34759563d307ae641da98f3cbf"
+    },
+    {
+      "assetId": "official-bg-049",
+      "kind": "image",
+      "artworkIds": [],
+      "pathOrDeliveryUrl": "public/museum/obras/bg-049.webp",
+      "sourceUri": "https://www.byrongalvez.com/en/work/painting/bg-049/",
+      "sourceImage": "https://www.byrongalvez.com/_astro/bg-049.ZiKF58zo_Z256XPN.webp",
+      "rightsProfile": "official-collection",
+      "status": "pending",
+      "sha256": "1571bda5c6daa0fb9905944a6f8657bef8ff5d08ab458a199d930c477367a4f4"
+    },
+    {
+      "assetId": "official-bg-051",
+      "kind": "image",
+      "artworkIds": [],
+      "pathOrDeliveryUrl": "public/museum/obras/bg-051.webp",
+      "sourceUri": "https://www.byrongalvez.com/en/work/painting/bg-051/",
+      "sourceImage": "https://www.byrongalvez.com/_astro/bg-051.B1mPIIJn_Z104XPO.webp",
+      "rightsProfile": "official-collection",
+      "status": "pending",
+      "sha256": "a1421442a7a6a599df02b358fbbccc68fec0344c3ebe765c3ee71860704534da"
+    },
+    {
+      "assetId": "official-bg-053",
+      "kind": "image",
+      "artworkIds": [],
+      "pathOrDeliveryUrl": "public/museum/obras/bg-053.webp",
+      "sourceUri": "https://www.byrongalvez.com/en/work/painting/bg-053/",
+      "sourceImage": "https://www.byrongalvez.com/_astro/bg-053.C9vVJHnA_2dn6yd.webp",
+      "rightsProfile": "official-collection",
+      "status": "pending",
+      "sha256": "c515fe269f84ee3abe262161e3c0d8ad509e3f4abbdda2acca8d595b8da2c353"
+    },
+    {
+      "assetId": "official-bg-054",
+      "kind": "image",
+      "artworkIds": [],
+      "pathOrDeliveryUrl": "public/museum/obras/bg-054.webp",
+      "sourceUri": "https://www.byrongalvez.com/en/work/painting/bg-054/",
+      "sourceImage": "https://www.byrongalvez.com/_astro/bg-054.MdiTuxDd_2sWpqg.webp",
+      "rightsProfile": "official-collection",
+      "status": "pending",
+      "sha256": "a351077b3acaed66bf89a1127af87b6c441c4e554c33a6f19b790ec5951d1d41"
+    },
+    {
+      "assetId": "official-bg-063",
+      "kind": "image",
+      "artworkIds": [],
+      "pathOrDeliveryUrl": "public/museum/obras/bg-063.webp",
+      "sourceUri": "https://www.byrongalvez.com/en/work/painting/bg-063/",
+      "sourceImage": "https://www.byrongalvez.com/_astro/bg-063.ZBY36vsa_Z10s6U7.webp",
+      "rightsProfile": "official-collection",
+      "status": "pending",
+      "sha256": "e628ee52f666c3bf6bc919c32c879966f00d627222b5e4310b68e4dae7a0bafb"
+    },
+    {
+      "assetId": "official-bg-064",
+      "kind": "image",
+      "artworkIds": [],
+      "pathOrDeliveryUrl": "public/museum/obras/bg-064.webp",
+      "sourceUri": "https://www.byrongalvez.com/en/work/painting/bg-064/",
+      "sourceImage": "https://www.byrongalvez.com/_astro/bg-064.CA-aXSnt_2wlY4t.webp",
+      "rightsProfile": "official-collection",
+      "status": "pending",
+      "sha256": "cee221f0fd32d8ff42d82fbed33235f5f04f9a52e25c994deac96ce2d975608d"
+    },
+    {
+      "assetId": "official-bg-065",
+      "kind": "image",
+      "artworkIds": [],
+      "pathOrDeliveryUrl": "public/museum/obras/bg-065.webp",
+      "sourceUri": "https://www.byrongalvez.com/en/work/painting/bg-065/",
+      "sourceImage": "https://www.byrongalvez.com/_astro/bg-065.CAVOZM9d_U2ove.webp",
+      "rightsProfile": "official-collection",
+      "status": "pending",
+      "sha256": "4479d834ca296f0193a437ebc034776113599b0fb9c9600eabe29d974d43aa82"
+    },
+    {
+      "assetId": "official-bg-070",
+      "kind": "image",
+      "artworkIds": [],
+      "pathOrDeliveryUrl": "public/museum/obras/bg-070.webp",
+      "sourceUri": "https://www.byrongalvez.com/en/work/painting/bg-070/",
+      "sourceImage": "https://www.byrongalvez.com/_astro/bg-070.BZ-wyD50_Z1Iw50E.webp",
+      "rightsProfile": "official-collection",
+      "status": "pending",
+      "sha256": "2b354ad602217aeb9c1843fc3547e4cc4e33783c1ad5590ad2f27f8eae1416ff"
+    },
+    {
+      "assetId": "official-bg-073",
+      "kind": "image",
+      "artworkIds": [],
+      "pathOrDeliveryUrl": "public/museum/obras/bg-073.webp",
+      "sourceUri": "https://www.byrongalvez.com/en/work/painting/bg-073/",
+      "sourceImage": "https://www.byrongalvez.com/_astro/bg-073.ZeE5M-79_22powP.webp",
+      "rightsProfile": "official-collection",
+      "status": "pending",
+      "sha256": "b4ba7ec0b33301aba58b68f49e761bf440a3844290de19c23a419ad52679d8b3"
+    },
+    {
+      "assetId": "official-bg-074",
+      "kind": "image",
+      "artworkIds": [],
+      "pathOrDeliveryUrl": "public/museum/obras/bg-074.webp",
+      "sourceUri": "https://www.byrongalvez.com/en/work/painting/bg-074/",
+      "sourceImage": "https://www.byrongalvez.com/_astro/bg-074.Ix0oMeEr_ZbxQWH.webp",
+      "rightsProfile": "official-collection",
+      "status": "pending",
+      "sha256": "bcaf712b24f4b81eb8883a3d75e993154af0f8ece843cf65ef50047f95d4ee32"
+    },
+    {
+      "assetId": "official-bg-078",
+      "kind": "image",
+      "artworkIds": [],
+      "pathOrDeliveryUrl": "public/museum/obras/bg-078.webp",
+      "sourceUri": "https://www.byrongalvez.com/en/work/painting/bg-078/",
+      "sourceImage": "https://www.byrongalvez.com/_astro/bg-078.CilRdjOO_1MYu3j.webp",
+      "rightsProfile": "official-collection",
+      "status": "pending",
+      "sha256": "0b623b8f4203ce6de6844aef6dac61791fca60f7ba7b48a5e657ff48acda2de5"
     }
   ]
 }

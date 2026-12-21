@@ -28,7 +28,7 @@ function walk(dir) {
         return [relative(root, path)];
     });
 }
-const distributed = new Set([...walk(file('src/assets')), ...walk(file('public'))]);
+const distributed = new Set([...walk(file('src/assets')), ...walk(file('src/3d')), ...walk(file('public'))]);
 const requiredSourceFiles = new Set([
     'museum/diagnostics/fixture.glb',
     'node_modules/three/examples/jsm/libs/basis/basis_transcoder.js',

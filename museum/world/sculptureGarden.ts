@@ -129,6 +129,7 @@ class GardenInstances {
                 group.add(mesh);
             }
         }
+        this.batches.clear();
     }
 }
 
@@ -399,8 +400,8 @@ function water(group: Group, batch: GardenInstances, stone: Material, basalt: Ma
         depth = poolDepth;
     batch.slab(basalt, 0, pavingY + 0.04, poolZ, width, 0.14, depth);
     for (const side of [-1, 1]) {
-        batch.slab(stone, (side * width) / 2, pavingY + 0.13, poolZ, 0.2, 0.28, depth + 0.18);
-        batch.slab(stone, 0, pavingY + 0.13, poolZ + (side * depth) / 2, width, 0.28, 0.2);
+        batch.slab(stone, (side * width) / 2, pavingY + 0.13, poolZ, 0.2, 0.28, depth - 0.2);
+        batch.slab(stone, 0, pavingY + 0.13, poolZ + (side * depth) / 2, width + 0.2, 0.28, 0.2);
     }
     const nozzles = [-4.45, -2.4, 0.15, 3.5].map(
         (x, i) => new Vector2(x * metresPerPlanUnit, (poolZ - 1.25 + (i % 2) * 0.37) * metresPerPlanUnit),
@@ -484,7 +485,8 @@ function water(group: Group, batch: GardenInstances, stone: Material, basalt: Ma
                 ripples +
                 `uniform sampler2D tDiffuse; uniform float strength;
                 varying vec4 projected; varying vec3 world;
-                void main(){vec2 uv=projected.xy/projected.w;
+                void main(){if(strength<=0.) discard;
+                vec2 uv=projected.xy/projected.w;
                 vec2 slope=waveSlope(world.xz);
                 float viewAngle=clamp(normalize(cameraPosition-world).y,0.,1.);
                 vec3 reflection=texture2D(tDiffuse,clamp(uv+.052*slope,.002,.998)).rgb;
@@ -503,18 +505,23 @@ function water(group: Group, batch: GardenInstances, stone: Material, basalt: Ma
     const uniforms = material.uniforms;
     uniforms.clock = clock;
     const capture = mirror.onBeforeRender.bind(mirror);
+    let lastCapture = -Infinity;
     mirror.onBeforeRender = (...args) => {
         const [renderer, , camera] = args;
         if (renderer.getRenderTarget()) return;
-        if (!renderer.shadowMap.enabled || !renderer.extensions.has('EXT_color_buffer_float')) {
+        if (
+            !renderer.shadowMap.enabled ||
+            !renderer.extensions.has('EXT_color_buffer_float') ||
+            Math.abs(camera.position.z - poolZ * metresPerPlanUnit) > 40
+        ) {
             uniforms.strength.value = 0;
+            lastCapture = -Infinity;
             return;
         }
-        if (camera.position.z < 1) {
-            uniforms.strength.value = 0;
-            return;
-        }
+        const now = performance.now();
+        if (now - lastCapture < 120) return;
         capture(...args);
+        lastCapture = now;
         uniforms.strength.value = 1;
     };
     // The world owns material disposal; release the auxiliary target with it.
@@ -611,7 +618,7 @@ function paintedBlossoms() {
     return new CanvasTexture(canvas);
 }
 
-async function flowerSpray(anisotropy: number) {
+export async function flowerSpray(anisotropy: number) {
     const map = await new TextureLoader()
         .loadAsync(import.meta.env.BASE_URL + 'museum/world/flor-de-jacaranda.webp')
         .catch(paintedBlossoms);
@@ -631,7 +638,7 @@ async function flowerSpray(anisotropy: number) {
     return material;
 }
 
-function jacarandas(batch: GardenInstances, bark: Material, blossom: Material) {
+function jacarandas(group: Group, batch: GardenInstances, bark: Material, blossom: Material) {
     const random = generator(50808);
     for (const [cx, cz, height, s] of [
         [9.1, 14.1, 6.7, 4.3],
@@ -696,6 +703,8 @@ function jacarandas(batch: GardenInstances, bark: Material, blossom: Material) {
                 }
             }
         }
+        // Each tree can be culled on its own in the camera and shadow passes.
+        batch.finish(group);
     }
 }
 
@@ -927,10 +936,7 @@ function borders(group: Group) {
     group.add(new Mesh(geometry, new MeshStandardMaterial({ vertexColors: true, roughness: 0.92, side: DoubleSide })));
 }
 
-export async function buildSculptureGarden(travertine?: Texture, maxAnisotropy = 4): Promise<Group> {
-    const group = new Group();
-    group.name = 'Jardín de esculturas';
-    const blossom = flowerSpray(maxAnisotropy);
+export async function loadPisal(maxAnisotropy: number) {
     try {
         const { scene: fragment } = await new GLTFLoader().loadAsync(
             import.meta.env.BASE_URL + 'museum/world/el-pisal-fragment.glb',
@@ -993,17 +999,20 @@ export async function buildSculptureGarden(travertine?: Texture, maxAnisotropy =
                 };
             }
         });
-        group.add(fragment);
+        return fragment;
     } catch {
-        group.add(await mosaic(maxAnisotropy));
+        return mosaic(maxAnisotropy);
     }
+}
+
+export function buildSculptureGarden(travertine: Texture, blossom: MeshStandardMaterial): Group {
+    const group = new Group();
+    group.name = 'Jardín de esculturas';
     const batch = new GardenInstances();
-    const stoneMap = travertine?.clone();
-    if (stoneMap) {
-        stoneMap.wrapS = stoneMap.wrapT = RepeatWrapping;
-        stoneMap.repeat.set(2, 1);
-        stoneMap.needsUpdate = true;
-    }
+    const stoneMap = travertine.clone();
+    stoneMap.wrapS = stoneMap.wrapT = RepeatWrapping;
+    stoneMap.repeat.set(2, 1);
+    stoneMap.needsUpdate = true;
     const sandstone = surface('#e0cab0', 0.72, stoneMap),
         cap = surface('#e6d6ba', 0.63, stoneMap);
     const soil = surface('#574633', 1);
@@ -1054,29 +1063,31 @@ export async function buildSculptureGarden(travertine?: Texture, maxAnisotropy =
         batch.slab(sandstone, side * 12.9, -0.63, bedCenter, 6.0, 0.26, bedLength);
         batch.slab(soil, side * 12.9, -0.504, bedCenter, 5.7, 0.014, bedLength - 0.3);
         // The covered walks turn at the rear to form a courtyard around the pool.
-        for (let bay = 0; bay < 4; bay++) {
+        // The rear colonnade already contains both corner pillars.
+        for (let bay = 1; bay < 4; bay++) {
             const z = backArcadeZ - 5.3 * bay;
             batch.slab(sandstone, side * 16.4, 2.0, z, 0.59, 5.5, 0.65);
             batch.slab(glow, side * 16.08, -0.27, z, 0.045, 0.2, 0.13);
         }
-        batch.slab(sandstone, side * 16.4, 4.99, backArcadeZ - 7.95, 0.96, 0.63, 17.4);
-        batch.slab(cap, side * 16.4, 5.34, backArcadeZ - 7.95, 1.18, 0.1, 17.56);
+        // Butt the side beams and their caps against the rear run.
+        batch.slab(sandstone, side * 16.4, 4.99, backArcadeZ - 8.57, 0.96, 0.63, 16.16);
+        batch.slab(cap, side * 16.4, 5.34, backArcadeZ - 8.66, 1.18, 0.1, 16.14);
     }
     for (const x of arcadeColumns) {
         batch.slab(sandstone, x, 2.0, backArcadeZ, 0.59, 5.5, 0.71);
         batch.slab(glow, x, -0.21, backArcadeZ - 0.38, 0.15, 0.18, 0.04);
     }
-    batch.slab(sandstone, 0, 4.99, backArcadeZ, 33.6, 0.64, 0.98);
-    batch.slab(cap, 0, 5.34, backArcadeZ, 33.9, 0.09, 1.18);
+    batch.slab(sandstone, 0, 4.99, backArcadeZ, 33.76, 0.64, 0.98);
+    batch.slab(cap, 0, 5.34, backArcadeZ, 33.98, 0.09, 1.18);
     batch.slab(sandstone, sculptureX, -0.24, poolZ + 1.85, 4.1, 0.98, 1.85);
     batch.slab(cap, sculptureX, 0.18, poolZ + 1.85, 4.18, 0.17, 1.93);
     batch.slab(glow, sculptureX, 0.055, poolZ + 1.85, 4.12, 0.034, 1.88);
     seatingAndLanterns(batch, cap, soil, basalt, glow);
     group.add(sculpture(sandstone));
     water(group, batch, cap, basalt, glow);
-    jacarandas(batch, bark, await blossom);
+    batch.finish(group);
+    jacarandas(group, batch, bark, blossom);
     borders(group);
     landscape(group);
-    batch.finish(group);
     return group;
 }

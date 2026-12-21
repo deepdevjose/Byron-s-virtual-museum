@@ -1,9 +1,10 @@
 import {
-    BackSide, BoxGeometry, BufferAttribute, CylinderGeometry, DynamicDrawUsage, Group, MathUtils, Mesh,
+    BackSide, BufferAttribute, CylinderGeometry, DynamicDrawUsage, Group, MathUtils, Mesh,
     MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, TorusGeometry, Vector3,
 } from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { archiveImage, archivePhotos } from '../editorial/artistArchive';
-import { artistEasel } from './groundPlan';
+import { artistEasel, easelFeet } from './groundPlan';
 import { canvasMap, timber } from './exteriorMaterials';
 import { metresPerPlanUnit } from './scale';
 
@@ -13,18 +14,21 @@ const pageCount = archivePhotos.length;
 export function buildArtistEasel(targets: Mesh[], signature: HTMLImageElement) {
     const group = new Group();
     group.name = 'Caballete de Byron Gálvez';
-    group.scale.set(1 / metresPerPlanUnit, 1, 1 / metresPerPlanUnit);
+    group.scale.set(1 / metresPerPlanUnit, 1, 1 / metresPerPlanUnit).multiplyScalar(artistEasel.scale);
     group.position.set(artistEasel.x, 0, artistEasel.z);
-    const grain = timber();
+    const grain = timber(false);
     grain.rotation = Math.PI / 2;
-    const oak = new MeshStandardMaterial({ map: grain, color: '#e8ceac', roughness: 0.55,
-        emissiveMap: grain, emissive: '#af8053', emissiveIntensity: 0.42 });
+    grain.repeat.set(0.95, 0.37);
+    const oak = new MeshStandardMaterial({
+        map: grain, bumpMap: grain, bumpScale: 0.009, color: '#f1d0aa', roughness: 0.6,
+        emissiveMap: grain, emissive: '#b78a60', emissiveIntensity: 0.28,
+    });
     const brass = new MeshStandardMaterial({ color: '#b39664', metalness: 0.55, roughness: 0.36 });
     const up = new Vector3(0, 1, 0);
     function rail(a: number[], b: number[], w: number, d: number) {
         const start = new Vector3().fromArray(a), end = new Vector3().fromArray(b);
         const direction = end.clone().sub(start);
-        const mesh = new Mesh(new BoxGeometry(w, direction.length(), d), oak);
+        const mesh = new Mesh(new RoundedBoxGeometry(w, direction.length(), d, 2, Math.min(w, d) * 0.15), oak);
         mesh.position.copy(start).lerp(end, 0.5);
         mesh.quaternion.setFromUnitVectors(up, direction.normalize());
         mesh.castShadow = mesh.receiveShadow = true;
@@ -39,6 +43,13 @@ export function buildArtistEasel(targets: Mesh[], signature: HTMLImageElement) {
     rail([-0.46, 0.70, 0.14], [0.46, 0.70, 0.14], 0.055, 0.20);
     rail([-0.46, 0.715, 0.238], [0.46, 0.715, 0.238], 0.067, 0.024);
     rail([-0.36, hingeHeight, -0.055], [0.36, hingeHeight, -0.055], 0.052, 0.066);
+    const foot = new CylinderGeometry(0.034, 0.037, 0.028, 12);
+    const footMaterial = new MeshStandardMaterial({ color: '#463629', roughness: 0.9 });
+    for (const [x, z] of easelFeet) {
+        const pad = new Mesh(foot, footMaterial);
+        pad.position.set(x, 0.015, z);
+        group.add(pad);
+    }
     const axle = new Mesh(new CylinderGeometry(0.023, 0.023, 0.27, 20), brass);
     axle.rotation.z = Math.PI / 2;
     axle.position.set(0, 1.73, -0.093);
@@ -57,6 +68,7 @@ export function buildArtistEasel(targets: Mesh[], signature: HTMLImageElement) {
         if (verts instanceof BufferAttribute) verts.setUsage(DynamicDrawUsage);
         const front = new Mesh(surface, new MeshBasicMaterial({ color: '#f2e6d2', toneMapped: false }));
         front.name = photo.title;
+        front.castShadow = true;
         front.userData.action = 'easel';
         targets.push(front);
         const page = new Group();
@@ -98,7 +110,9 @@ export function buildArtistEasel(targets: Mesh[], signature: HTMLImageElement) {
     }
     let turning: { leaf: number; reverse: boolean; elapsed: number } | null = null;
     let disposed = false;
-    const ready = Promise.all(pages.map(async ({ front }, i) => {
+    let preparing = false;
+    async function printPage(i: number) {
+        const { front } = pages[i];
         const item = archivePhotos[i], image = new Image();
         image.src = archiveImage(item.file);
         try { await image.decode(); } catch { /* The caption still identifies an unavailable print. */ }
@@ -123,13 +137,22 @@ export function buildArtistEasel(targets: Mesh[], signature: HTMLImageElement) {
         front.material.color.set(0xffffff);
         front.material.map = map;
         front.material.needsUpdate = true;
-    }));
+    }
+    function prepare() {
+        if (preparing) return;
+        preparing = true;
+        pages.forEach((_, i) => void printPage(i));
+    }
     return {
-        group, ready,
+        group, prepare,
         get index() { return index; },
         get busy() { return turning !== null; },
+        grip(step: -1 | 1) {
+            return pages[index].front.localToWorld(new Vector3(step * width * 0.38, -height * 0.70, 0.01));
+        },
         turn(step: -1 | 1, reduced: boolean) {
             if (turning) return;
+            prepare();
             const old = index;
             index = (index + step + pageCount) % pageCount;
             stack();

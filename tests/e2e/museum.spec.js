@@ -1,6 +1,14 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 
+async function returningVisitor(page) {
+    await page.addInitScript(() => {
+        localStorage.setItem('byron.visit.visitor', 'woman');
+        localStorage.setItem('byron.visit.sound', 'off');
+        localStorage.setItem('byron.visit.tutorial', 'done');
+    });
+}
+
 test('la introducción puede saltarse con el teclado y se recuerda durante la sesión', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await page.goto('./');
@@ -19,18 +27,146 @@ test('colección editorial sin inicializar WebGL, ficha y foco', async ({ page, 
         if (/\.(?:glb|ktx2|exr)(?:\?|$)/.test(req.url())) sceneRequests.push(req.url());
     });
     await page.goto('./');
-    const details = page.getByRole('button', { name: 'Ver ficha de Velitas' });
+    const details = page.getByRole('button', { name: 'Ver ficha de Obra 18' });
     await details.click();
-    await expect(page.getByRole('dialog')).toContainText('Velitas');
+    await expect(page.getByRole('dialog')).toContainText('Obra 18');
     await page.keyboard.press('Escape');
     await expect(details).toBeFocused();
     if (isMobile) await page.getByRole('button', { name: /Menú/ }).click();
     await page.getByRole('link', { name: 'Obras', exact: true }).click();
     await expect(page.locator('.ed-work')).toHaveCount(29);
+    await expect(page.locator('.ed-work-title', { hasText: 'Otra lectura' })).toHaveCount(5);
+    await expect(page.getByRole('combobox', { name: 'Filtrar por sala' }).locator('option')).toHaveText([
+        'Todas las salas',
+        'Música',
+        'Abstracción',
+        'Mujeres',
+        'Luces',
+        'Patio central',
+    ]);
+    await page.getByRole('combobox', { name: 'Filtrar por sala' }).selectOption({ label: 'Patio central' });
+    await expect(page.locator('.ed-work-title')).toHaveText(['Retrato de Byron Gálvez']);
     expect(sceneRequests).toEqual([]);
 });
 
-test('visita guiada desde la plaza, seis salas de planta baja y ficha de una obra', async ({ page }) => {
+test('la primera carga ofrece sonido y recuerda que el visitante prefirió el silencio', async ({ page }) => {
+    const audioRequests = [];
+    page.on('request', (request) => {
+        if (request.url().includes('/src/assets/audio/')) audioRequests.push(request.url());
+    });
+    await page.goto('./');
+    await page.getByRole('button', { name: 'Explorar museo', exact: true }).click();
+    const character = page.getByRole('region', { name: 'Personaje de la visita' });
+    await expect(character.getByRole('radio')).toHaveCount(4);
+    await expect(character.getByRole('radio', { name: 'Mujer con bolso' })).toBeChecked();
+    await character.getByRole('radio', { name: 'Hombre con bastón' }).check();
+    await character.getByRole('button', { name: 'Usar este personaje' }).click();
+    const prompt = page.getByRole('region', { name: 'Sonido de la visita' });
+    await expect(prompt).toBeVisible();
+    await prompt.getByRole('button', { name: 'Continuar en silencio' }).click();
+    await expect(prompt).toBeHidden();
+    await page.getByRole('button', { name: 'Salir', exact: true }).click();
+    await page.getByRole('button', { name: 'Explorar museo', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Activar sonido', exact: true })).toBeVisible();
+    await expect(prompt).toHaveCount(0);
+    await page.getByRole('button', { name: 'Ajustes', exact: true }).click();
+    await expect(page.getByRole('combobox', { name: 'Personaje' })).toHaveValue('man-cane');
+    expect(audioRequests).toEqual([]);
+});
+
+test('la música arranca al activar el sonido y se detiene al silenciar', async ({ page }) => {
+    const recordings = new Set();
+    page.on('response', (response) => {
+        if (response.ok() && response.url().includes('/src/assets/audio/visit/')) {
+            recordings.add(new URL(response.url()).pathname.split('/').at(-1));
+        }
+    });
+    await page.goto('./');
+    await page.getByRole('button', { name: 'Explorar museo', exact: true }).click();
+    await page.getByRole('button', { name: 'Usar este personaje' }).click();
+    await page
+        .getByRole('region', { name: 'Sonido de la visita' })
+        .getByRole('button', { name: 'Activar sonido' })
+        .click();
+    const mute = page.getByRole('button', { name: 'Silenciar', exact: true });
+    const audio = page.locator('.visit audio');
+    await expect(mute).toBeVisible();
+    await expect.poll(() => audio.evaluate((element) => element.currentTime)).toBeGreaterThan(0);
+    await expect.poll(() => ['day.mp3', 'birds.mp3'].every((file) => recordings.has(file))).toBe(true);
+    expect(recordings.has('night.mp3')).toBe(false);
+    await page.getByRole('button', { name: 'Ajustes', exact: true }).click();
+    await page.getByRole('combobox', { name: 'Momento del día' }).selectOption('night');
+    await expect.poll(() => recordings.has('night.mp3')).toBe(true);
+    await page.getByRole('button', { name: 'Cerrar', exact: true }).click();
+    await page.getByRole('button', { name: 'Salir', exact: true }).click();
+    await page.getByRole('button', { name: 'Explorar museo', exact: true }).click();
+    await expect(mute).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Sonido de la visita' })).toHaveCount(0);
+    await expect.poll(() => audio.evaluate((element) => element.currentTime)).toBeGreaterThan(0);
+    await mute.click();
+    await expect.poll(() => audio.evaluate((element) => element.paused)).toBe(true);
+    await expect(page.getByRole('button', { name: 'Activar sonido', exact: true })).toBeVisible();
+});
+
+test('la práctica exige mover el ratón y pulsar las teclas antes de desaparecer', async ({ page, isMobile }) => {
+    test.skip(isMobile, 'Práctica de teclado y ratón');
+    await page.goto('./?quality=light');
+    await page.getByRole('button', { name: 'Explorar museo' }).click();
+    await page.getByRole('button', { name: 'Usar este personaje' }).click();
+    await page.getByRole('button', { name: 'Continuar en silencio' }).click();
+    const tutorial = page.getByRole('region', { name: 'Práctica de controles' });
+    await expect(tutorial.getByRole('heading')).toHaveText('Entra a la vista 3D');
+    await page.keyboard.press('KeyA');
+    await expect(tutorial.getByRole('heading')).toHaveText('Entra a la vista 3D');
+    const canvas = page.locator('.visit canvas');
+    await canvas.click();
+    await expect.poll(() => canvas.evaluate((element) => document.pointerLockElement === element)).toBe(true);
+    await expect(tutorial.getByRole('heading')).toHaveText('Mira a tu alrededor');
+    const { x, y, width, height } = await canvas.boundingBox();
+    await page.mouse.move(x + width / 2 + 45, y + height / 2 + 16, { steps: 3 });
+    await expect(tutorial.getByRole('heading')).toHaveText('Da unos pasos');
+    for (const key of ['KeyA', 'KeyD', 'KeyW']) await page.keyboard.press(key);
+    await expect(tutorial.locator('kbd[data-pressed=true]')).toHaveCount(3);
+    await page.keyboard.press('KeyS');
+    await expect(tutorial).toBeHidden();
+    await page.keyboard.press('Escape');
+    await expect.poll(() => page.evaluate(() => document.pointerLockElement === null)).toBe(true);
+    await expect(page.getByRole('button', { name: 'Salir', exact: true })).toBeEnabled();
+});
+
+test('el punto de mira acciona un objeto y el gesto termina aunque se suelte el ratón', async ({ page, isMobile }) => {
+    test.skip(isMobile, 'Puntero de escritorio');
+    await returningVisitor(page);
+    await observeVisitCamera(page);
+    await page.goto('./?quality=light');
+    await page.getByRole('button', { name: 'Explorar museo' }).click();
+    const canvas = page.locator('.visit canvas');
+    const exit = page.getByRole('button', { name: 'Salir', exact: true });
+    await expect(exit).toBeEnabled();
+    await page.evaluate(() => {
+        const { scene, camera } = window.visitView;
+        let target;
+        scene.getObjectByName('Agua').traverse((mesh) => {
+            if (mesh.userData.contact) target = mesh;
+        });
+        const point = target.localToWorld(target.userData.contact.clone());
+        camera.position.set(point.x, 0.9, point.z + 1.55);
+        camera.lookAt(point);
+    });
+    await expect(page.locator('.visit__aim')).toContainText('Beber agua');
+    await canvas.click();
+    await expect.poll(() => canvas.evaluate((element) => document.pointerLockElement === element)).toBe(true);
+    await page.mouse.down();
+    await page.mouse.up();
+    await expect(exit).toBeDisabled();
+    await page.keyboard.press('Escape');
+    await expect.poll(() => page.evaluate(() => document.pointerLockElement === null)).toBe(true);
+    await expect(exit).toBeDisabled();
+    await expect(exit).toBeEnabled();
+    await expect(page.getByRole('main', { name: 'Visita al museo' })).toBeVisible();
+});
+
+test('visita guiada desde la plaza, patio y pasillo de cuatro capítulos y ficha de una obra', async ({ page }) => {
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     await page.goto('./#recorrido');
@@ -52,34 +188,42 @@ test('visita guiada desde la plaza, seis salas de planta baja y ficha de una obr
     const plan = page.getByRole('dialog', { name: 'Plano del museo' });
     const artworks = plan.getByRole('region', { name: 'Obras en exposición' }).getByRole('button');
     const catalogue = JSON.parse(readFileSync(new URL('../../src/data/artworks.json', import.meta.url), 'utf8'));
-    expect((await artworks.allTextContents()).sort()).toEqual(catalogue.map(({ title }) => title).sort());
-    for (const title of [
-        'Abstracción y materia',
-        'La figura humana',
-        'Luz y movimiento',
-        'Escultura y volumen',
-        'Arte público',
-        'Legado',
-    ]) {
+    const images = new Set(catalogue.map(({ image }) => image));
+    expect(await artworks.allTextContents()).toEqual([
+        ...Array.from({ length: images.size - 1 }, (_, i) => 'Obra ' + String(i + 1).padStart(2, '0')),
+        'Retrato de Byron Gálvez',
+    ]);
+    await expect(plan.locator('.visit__court-studies circle')).toHaveCount(3);
+    await expect(plan.locator('.visit__plan-room')).toHaveCount(4);
+    await plan.getByRole('link', { name: 'Ir al retrato de Byron Gálvez' }).click();
+    await page.getByRole('button', { name: 'Ver retrato de Byron Gálvez' }).click();
+    const portrait = page.getByRole('dialog', { name: 'Retrato de Byron Gálvez' });
+    await expect(portrait).toContainText('Patio central');
+    await expect(portrait.getByRole('button', { name: 'Ver animación' })).toBeVisible();
+    await portrait.getByRole('button', { name: 'Cerrar' }).click();
+    await page.getByRole('button', { name: 'Plano', exact: true }).click();
+    for (const title of ['Esculturas del patio', 'Música', 'Abstracción', 'Mujeres', 'Luces']) {
         await plan.getByRole('link', { name: 'Ir a ' + title, exact: true }).click();
         await expect(location).toContainText(title);
         await expect(location).toContainText('Planta baja');
-        if (title !== 'Legado') await page.getByRole('button', { name: 'Plano', exact: true }).click();
+        if (title !== 'Luces') await page.getByRole('button', { name: 'Plano', exact: true }).click();
     }
     await expect(page.getByRole('button', { name: 'Siguiente', exact: true })).toBeDisabled();
     await page.getByRole('button', { name: 'Plano', exact: true }).click();
     await expect(plan.locator('circle.you')).toHaveCount(1);
-    await plan.getByRole('button', { name: 'Violoncello', exact: true }).click();
-    await expect(page.locator('.ed-dialog[open]')).toContainText('Violoncello');
+    await plan.getByRole('button', { name: 'Obra 02', exact: true }).click();
+    await expect(page.locator('.ed-dialog[open]')).toContainText('Obra 02');
     await page.keyboard.press('Escape');
-    await expect(location).toContainText('Legado');
+    await expect(location).toContainText('Luces');
     await page.getByRole('button', { name: 'Salir', exact: true }).click();
     await expect(page.getByRole('button', { name: /Comenzar recorrido/ })).toBeVisible();
     expect(errors).toEqual([]);
 });
 
 test('el momento del día se puede fijar, recordar y devolver al ciclo automático', async ({ page }) => {
-    await page.goto('./');
+    await returningVisitor(page);
+    await observeVisitCamera(page);
+    await page.goto('./?quality=balanced');
     await page.getByRole('button', { name: 'Explorar museo' }).click();
     const settings = page.getByRole('button', { name: 'Ajustes', exact: true });
     const moment = page.getByRole('combobox', { name: 'Momento del día' });
@@ -94,8 +238,56 @@ test('el momento del día se puede fijar, recordar y devolver al ciclo automáti
     await page.getByRole('button', { name: 'Explorar museo' }).click();
     await settings.click();
     await expect(moment).toHaveValue('night');
+    await expect
+        .poll(() =>
+            page.evaluate(() => {
+                const scene = window.visitView?.scene;
+                const skylight = scene?.getObjectByName('Luz del cielo');
+                const sun = skylight?.children.find((light) => light.isDirectionalLight && light.castShadow);
+                const slab = scene
+                    ?.getObjectByName('Planta baja')
+                    ?.children.find((child) => child.material?.name === 'Pavimento');
+                const fixtures = scene?.getObjectByName('Iluminación del patio y del vestíbulo');
+                let litSpots = 0;
+                fixtures?.traverse((light) => {
+                    if (light.isSpotLight && light.intensity > 0) litSpots++;
+                });
+                const birds = scene?.getObjectByName('Bandadas del jardín');
+                const fireflies = scene?.getObjectByName('Luciérnagas en las jardineras');
+                return Boolean(
+                    sun?.shadow.map?.depthTexture &&
+                    slab?.receiveShadow &&
+                    !slab.material.lightMap &&
+                    !slab.material.envMap &&
+                    litSpots >= 4 &&
+                    birds?.visible === false &&
+                    fireflies?.visible,
+                );
+            }),
+        )
+        .toBe(true);
+    const galleryLights = () =>
+        page.evaluate(() =>
+            window.visitView.scene
+                .getObjectByName('Planta baja')
+                .children.map((child) => child.material)
+                .filter((material) => material?.name.startsWith('Luz de galería · '))
+                .map((material) => ({ color: material.emissive.getHex(), intensity: material.emissiveIntensity })),
+        );
+    const night = await galleryLights();
+    expect(new Set(night.map((light) => light.color)).size).toBe(4);
+    await moment.selectOption('day');
+    await expect
+        .poll(() => page.evaluate(() => window.visitView?.scene?.getObjectByName('Bandadas del jardín')?.visible))
+        .toBe(true);
+    const day = await galleryLights();
+    expect(day).toHaveLength(4);
+    for (const light of day) {
+        expect(light.intensity).toBeGreaterThan(0);
+        expect(light.intensity).toBeLessThan(night.find((item) => item.color === light.color).intensity);
+    }
     await moment.selectOption({ label: 'Ciclo automático' });
-    await expect(page.getByRole('dialog')).toContainText('seis minutos');
+    await expect(page.getByRole('dialog')).toContainText('18 minutos');
 });
 
 test('recuperación tras un fallo de carga real del edificio', async ({ page, isMobile }) => {
@@ -132,6 +324,7 @@ test('recuperación tras un fallo de carga real del edificio', async ({ page, is
 });
 
 test('dos dedos controlan movimiento y mirada de forma independiente', async ({ page, isMobile }) => {
+    await returningVisitor(page);
     test.skip(!isMobile, 'Entrada de pantalla táctil');
     await page.goto('./');
     await page.getByRole('button', { name: /Explorar museo/ }).click();
@@ -153,23 +346,41 @@ test('dos dedos controlan movimiento y mirada de forma independiente', async ({ 
     expect(Number(await page.locator('circle.you').getAttribute('cy'))).toBeLessThan(start - 0.1);
 });
 
-test('la exploración libre cruza la entrada exterior y vuelve al patio desde una sala', async ({ page, isMobile }) => {
+test('la exploración libre cruza la entrada exterior y vuelve al patio por el extremo de Música', async ({
+    page,
+    isMobile,
+}) => {
+    await returningVisitor(page);
     test.skip(isMobile, 'Teclado de escritorio');
+    await observeVisitCamera(page);
     await page.goto('./');
     await page.getByRole('button', { name: /Explorar museo/ }).click();
     const location = page.locator('.visit__location');
     await expect(location).toContainText('Plaza de acceso');
+    const opening = () =>
+        page.evaluate(() => window.visitView.scene.getObjectByName('Puerta automática de acceso').userData.opening);
+    await expect.poll(opening).toBe(0);
     await page.keyboard.down('ShiftLeft');
     await page.keyboard.down('KeyW');
     try {
         await expect(location).toContainText('Vestíbulo', { timeout: 50_000 });
+        await expect.poll(opening).toBeGreaterThan(0.8);
+        await page.waitForFunction(() => window.visitView.camera.position.z < 11);
     } finally {
         await page.keyboard.up('KeyW');
         await page.keyboard.up('ShiftLeft');
     }
+    await expect.poll(opening).toBe(0);
+    await page.keyboard.down('KeyS');
+    try {
+        await expect(location).toContainText('Plaza de acceso', { timeout: 15000 });
+        await expect.poll(opening).toBeGreaterThan(0.8);
+    } finally {
+        await page.keyboard.up('KeyS');
+    }
     await page.getByRole('button', { name: 'Plano', exact: true }).click();
-    await page.getByRole('button', { name: 'La figura humana', exact: true }).click();
-    await expect(location).toContainText('La figura humana');
+    await page.getByRole('button', { name: 'Música', exact: true }).click();
+    await expect(location).toContainText('Música');
     await page.keyboard.down('KeyS');
     try {
         await expect(location).toContainText('Vestíbulo', { timeout: 10000 });
@@ -195,6 +406,7 @@ test('una GPU no disponible conserva la colección editorial', async ({ page, is
 });
 
 test('el recorrido tolera un adaptador enmascarado y permite recuperar el contexto', async ({ page, isMobile }) => {
+    await returningVisitor(page);
     test.skip(isMobile, 'Pérdida explícita del contexto de escritorio');
     await page.addInitScript(() => {
         const proto = window.WebGL2RenderingContext.prototype;
@@ -219,7 +431,8 @@ test('el recorrido tolera un adaptador enmascarado y permite recuperar el contex
     await expect(page.locator('.visit__location')).toContainText('Plaza de acceso');
 });
 
-test('el archivo fotográfico abre en planta alta y permite regresar a la sala de escultura', async ({ page }) => {
+test('el archivo fotográfico abre en planta alta y permite regresar al pasillo de Mujeres', async ({ page }) => {
+    await returningVisitor(page);
     const errors = [];
     page.on('pageerror', (error) => errors.push(error.message));
     page.on('console', (message) => {
@@ -249,20 +462,59 @@ test('el archivo fotográfico abre en planta alta y permite regresar a la sala d
     const call = page.getByRole('button', { name: 'Llamar al ascensor' });
     const status = page.locator('.visit__lift-status');
     await call.click();
-    await expect(status).toHaveText('Bajando a la sala de escultura');
-    await expect(page.locator('.visit__location')).toContainText('Escultura y volumen');
-    await expect(status).toHaveText('Cerrando puertas del rellano');
+    await expect(status).toHaveText('Bajando al pasillo de Mujeres');
+    await expect(page.locator('.visit__location')).toContainText('Mujeres');
+    // Reduced motion shortens this phase to 441 ms. Observe it on animation
+    // frames so Playwright's increasing retry interval cannot skip the message.
+    await page.waitForFunction(
+        () => document.querySelector('.visit__lift-status')?.textContent === 'Cerrando puertas del rellano',
+    );
     await call.click();
     await expect(status).toHaveText('Subiendo al archivo fotográfico');
     await expect(page.locator('.visit__location')).toContainText('Archivo fotográfico');
     await expect(call).toBeVisible();
     await expect(status).toBeEmpty();
+    await plan.click();
+    await page.getByRole('button', { name: 'Ver desde el ventanal' }).click();
+    await expect(page.locator('.visit__location')).toContainText('Planta alta');
+    await expect(call).toBeHidden();
+    await plan.click();
+    const windowPlan = page.getByLabel('Plano de planta alta');
+    const windowEdge = await windowPlan.locator('.visit__glazing').evaluate((path) => {
+        const { x, y, width, height } = path.getBBox();
+        return { x, y, width, height };
+    });
+    const marker = windowPlan.locator('circle.you');
+    const x = Number(await marker.getAttribute('cx'));
+    const z = Number(await marker.getAttribute('cy'));
+    expect(x).toBeGreaterThan(windowEdge.x);
+    expect(x).toBeLessThan(windowEdge.x + windowEdge.width);
+    expect(z).toBeGreaterThan(windowEdge.y);
+    expect(z).toBeLessThan(windowEdge.y + windowEdge.height);
+    await page.getByRole('button', { name: 'Ir al ascensor', exact: true }).click();
+    await expect(call).toBeVisible();
     expect(errors).toEqual([]);
+});
+
+test('la visita guiada permite mirar por el ventanal y regresar a las fotografías', async ({ page }) => {
+    await returningVisitor(page);
+    await page.goto('./#recorrido');
+    await page.getByRole('button', { name: /Comenzar recorrido/ }).click();
+    const button = (name) => page.getByRole('button', { name, exact: true });
+    await button('Plano').click();
+    await button('Planta alta').click();
+    await button('Ir al archivo fotográfico').click();
+    await button('Mirar por el ventanal').click();
+    await button('Volver a las fotografías').click();
+    await expect(button('Ver fotografía de Byron Gálvez')).toBeVisible();
+    await button('Volver al recorrido').click();
+    await expect(page.locator('.visit__location')).toContainText('Mujeres');
 });
 
 test('la firma y las dos vistas de la plaza se conservan al recorrer el jardín con el mosaico de respaldo', async ({
     page,
 }) => {
+    await returningVisitor(page);
     await page.route('**/el-pisal-fragment.glb', (route) => route.abort());
     await page.goto('./');
     await expect(page.locator('img.bg-mark').first()).toHaveAttribute('src', /firma-byron\.webp$/);
@@ -293,7 +545,7 @@ test('la firma y las dos vistas de la plaza se conservan al recorrer el jardín 
 
 async function observeVisitCamera(page) {
     await page.addInitScript(() => {
-        window.__THREE_DEVTOOLS__ = new EventTarget();
+        window.__THREE_DEVTOOLS__ = new window.EventTarget();
         window.__THREE_DEVTOOLS__.addEventListener('observe', ({ detail: renderer }) => {
             if (!renderer.isWebGLRenderer) return;
             const render = renderer.render;
@@ -308,13 +560,19 @@ async function observeVisitCamera(page) {
 }
 
 test('el caballete conserva los cuatro lienzos y devuelve a la caminata', async ({ page, isMobile }) => {
+    await returningVisitor(page);
     await observeVisitCamera(page);
+    const photos = [];
+    page.on('request', (request) => {
+        if (request.url().includes('/museum/archivo/')) photos.push(request.url());
+    });
     if (!isMobile) await page.emulateMedia({ reducedMotion: 'no-preference' });
     await page.goto('./');
     const button = (name) => page.getByRole('button', { name, exact: true });
     if (!isMobile) await button('Saltar introducción').click();
     await button('Explorar museo').click();
     await button('Plano').click();
+    expect(photos).toEqual([]);
     await button('Caballete de Byron').click();
     const pose = () => page.evaluate(() => window.visitView.camera.position.toArray());
     const start = await pose();
@@ -323,6 +581,9 @@ test('el caballete conserva los cuatro lienzos y devuelve a la caminata', async 
     const next = panel.getByRole('button', { name: 'Fotografía siguiente' });
     const prev = panel.getByRole('button', { name: 'Fotografía anterior' });
     await expect(panel.getByRole('heading')).toHaveText('Retrato de Byron Gálvez');
+    await page.waitForFunction(
+        () => window.visitView.scene.getObjectByName('Retrato de Byron Gálvez').material.map?.isCanvasTexture,
+    );
     await expect(next).toBeFocused();
     await page.keyboard.press('ArrowRight');
     await expect(panel.getByRole('heading')).toHaveText('En la mesa de trabajo');
@@ -349,16 +610,28 @@ test('el caballete conserva los cuatro lienzos y devuelve a la caminata', async 
     await expect.poll(pose).toEqual(start);
 });
 
-test('las bancas permiten mirar sentado y las cartelas llevan a las obras de su sala', async ({ page, isMobile }) => {
+test('las bancas permiten mirar sentado y las cartelas llevan a las obras de cada capítulo', async ({
+    page,
+    isMobile,
+}) => {
+    await returningVisitor(page);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
     await observeVisitCamera(page);
     await page.goto('./');
     const button = (name) => page.getByRole('button', { name, exact: true });
     await button('Explorar museo').click();
     const go = async (name) => {
         await button('Plano').click();
-        await button(name).click();
+        await page.getByRole('link', { name: 'Ir a ' + name, exact: true }).click();
     };
-    await go('La figura humana');
+    await go('Mujeres');
+    // The seats now follow the low wall, facing the works across the lane.
+    await page.evaluate(() => {
+        const { camera, scene } = window.visitView;
+        const seat = scene.getObjectByName('seat-gallery');
+        const target = seat.getWorldPosition(camera.position.clone());
+        camera.lookAt(target.x, camera.position.y, target.z);
+    });
     const sit = button('Sentarse en la banca');
     await page.keyboard.down('w');
     try {
@@ -371,8 +644,8 @@ test('las bancas permiten mirar sentado y las cartelas llevan a las obras de su 
     await sit.click();
     const stand = button('Levantarse de la banca');
     await expect(stand).toBeVisible();
+    await expect.poll(async () => (await pose())[1]).toBeCloseTo(1.18, 2);
     const seated = await pose();
-    expect(seated[1]).toBeCloseTo(1.18, 2);
     await page.keyboard.down('w');
     await page.keyboard.down('ArrowLeft');
     const yaw = await page.evaluate(() => window.visitView.camera.quaternion.y);
@@ -385,52 +658,26 @@ test('las bancas permiten mirar sentado y las cartelas llevan a las obras de su 
     expect(await pose()).toEqual(seated);
     await stand.click();
     await expect.poll(pose).toEqual(before);
-    await go('La figura humana');
-    await page.keyboard.down('s');
-    // Back out of the gallery along the entry sightline; the label is mounted on its courtyard side.
-    try {
-        await page.waitForFunction(() => window.visitView.camera.position.x < 16.5);
-    } finally {
-        await page.keyboard.up('s');
-    }
-    const target = await page.evaluate(() => {
-        const { camera, scene } = window.visitView;
-        const signs = [];
-        scene.traverse((mesh) => {
-            if (mesh.userData.action === 'room-gallery') signs.push(mesh);
-        });
-        const wallLabel = signs.find((sign) => sign.position.y < 2);
-        const center = wallLabel.getWorldPosition(camera.position.clone());
-        const ahead = camera.getWorldDirection(camera.position.clone());
-        const dx = center.x - camera.position.x,
-            dz = center.z - camera.position.z;
-        let yaw = Math.atan2(-dx, -dz) - Math.atan2(-ahead.x, -ahead.z);
-        yaw = Math.atan2(Math.sin(yaw), Math.cos(yaw));
-        return { yaw, range: center.distanceTo(camera.position) };
-    });
-    expect(target.range).toBeLessThan(8);
-    if (isMobile) {
-        // Center the small target in the narrower portrait field of view.
-        const canvas = await page.locator('.visit canvas').boundingBox();
-        const x = canvas.x + canvas.width * 0.55,
-            y = canvas.y + canvas.height * 0.45;
-        await page.mouse.move(x, y);
-        await page.mouse.down();
-        await page.mouse.move(x - target.yaw / 0.004, y, { steps: 6 });
-        await page.mouse.up();
-    }
+    await go('Mujeres');
+    // The corresponding text is on the corridor side of the screen.
     const label = await page.evaluate(() => {
         const { camera, scene } = window.visitView;
-        let label;
-        scene.traverse((o) => {
-            if (o.userData.action === 'room-gallery' && o.position.y < 2) label = o;
-        });
-        const p = label.getWorldPosition(camera.position.clone()).project(camera);
-        return { x: ((1 + p.x) * innerWidth) / 2, y: ((1 - p.y) * innerHeight) / 2 };
+        const panel = scene.getObjectByName('chapter-gallery');
+        const center = panel.getWorldPosition(camera.position.clone());
+        camera.lookAt(center);
+        return { range: center.distanceTo(camera.position), x: innerWidth / 2, y: innerHeight / 2 };
     });
-    await page.locator('.visit canvas').click({ position: label });
-    const guide = page.getByRole('dialog', { name: 'Cartela de sala' });
-    await expect(guide.getByRole('heading', { name: 'La figura humana' })).toBeVisible();
-    await guide.getByRole('button', { name: 'Velitas' }).click();
-    await expect(page.locator('.ed-dialog[open]')).toContainText('Velitas');
+    expect(label.range).toBeLessThan(8);
+    const canvas = page.locator('.visit canvas');
+    if (isMobile) await canvas.click({ position: { x: label.x, y: label.y } });
+    else {
+        await canvas.click();
+        await expect.poll(() => canvas.evaluate((element) => document.pointerLockElement === element)).toBe(true);
+        await page.mouse.down();
+        await page.mouse.up();
+    }
+    const guide = page.getByRole('dialog', { name: 'Cartela del recorrido' });
+    await expect(guide.getByRole('heading', { name: 'Mujeres' })).toBeVisible();
+    await guide.getByRole('button', { name: 'Obra 12' }).click();
+    await expect(page.locator('.ed-dialog[open]')).toContainText('Obra 12');
 });

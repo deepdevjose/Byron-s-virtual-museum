@@ -1,11 +1,25 @@
-import { CircleGeometry, Matrix4, ShaderMaterial, type Group } from 'three';
-import { courtZ, innerRadius } from './groundPlan';
+import { CircleGeometry, Matrix4, MeshBasicMaterial, ShaderMaterial, type Group } from 'three';
+import { canvasMap } from './exteriorMaterials';
+import { courtZ, courtRadius } from './groundPlan';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 
 export type FloorQuality = 'high' | 'balanced' | 'light';
 
-// A circular reflector follows the court slab. A small projected reflection
-// captures only changing viewpoints; the underlying PBR floor retains its bake.
+// Share the same soft contact falloff across the architecture and the movable props.
+export function contactShade() {
+    const map = canvasMap(128, 128, (ctx) => {
+        const gradient = ctx.createRadialGradient(64, 64, 4, 64, 64, 64);
+        gradient.addColorStop(0, 'rgba(40,26,12,.55)');
+        gradient.addColorStop(0.62, 'rgba(40,26,12,.34)');
+        gradient.addColorStop(1, 'rgba(40,26,12,0)');
+        ctx.fillStyle = gradient;
+        ctx.fillRect(0, 0, 128, 128);
+    });
+    return new MeshBasicMaterial({ map, transparent: true, depthWrite: false, toneMapped: false });
+}
+
+// A restrained sheen under the skylight. Blend out before the edge so the
+// projected reflection never draws a dark circle around the polished stone.
 const stoneShader = {
     name: 'Pulido de piedra',
     uniforms: { tDiffuse: { value: null }, color: { value: null }, textureMatrix: { value: null } },
@@ -13,7 +27,9 @@ const stoneShader = {
         uniform mat4 textureMatrix;
         varying vec4 projected;
         varying vec3 worldPoint;
+        varying vec2 floorUv;
         void main() {
+            floorUv = uv;
             projected = textureMatrix * vec4(position, 1.0);
             worldPoint = (modelMatrix * vec4(position, 1.0)).xyz;
             gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
@@ -22,6 +38,7 @@ const stoneShader = {
         uniform sampler2D tDiffuse;
         varying vec4 projected;
         varying vec3 worldPoint;
+        varying vec2 floorUv;
         void main() {
             vec2 uv = projected.xy / projected.w;
             vec3 eye = normalize(cameraPosition - worldPoint);
@@ -33,7 +50,9 @@ const stoneShader = {
                       texture2D(tDiffuse, uv+vec2(-spread.x,spread.y)).rgb) * 0.19;
             vec2 edge = min(uv, 1.0-uv);
             float coverage = smoothstep(0.0, 0.025, min(edge.x,edge.y));
-            gl_FragColor = vec4(sheen, coverage * (0.035 + 0.25 * grazing*grazing));
+            coverage *= 1.0 - smoothstep(.34, .50, length(floorUv - .5));
+            sheen /= 1.0 + max(0.0, max(sheen.r, max(sheen.g, sheen.b)) - 1.0) * 0.35;
+            gl_FragColor = vec4(sheen, coverage * (0.026 + 0.095 * grazing*grazing));
             #include <tonemapping_fragment>
             #include <colorspace_fragment>
         }`,
@@ -55,7 +74,7 @@ export function polishedFloor(root: Group, hdrTargets: boolean) {
             return;
         }
         if (reflector) return;
-        const plane = new Reflector(new CircleGeometry(innerRadius - 0.28, 80), {
+        const plane = new Reflector(new CircleGeometry(courtRadius - 0.28, 80), {
             shader: stoneShader,
             textureWidth: 320,
             textureHeight: 192,

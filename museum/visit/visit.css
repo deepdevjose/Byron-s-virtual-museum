@@ -41,6 +41,7 @@
 }
 .visit__top button,
 .visit__audio,
+.visit__sound-choice button,
 .visit__inspect,
 .visit__cancel,
 .visit__tour button,
@@ -90,9 +91,30 @@
     left: 50%;
     top: 50%;
     transform: translate(-50%, -50%);
-    font-size: 23px;
-    text-shadow: 0 1px 4px #281d0d;
+    z-index: 1;
+    width: 5px;
+    height: 5px;
+    background: #fff2de;
+    border-radius: 50%;
+    box-shadow: 0 0 0 1px #2d201d9c;
     pointer-events: none;
+}
+.visit__aim[data-active=true] {
+    box-shadow: 0 0 0 3px #463322a6, 0 0 0 4px #fff0d4;
+}
+.visit__aim small {
+    position: absolute;
+    top: 18px;
+    left: 50%;
+    transform: translateX(-50%);
+    padding: .3rem .5rem;
+    width: max-content;
+    max-width: 75vw;
+    border-radius: 4px;
+    background: #2a211be8;
+    color: #fff0da;
+    font: 13px/1.35 Arial, sans-serif;
+    text-align: center;
 }
 .visit__walk,
 .visit__tour {
@@ -120,12 +142,125 @@
     bottom: max(22px, env(safe-area-inset-bottom));
     z-index: 2;
 }
+.visit__sound-choice,
+.visit__sound-error {
+    position: absolute;
+    right: clamp(15px, 3vw, 42px);
+    bottom: max(22px, env(safe-area-inset-bottom));
+    z-index: 3;
+    width: min(360px, calc(100% - 30px));
+    box-sizing: border-box;
+    padding: 1rem;
+    background: #2a211bf5;
+    border: 1px solid #eadfc56b;
+    border-radius: 4px;
+}
+.visit__sound-choice--loading,
+.visit__sound-error {
+    bottom: calc(max(22px, env(safe-area-inset-bottom)) + 54px);
+}
+.visit__sound-choice:not(.visit__sound-choice--loading) {
+    top: max(82px, calc(env(safe-area-inset-top) + 72px));
+    bottom: auto;
+    pointer-events: none;
+}
+.visit__sound-choice button {
+    pointer-events: auto;
+}
+.visit__sound-choice h2 {
+    margin: 0;
+    font: 1.4rem/1.15 Georgia, serif;
+}
+.visit__sound-choice p,
+.visit__sound-error {
+    margin: 0.5rem 0 0;
+    font-size: 0.85rem;
+    line-height: 1.45;
+}
+.visit__sound-choice > div {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    margin-top: 0.85rem;
+}
+.visit__sound-choice button {
+    padding-inline: 0.7rem;
+    font-size: 0.83rem;
+}
+.visit__sound-choice button:first-child {
+    background: #f1dfba;
+    color: #2a211b;
+}
+.visit__sound-choice.visit__visitor-picker {
+    width: min(300px, calc(100% - 30px));
+    pointer-events: auto;
+}
+.visit__visitor-picker fieldset {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .55rem;
+    margin: .9rem 0;
+    padding: 0;
+    border: 0;
+}
+.visit__visitor-picker label {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: .35rem;
+    padding: .55rem;
+    border: 1px solid #eadfc56b;
+    border-radius: 4px;
+    cursor: pointer;
+}
+.visit__visitor-picker label:has(:checked) {
+    border-color: #efd6a5;
+    background: #4d3e2e;
+}
+.visit__visitor-picker input { accent-color: #f1dfba; }
+.visit__visitor-picker > button {
+    width: 100%;
+    background: #f1dfba;
+    color: #2a211b;
+}
+.visit__tutorial {
+    position: absolute;
+    left: clamp(15px, 3vw, 42px);
+    bottom: max(95px, calc(env(safe-area-inset-bottom) + 75px));
+    width: min(290px, calc(100% - 30px));
+    box-sizing: border-box;
+    padding: .8rem 1rem;
+    border: 1px solid #eadfc56b;
+    border-radius: 4px;
+    background: #2a211bef;
+    color: #fff0da;
+    pointer-events: none;
+}
+.visit__tutorial h2 { margin: 0; font: 1.14rem/1.2 Georgia, serif; }
+.visit__tutorial p { margin: .38rem 0 0; font-size: .82rem; line-height: 1.4; }
+.visit__tutorial-keys { display: flex; gap: 6px; margin-top: .52rem; }
+.visit__tutorial kbd {
+    min-width: 24px;
+    padding: .22rem .35rem;
+    border: 1px solid #eadfc56b;
+    border-radius: 3px;
+    text-align: center;
+}
+.visit__tutorial kbd[data-pressed=true] { background: #e7d2a7; color: #2a211b; }
 .visit__inspect {
     position: absolute;
-    top: 58%;
+    bottom: max(10%, 76px);
     left: 50%;
     transform: translateX(-50%);
     min-width: max-content;
+}
+/* The guided controls occupy the centre on narrow screens. Keep the
+   artwork and easel action above their entire hit area. */
+@media (max-width: 930px) {
+    .visit__inspect:has(~ .visit__tour) { bottom: 152px; }
+}
+@media (max-width: 580px) {
+    .visit__inspect:has(~ .visit__tour) { bottom: 218px; }
 }
 .visit__tour small {
     display: block;
@@ -139,6 +274,10 @@
     min-height: 32px;
     padding: 0.3rem 0.6rem;
     font-size: 0.8rem;
+}
+.visit__archive-tour { display: flex; gap: .5rem; }
+@media (max-width: 580px) {
+    .visit__tour.visit__archive-tour { bottom: 160px; }
 }
 .visit__error {
     position: absolute;
@@ -299,6 +438,10 @@
     }
 }
 @media (max-width: 580px) {
+    .visit__sound-choice:not(.visit__sound-choice--loading) {
+        top: max(110px, calc(env(safe-area-inset-top) + 90px));
+    }
+    .visit__tutorial { bottom: max(146px, calc(env(safe-area-inset-bottom) + 122px)); }
     .visit__location {
         display: grid;
         grid-template-columns: 42px auto;
@@ -402,16 +545,29 @@
     font-size: .85rem;
     margin: 0 0 1rem;
 }
-.visit__plan-room {
+.visit__plan .visit__plan-room {
+    cursor: pointer;
+    stroke: none;
     fill: #675644;
 }
-.visit__plan-room.current, .visit__plan a:hover .visit__plan-room {
-    fill: #8b7152;
+.visit__plan .visit__plan-room--music { fill: #606244; }
+.visit__plan .visit__plan-room--material { fill: #88543d; }
+.visit__plan .visit__plan-room--gallery { fill: #754f60; }
+.visit__plan .visit__plan-room--light { fill: #455c71; }
+.visit__plan .visit__plan-room.current, .visit__map-chapter:is(:hover, :focus-within) .visit__plan-room {
+    stroke: none;
+    filter: brightness(1.35);
 }
-.visit__plan-opening {
-    fill: none;
-    stroke: #8e795d;
-    stroke-width: .38;
+.visit__screen {
+    stroke: #e5cfaa;
+    stroke-width: .28;
+}
+.visit__court-studies circle {
+    fill: #795039;
+    stroke-width: .09;
+}
+.visit__plan .visit__court-studies text {
+    font: .83px Arial, sans-serif;
 }
 .visit__plan-rib {
     stroke: #837760;
@@ -428,7 +584,7 @@
 }
 .visit__map-figure .visit__plan {
     box-sizing: border-box;
-    height: min(43vh, 390px);
+    height: min(51vh, 415px);
     min-height: 200px;
     margin-bottom: 8px;
     padding: 8px;
@@ -467,7 +623,7 @@
 .visit__plan .visit__room-pin text {
     fill: #f4e7cd;
     font:
-        1.12px Arial,
+        1.34px Arial,
         sans-serif;
 }
 .visit__plan .visit__room-pin.active circle {
@@ -475,6 +631,10 @@
 }
 .visit__plan .visit__room-pin.active text {
     fill: #261f15;
+}
+.visit__plan .visit__map-still {
+    fill: #eee2c9;
+    stroke: none;
 }
 .visit__plan .visit__map-work {
     fill: #f6b197;
@@ -552,7 +712,11 @@
         gap: 6px;
     }
 }
-.visit__floors { display:flex; gap:.55rem; margin:0 0 1rem; }
+.visit__floors { display:flex; flex-wrap:wrap; gap:.55rem; margin:0 0 1rem; }
+@media (max-width: 490px) {
+    .visit__floors { gap: .25rem; }
+    .visit__floors button { font-size: 12px; padding: .45rem .54rem; }
+}
 .visit__floors button[aria-pressed=true] { background:#ebdcc3; color:#342c23; }
 .visit__lift, .visit__lift-status:not(:empty) {
     position: absolute;
@@ -585,6 +749,12 @@
 .visit__lift small { color: #deccb1; }
 .visit__lift-status { pointer-events: none; }
 .visit__plan .visit__shaft { fill: #675442; stroke: #e4c48c; stroke-width: .11; }
+.visit__archive-plan text { font-size: .64px; }
+.visit__archive-plan .visit__glazing,
+.visit__archive-plan .visit__glazing-line { fill: none; stroke-linejoin: miter; }
+.visit__archive-plan .visit__glazing { stroke: #b0cece; stroke-width: .28; }
+.visit__archive-plan .visit__glazing-line { stroke: #354848; stroke-width: .095; }
+.visit__archive-plan a:is(:hover, :focus-visible) .visit__glazing { stroke: #fff3cd; }
 .visit__easel,
 .visit__stand {
     position: absolute;
@@ -627,5 +797,5 @@
     .visit__easel-caption h2 { font-size: 1.2rem; margin-bottom: .4rem; }
     .visit__easel-actions button { font-size: .84rem; }
     .visit__audio--reading { top: 76px; bottom: auto; right: 14px; }
-    .visit__inspect { min-width: 0; width: max-content; max-width: calc(100% - 28px); }
+    .visit__inspect { bottom: max(19%, 132px); min-width: 0; width: max-content; max-width: calc(100% - 28px); }
 }

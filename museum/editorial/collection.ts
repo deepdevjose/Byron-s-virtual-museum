@@ -1,8 +1,10 @@
 import catalogue from '../../src/data/artworks.json';
+import { portraitMount, rooms } from '../world/groundPlan';
 
 export interface Artwork {
   id: string;
-  title: string;
+  label: string;
+  description: string;
   artist: string;
   technique: string;
   image: string;
@@ -15,8 +17,26 @@ export interface Artwork {
   visualKeywords: string[];
 }
 
-export const artworks: Artwork[] = catalogue;
+// Identify the hanging, without presenting archive filenames or working titles
+// as titles by the artist. Some records offer a second reading of the same image.
+const sequence = [
+  ...rooms.flatMap(room => room.works.map(id => ({ id, room: room.title }))),
+  { id: portraitMount.id, room: 'Patio central' },
+];
+const byImage = new Map(sequence.map(({ id, room }, index) => {
+  const image = catalogue.find(work => work.id === id)!.image;
+  return [image, { id, room, number: index + 1 }];
+}));
+export const artworks: Artwork[] = catalogue.map(record => {
+  const { id, room, number } = byImage.get(record.image)!;
+  const label = id === portraitMount.id ? 'Retrato de Byron Gálvez' :
+    'Obra ' + String(number).padStart(2, '0') + (record.id === id ? '' : ' · Otra lectura');
+  return { ...record, room, label, number };
+}).sort((a, b) => a.number - b.number);
 export const artworkById = new Map(artworks.map((work) => [work.id, work]));
+export function artworkLabel(id: string) {
+  return artworkById.get(id)?.label ?? 'Obra';
+}
 export const highlights = ['veladoras', 'luz', 'amanecer'].map((id) => artworkById.get(id)!);
 export function assetUrl(path: string) {
   return path.startsWith('./') ? import.meta.env.BASE_URL + path.slice(2) : path;

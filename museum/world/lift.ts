@@ -4,7 +4,7 @@ import {
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { canvasMap, seeded, timber } from './exteriorMaterials';
-import { archiveRoom, liftDepth, liftFrontX, liftWidth, liftZ, type LiftFloor } from './groundPlan';
+import { archiveRoom, liftDepth, liftX, liftWidth, liftFrontZ, type LiftFloor } from './groundPlan';
 import { metresPerPlanUnit } from './scale';
 
 type Box = [x: number, y: number, z: number, depth: number, height: number, width: number];
@@ -21,7 +21,8 @@ function fittings(parent: Group, material: Material, boxes: Box[]) {
 export function buildLift(stone: Texture, probe: Texture | null, targets: Mesh[]) {
     const group = new Group();
     group.name = 'Ascensor';
-    group.position.set(liftFrontX, 0, liftZ);
+    group.position.set(liftX, 0, liftFrontZ);
+    group.rotation.y = -Math.PI / 2;
     group.scale.set(1 / metresPerPlanUnit, 1, 1 / metresPerPlanUnit);
 
     const random = seeded(426);
@@ -81,9 +82,10 @@ export function buildLift(stone: Texture, probe: Texture | null, targets: Mesh[]
     }
 
     const shaftHeight = top + 2.86;
+    const returnDepth = liftDepth - 0.015;
     targets.push(fittings(group, limestone, [
-        [liftDepth / 2, shaftHeight / 2, -half + 0.07, liftDepth, shaftHeight, 0.14],
-        [liftDepth / 2, shaftHeight / 2, half - 0.07, liftDepth, shaftHeight, 0.14],
+        [returnDepth / 2, shaftHeight / 2, -half + 0.07, returnDepth, shaftHeight, 0.14],
+        [returnDepth / 2, shaftHeight / 2, half - 0.07, returnDepth, shaftHeight, 0.14],
         [0.02, (top + head) / 2, 0, 0.12, top - head, liftWidth],
         [0.02, top + (head + 2.86) / 2, 0, 0.12, 2.86 - head, liftWidth],
     ]));
@@ -91,11 +93,12 @@ export function buildLift(stone: Texture, probe: Texture | null, targets: Mesh[]
     for (let y = head + 0.35; y < top; y += 0.55) {
         guideMarks.push([0.094, y, 0, 0.014, 0.035, opening + 0.08]);
     }
-    fittings(group, trim, [[liftDepth - 0.05, shaftHeight / 2, 0, 0.1, shaftHeight, liftWidth], ...guideMarks]);
+    // End inside the partition and between the returns so the shaft has one face at each joint.
+    fittings(group, trim, [[liftDepth - 0.06, shaftHeight / 2, 0, 0.09, shaftHeight, liftWidth - 0.28], ...guideMarks]);
 
     function landing(level: LiftFloor, elevation: number) {
         const lobby = new Group();
-        lobby.name = level === 'archive' ? 'Rellano del archivo' : 'Rellano de escultura';
+        lobby.name = level === 'archive' ? 'Rellano del archivo' : 'Rellano de Mujeres';
         lobby.position.y = elevation;
         group.add(lobby);
         targets.push(fittings(lobby, limestone, [-1, 1].map((s): Box =>
@@ -121,7 +124,7 @@ export function buildLift(stone: Texture, probe: Texture | null, targets: Mesh[]
             ctx.strokeStyle = '#403125';
             ctx.lineWidth = 9;
             ctx.lineJoin = 'round';
-            const up = level === 'sculpture';
+            const up = level === 'gallery';
             ctx.beginPath();
             ctx.moveTo(18, up ? 62 : 34); ctx.lineTo(48, up ? 32 : 64); ctx.lineTo(78, up ? 62 : 34);
             ctx.stroke();
@@ -132,7 +135,7 @@ export function buildLift(stone: Texture, probe: Texture | null, targets: Mesh[]
         button.add(face);
         return { doors: doors(lobby, 0.115), button };
     }
-    const lower = landing('sculpture', 0), upper = landing('archive', top);
+    const lower = landing('gallery', 0), upper = landing('archive', top);
 
     const cabHeight = 2.63, innerHalf = half - 0.18, back = liftDepth - 0.2;
     const interiorWidth = innerHalf * 2, cabFront = 0.295;
@@ -161,16 +164,22 @@ export function buildLift(stone: Texture, probe: Texture | null, targets: Mesh[]
     sign(cab, cabFront + 0.036, 2.435, true);
     const innerDoors = doors(cab, 0.24);
     let lastReading = '';
+    const callButton = (floor: LiftFloor) => (floor === 'gallery' ? lower : upper).button;
+    function press(floor: LiftFloor) {
+        const button = callButton(floor);
+        button.position.x = -0.098;
+        button.material.emissiveIntensity = 1.6;
+    }
     function set(elevation: number, landingFloor: LiftFloor, open: number, called: LiftFloor | null, direction: number) {
         cab.position.y = elevation;
         for (const [i, side] of [-1, 1].entries()) {
             const closed = side * opening / 4;
             const slide = side * open * (opening / 2 + 0.025);
             innerDoors[i].position.z = closed + slide;
-            lower.doors[i].position.z = closed + (landingFloor === 'sculpture' ? slide : 0);
+            lower.doors[i].position.z = closed + (landingFloor === 'gallery' ? slide : 0);
             upper.doors[i].position.z = closed + (landingFloor === 'archive' ? slide : 0);
         }
-        for (const [floor, item] of [['sculpture', lower], ['archive', upper]] as const) {
+        for (const [floor, item] of [['gallery', lower], ['archive', upper]] as const) {
             const lit = floor === called;
             item.button.material.emissiveIntensity = lit ? 1.6 : 0.12;
             item.button.position.x = lit ? -0.098 : -0.101;
@@ -187,7 +196,7 @@ export function buildLift(stone: Texture, probe: Texture | null, targets: Mesh[]
             display.needsUpdate = true;
         }
     }
-    set(0, 'sculpture', 0, null, 0);
-    return { group, set };
+    set(0, 'gallery', 0, null, 0);
+    return { group, set, callButton, press };
 }
 export type LiftModel = ReturnType<typeof buildLift>;

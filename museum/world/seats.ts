@@ -1,5 +1,5 @@
 import { BoxGeometry, Group, Mesh, MeshBasicMaterial } from 'three';
-import { polar, rooms, tree, type Point, type Pose } from './groundPlan';
+import { archiveBenchCenter, archiveRoom, artworkCenterHeight, facadeRadius, galleryBenchSize, polar, rooms, tree, type Point, type Pose } from './groundPlan';
 import { benchX, seatingBays } from './gardenPlan';
 import { metresPerPlanUnit as scale } from './scale';
 
@@ -11,9 +11,11 @@ function seat(id: string, center: Point, target: Point, yaw: number, width: numb
         yaw, width, depth, cushion: floor + cushion });
 }
 for (const room of rooms) {
-    if (room.id !== 'sculpture')
-        seat(room.id, polar(13.6, room.angle), polar(17, room.angle, 1.95), room.angle, 2.32, 0.6, 0.49);
+    seat(room.id, room.benchCenter, polar(facadeRadius(room.angle), room.angle, artworkCenterHeight),
+        room.benchYaw, galleryBenchSize.width, galleryBenchSize.depth, galleryBenchSize.height);
 }
+seat('archive', archiveBenchCenter, [(archiveRoom.left + archiveRoom.right) / 2, archiveRoom.floor + 1.78, archiveRoom.back + 0.15],
+    0, galleryBenchSize.width, galleryBenchSize.depth, galleryBenchSize.height);
 for (const side of [-1, 1]) {
     seat('foyer-' + side, [side * 4.52, 0, 4.69], [side * 0.7, 1.2, 10.6], 0, 2.38, 0.72, 0.57);
     seatingBays.forEach((z, i) =>
@@ -50,7 +52,7 @@ export function addSeatTargets(parent: Group, targets: Mesh[]) {
         const target = new Mesh(new BoxGeometry(seat.width / scale, 0.32, seat.depth / scale), material);
         target.position.set(seat.pose.position[0], seat.cushion - 0.1, seat.pose.position[2]);
         target.rotation.y = seat.yaw;
-        target.userData.action = seat.id;
+        target.name = target.userData.action = seat.id;
         parent.add(target);
         targets.push(target);
     }

@@ -19,7 +19,8 @@ import {
 } from 'three';
 
 export type TimeMode = 'auto' | 'day' | 'evening' | 'night';
-const cycleSeconds = 360;
+export const daylightCycleMinutes = 18;
+const cycleSeconds = daylightCycleMinutes * 60;
 const phase = { day: 0.09, evening: 0.227, night: 0.54 };
 
 // A tileable, band-limited density field. Building its octaves once lets the sky
@@ -217,9 +218,13 @@ export function createDaylight(scene: Scene) {
         right = new Vector3(),
         top = new Vector3(),
         up = new Vector3(0, 1, 0);
-    // Lock the shadow projection to texels in light space as the visitor walks.
-    // At a fixed sun angle a stationary leaf then shades the same ground samples.
-    function positionSun(direction: Vector3) {
+    let shadowInterval = 1 / 8;
+    let shadowElapsed = 0;
+    let shadowFocusChanged = true;
+    // Snap the projected origin to shadow texels when recentering. The previous
+    // shadow matrix stays valid between captures while the direct light moves.
+    function refreshSunShadow() {
+        const direction = uniforms.sunDirection.value;
         right.crossVectors(up, direction).normalize();
         top.crossVectors(direction, right);
         const step = (sun.shadow.camera.right - sun.shadow.camera.left) / sun.shadow.mapSize.x;
@@ -228,13 +233,16 @@ export function createDaylight(scene: Scene) {
             const d = focus.dot(axis);
             center.addScaledVector(axis, Math.round(d / step) * step - d);
         }
-        if (!sun.target.position.equals(center) && sun.intensity > 0) sun.shadow.needsUpdate = true;
         sun.target.position.copy(center);
         sun.position.copy(center).addScaledVector(direction, 72);
+        // PCF still binds a depth sampler when the visit opens at night.
+        sun.shadow.needsUpdate = sun.shadow.map === null || sun.intensity > 0;
+        shadowElapsed = 0;
+        shadowFocusChanged = false;
     }
     let mode: TimeMode = 'auto',
         autoPhase = phase.day;
-    function illuminate(refreshShadow: boolean) {
+    function illuminate() {
         const a = (mode === 'auto' ? autoPhase : phase[mode]) * 2 * Math.PI;
         const direction = uniforms.sunDirection.value;
         direction.set(
@@ -250,7 +258,7 @@ export function createDaylight(scene: Scene) {
         uniforms.horizon.value.copy(dayHorizon).lerp(duskHorizon, dusk).lerp(nightHorizon, night);
         uniforms.zenith.value.copy(dayZenith).lerp(duskZenith, dusk).lerp(nightZenith, night);
         fog.color.copy(uniforms.horizon.value);
-        positionSun(direction);
+        sun.position.copy(sun.target.position).addScaledVector(direction, 72);
         sun.color.copy(daylightColor).lerp(sunsetColor, dusk);
         sun.intensity = 2.65 * MathUtils.smoothstep(y, -0.058, 0.2);
         const moonDir = uniforms.moonDirection.value
@@ -263,25 +271,29 @@ export function createDaylight(scene: Scene) {
             .lerp(sunsetFill, dusk * 0.8)
             .lerp(nightFill, night);
         fill.groundColor.copy(groundFill).lerp(nightGround, night);
-        fill.intensity = (1.08 - dusk * 0.26) * (1 - night) + 0.24 * night;
-        if (refreshShadow && sun.intensity > 0) sun.shadow.needsUpdate = true;
+        fill.intensity = (1.08 - dusk * 0.26) * (1 - night) + 0.38 * night;
     }
-    illuminate(true);
+    illuminate();
+    refreshSunShadow();
     return {
         focusShadows(x: number, z: number) {
+            // Leave a margin inside the 76 m map and avoid oscillating at grid boundaries.
             const fx = MathUtils.clamp(x, -30, 30),
                 fz = MathUtils.clamp(z - 2, -42, 132);
-            if (focus.x === fx && focus.z === fz) return;
+            if (Math.hypot(focus.x - fx, focus.z - fz) < 6) return;
             focus.set(fx, 2, fz);
-            positionSun(uniforms.sunDirection.value);
+            shadowFocusChanged = true;
         },
-        setShadowResolution(size: number) {
-            if (sun.shadow.mapSize.x === size) return;
-            sun.shadow.map?.dispose();
-            sun.shadow.map = null;
-            sun.shadow.mapSize.set(size, size);
-            positionSun(uniforms.sunDirection.value);
-            sun.shadow.needsUpdate = true;
+        setShadows(size: number, highQuality: boolean) {
+            shadowInterval = 1 / (highQuality ? 12 : 8);
+            // Keep the penumbra the same width when the shadow map changes resolution.
+            sun.shadow.radius = (0.12 * size) / (sun.shadow.camera.right - sun.shadow.camera.left);
+            if (sun.shadow.mapSize.x !== size) {
+                sun.shadow.map?.dispose();
+                sun.shadow.map = null;
+                sun.shadow.mapSize.set(size, size);
+            }
+            refreshSunShadow();
         },
         get nightAmount() {
             // Garden lamps come up during golden hour, before stars are visible.
@@ -289,15 +301,19 @@ export function createDaylight(scene: Scene) {
         },
         setMode(next: TimeMode) {
             mode = next;
-            illuminate(true);
+            illuminate();
+            refreshSunShadow();
         },
         update(dtSeconds: number) {
             const dt = Math.max(0, dtSeconds);
             // Tile offset wraps only after both components have made whole turns.
             uniforms.wind.value = (uniforms.wind.value + dt * 0.0007) % 10000;
-            if (mode !== 'auto' || !dt) return;
-            autoPhase = (autoPhase + dt / cycleSeconds) % 1;
-            illuminate(true);
+            if (mode === 'auto' && dt) {
+                autoPhase = (autoPhase + dt / cycleSeconds) % 1;
+                shadowElapsed += dt;
+                illuminate();
+            }
+            if (sun.intensity > 0 && (shadowFocusChanged || shadowElapsed >= shadowInterval)) refreshSunShadow();
         },
         dispose() {
             scene.remove(group);

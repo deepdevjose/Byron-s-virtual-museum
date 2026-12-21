@@ -20,18 +20,26 @@ import {
 
 // Coordinates in the horizontal floor plan. Zero radians points towards the entrance.
 export const courtZ = -12;
-export const innerRadius = 10.4;
+// The baked slab and skylight remain circular even where the screen follows the facade.
+export const courtRadius = 10.4;
 export const outerRadius = 16;
-export const doorAngle = 0.195 / metresPerPlanUnit;
+const degree = Math.PI / 180;
+// The two open ends of one low screen connect the court and promenade.
+export const screenStart = 43 * degree;
+export const screenEnd = 2 * Math.PI - screenStart;
+export const screenHeight = 4.1875 * 1.2;
+export const screenHalfDepth = 0.08;
 export const portalWidth = 5.6;
-export const foyerBackZ = 3.9;
+// Clear the front gallery bays, whose corner reaches z=3.956.
+export const foyerBackZ = 4.12;
 // Finished elevations in metres, independent of the horizontal plan scale.
 export const foyerHeight = 10.8;
 export const passageHeight = 6.4;
 export const courtHeight = 10.4;
 export const galleryHeight = 7.2;
-export const galleryDoorHeight = 4.6;
-export const artworkCenterHeight = 1.98;
+export const trackInset = 3.3; // metres from the perimeter to the lighting rail
+export const fixtureHeight = galleryHeight - 0.35;
+export const artworkCenterHeight = 1.93;
 export const entranceHalfDoor = 1.75 / metresPerPlanUnit;
 export const entranceBays = [
     -6.45,
@@ -55,7 +63,6 @@ export const gardenViews = {
     pisal: { position: [0, 1.65, 10.5], target: [0, 0.95, poolZ] },
     fountain: { position: [-6.6, 0.9, backArcadeZ - 1.22], target: [0.4, 2.85, poolZ - 9] },
 } satisfies Record<string, Pose>;
-const degree = Math.PI / 180;
 export function polar(r: number, angle: number, y = 0): Point {
     return [r * Math.sin(angle), y, courtZ + r * Math.cos(angle)];
 }
@@ -64,42 +71,128 @@ export const gardens = [-1, 1].map((side) => {
     const shape = [
         [portalWidth / 2, -1.15],
         [3.4, -1.15],
-        [4.76, 2.7],
+        [4.7, 2.7],
         [portalWidth / 2, 2.7],
     ];
     return shape.map(([x, z]): Point => [side * x, 0, z]);
 });
 
-export const halls = [
+// Preserve every chord of the original shell, independently of the curatorial sequence.
+const bayAngles = [18 * degree];
+for (const [sector, count] of [5, 5, 6, 3, 4, 6].entries()) {
+    for (let i = 1; i <= count; i++) bayAngles.push((18 + sector * 54 + (54 * i) / count) * degree);
+}
+const perimeter = bayAngles.map((a) => polar(outerRadius / (Math.sin(a) ** 4 + Math.cos(a) ** 4) ** 0.25, a));
+
+// Intersect the sight line with the actual exterior chord, including the wider
+// corners. The clear distance from the screen's outer face to that chord is
+// half the former one, without scaling the skylight, planter or entrance.
+export function facadeRadius(angle: number) {
+    const a = angle < 0 ? angle + Math.PI * 2 : angle;
+    const i = bayAngles.findIndex((end, j) => j > 0 && a <= end + 1e-9);
+    const [x, , z] = perimeter[i - 1],
+        [x1, , z1] = perimeter[i];
+    const dx = x1 - x,
+        dz = z1 - z;
+    return (x * dz - (z - courtZ) * dx) / (Math.sin(a) * dz - Math.cos(a) * dx);
+}
+export function screenRadius(angle: number) {
+    return (courtRadius + facadeRadius(angle) - screenHalfDepth) / 2;
+}
+export function lanePoint(angle: number, y = 0, fraction = 0.49): Point {
+    const outside = facadeRadius(angle);
+    const clear = (outside - courtRadius - screenHalfDepth) / 2;
+    return polar(outside - clear * (1 - fraction), angle, y);
+}
+export function screenArc(start: number, end: number, offset = 0) {
+    // Include every change of direction in the original wall.
+    const corners = [start, ...bayAngles.filter((a) => a > start && a < end), end];
+    const points = [polar(screenRadius(start) + offset, start)];
+    for (let i = 1; i < corners.length; i++) {
+        const a = corners[i - 1],
+            b = corners[i];
+        const steps = Math.ceil((b - a) / (2 * degree));
+        for (let j = 1; j <= steps; j++) {
+            const angle = a + ((b - a) * j) / steps;
+            points.push(polar(screenRadius(angle) + offset, angle));
+        }
+    }
+    return points;
+}
+export function wallNormal(a: Point, b: Point) {
+    return Math.atan2(b[2] - a[2], a[0] - b[0]);
+}
+export function screenYaw(angle: number) {
+    const d = 0.002;
+    return wallNormal(polar(screenRadius(angle - d), angle - d), polar(screenRadius(angle + d), angle + d)) + Math.PI;
+}
+
+// Each hanging is [catalogue id, azimuth in degrees, image diagonal in metres].
+// Leave clear sight lines at the benches, corner piers and lift doors. Bay counts
+// describe the existing building and do not change when a work is moved.
+const chapters = [
+    {
+        id: 'music',
+        title: 'Música',
+        bayCount: 7,
+        bench: 65,
+        panel: 51,
+        hanging: [
+            ['flautistas', 46.6, 2.74],
+            ['violoncello', 53.3, 2.36],
+            ['compositoras', 58.45, 2.89],
+            ['musicos', 69, 2.49],
+            ['musicos-en-marcha', 77.5, 3.12],
+            ['bailarina', 88.2, 2.26],
+        ],
+    },
     {
         id: 'material',
-        title: 'Abstracción y materia',
-        works: ['naturaleza-muerta', 'frutas', 'copas', 'galería-norte-2', 'galería-norte-1'],
+        title: 'Abstracción',
+        bayCount: 5,
+        bench: 117,
+        panel: 102,
+        hanging: [
+            ['baile', 101, 2.94],
+            ['copas', 110.4, 2.42],
+            ['frutas', 121.7, 2.65],
+            ['naturaleza-muerta', 139.3, 3.36],
+        ],
     },
     {
         id: 'gallery',
-        title: 'La figura humana',
-        works: ['maquillaje', 'compositoras', 'veladoras', 'mujeres', 'vanidad'],
+        title: 'Mujeres',
+        bayCount: 8,
+        bench: 162,
+        panel: 153,
+        hanging: [
+            ['maquillaje', 149.2, 2.3],
+            ['vanidad', 156.8, 2.59],
+            ['mujeres', 169, 3.25],
+            ['escultura-de-pie', 193.5, 2.29],
+            ['escultura-sentada', 205.4, 1.87],
+            ['mosaico-homenaje-a-la-mujer', 225, 4.63],
+            ['mujer-veladora', 240.5, 2.81],
+        ],
     },
     {
         id: 'light',
-        title: 'Luz y movimiento',
-        works: ['amanecer', 'vela', 'luz', 'vela-2', 'paisaje-nocturno', 'baile'],
-    },
-    { id: 'sculpture', title: 'Escultura y volumen', works: ['bailarina', 'escultura-de-pie', 'escultura-sentada'] },
-    {
-        id: 'publicArt',
-        title: 'Arte público',
-        works: ['galería-sur-1', 'mosaico-homenaje-a-la-mujer', 'rocas-y-cielo', 'galería-sur-2'],
-    },
-    {
-        id: 'legacy',
-        title: 'Legado',
-        works: ['flautistas', 'violoncello', 'byron-galvez', 'musicos', 'musicos-en-marcha', 'mujer-veladora'],
+        title: 'Luces',
+        bayCount: 9,
+        bench: 277,
+        panel: 256,
+        hanging: [
+            ['veladoras', 257, 3.01],
+            ['vela', 267.7, 2.24],
+            ['vela-2', 282.5, 2.54],
+            ['luz', 292.4, 2.96],
+            ['amanecer', 301.5, 2.84],
+            ['rocas-y-cielo', 310.6, 3.49],
+        ],
     },
 ] as const;
-export type HallId = (typeof halls)[number]['id'];
-export type Place = HallId | 'outside' | 'entry' | 'archive';
+export type HallId = (typeof chapters)[number]['id'];
+export type Place = HallId | 'outside' | 'entry' | 'sculpture' | 'archive';
 export const archiveRoom = {
     left: -10.8,
     right: 0,
@@ -108,96 +201,160 @@ export const archiveRoom = {
     floor: galleryHeight + 0.42,
     height: 4.8,
 };
-export const liftZ = -25.25;
-export type LiftFloor = 'sculpture' | 'archive';
-// The shaft fits against the shared partition. Width and depth are in metres.
+export const galleryBenchSize = { width: 2.32, depth: 0.6, height: 0.49 };
+export const archiveBenchCenter: Point = [archiveRoom.left + 4.7, archiveRoom.floor, archiveRoom.front - 1.06];
+export const archiveWindow = {
+    westStartZ: archiveRoom.back + 0.83,
+    southEndX: archiveRoom.left + 3.35,
+    bays: 3,
+    sill: 0.72,
+    head: 3.94,
+};
+export const archiveWindowView: Pose = {
+    position: [archiveRoom.left + 1.65, archiveRoom.floor + 1.65, archiveRoom.front - 1.38],
+    // Look along the lower roof, past the curve of the central court into the gardens.
+    target: [-13, archiveRoom.floor + 0.28, -2.5],
+};
+// The doors face the paintings in the north arc. The shaft backs onto the court.
+export type LiftFloor = 'gallery' | 'archive';
 export const liftWidth = 3.24;
 export const liftDepth = 2.68;
-export const liftFrontX = archiveRoom.right - liftDepth / metresPerPlanUnit;
 export const liftHalfSpan = liftWidth / (2 * metresPerPlanUnit);
+export const liftX = archiveRoom.right - 0.1 - liftHalfSpan;
+// Set the landing flush with the back of the new screen. The shaft projects
+// into the court behind the signature, leaving the entire promenade clear.
+export const liftFrontZ = courtZ - screenRadius(Math.PI) - screenHalfDepth;
+export const liftBackZ = liftFrontZ + liftDepth / metresPerPlanUnit;
+export const signatureZ = liftBackZ + 0.12;
+export const signatureHalfWidth = 1.93;
+export function screenAtX(x: number) {
+    let angle = Math.PI;
+    for (let i = 0; i < 5; i++) angle = Math.PI - Math.asin(x / screenRadius(angle));
+    return angle;
+}
 export function liftLobbyPose(level: LiftFloor): Pose {
     const floor = level === 'archive' ? archiveRoom.floor : 0;
     return {
-        position: [liftFrontX - 2.22 / metresPerPlanUnit, floor + 1.65, liftZ + 0.26],
-        target: [liftFrontX, floor + 1.55, liftZ],
+        position: [liftX - 0.26, floor + 1.65, liftFrontZ - 2.22 / metresPerPlanUnit],
+        target: [liftX, floor + 1.55, liftFrontZ],
     };
 }
 export function liftAt(x: number, y: number, z: number): LiftFloor | null {
-    const distance = liftFrontX * metresPerPlanUnit - x;
-    if (distance < 0 || distance > 2.46 || Math.abs(z - liftZ * metresPerPlanUnit) > 2.25) return null;
-    if (Math.abs(y - 1.65) < 0.4) return 'sculpture';
+    const distance = liftFrontZ * metresPerPlanUnit - z;
+    if (distance < 0 || distance > 2.46 || Math.abs(x - liftX * metresPerPlanUnit) > 2.25) return null;
+    if (Math.abs(y - 1.65) < 0.4) return 'gallery';
     return Math.abs(y - archiveRoom.floor - 1.65) < 0.4 ? 'archive' : null;
 }
-export const artistEasel = { x: 2.35, z: courtZ + 6.35 };
+export const artistEasel = { x: -1.26, z: courtZ + 7.1, scale: 1.22 };
+export const easelFeet = [
+    [-0.45, 0.23],
+    [0.45, 0.23],
+    [0, -0.56],
+] as const;
 export const easelApproach: Pose = {
     position: [artistEasel.x + 0.32, 1.65, artistEasel.z + 1.38],
-    target: [artistEasel.x, 1.14, artistEasel.z],
+    target: [artistEasel.x, 1.14 * artistEasel.scale, artistEasel.z],
 };
-export const rooms = halls.map((hall, index) => {
-    const start = (18 + index * 54) * degree;
-    const end = start + 54 * degree;
-    const angle = (start + end) / 2;
+export const tree = { x: -5.1, z: courtZ - 0.85, radius: (1.49 * courtRadius) / 8 };
+export const sculptureStands = [
+    { id: 'bailarina', position: [0.65, 0, courtZ + 1.05], angle: Math.PI + 0.22 },
+    { id: 'escultura-de-pie', position: [2.85, 0, courtZ - 2.75], angle: Math.PI - 0.24 },
+    { id: 'escultura-sentada', position: [5.1, 0, courtZ + 1.05], angle: Math.PI - 0.68 },
+] satisfies { id: string; position: Point; angle: number }[];
+export const oliveCourtView: Pose = { position: [0.25, 1.65, courtZ + 7.8], target: [-1.7, 2.3, courtZ - 0.5] };
+
+let nextBay = 0;
+export const rooms = chapters.map((chapter, index) => {
+    const first = nextBay;
+    nextBay += chapter.bayCount;
+    const angles = bayAngles.slice(first, nextBay + 1);
+    const bays = perimeter.slice(first, nextBay + 1);
+    const start = angles[0],
+        end = angles.at(-1)!;
+    const angle = chapter.bench * degree;
+    const panelAngle = chapter.panel * degree;
+    // Read the wall lettering head-on from five metres, including in portrait.
+    const normal = wallNormal(bays[0], bays[1]);
+    const x = (bays[0][0] + bays[1][0]) / 2,
+        z = (bays[0][2] + bays[1][2]) / 2;
+    const distance = 5 / metresPerPlanUnit;
     const pose: Pose = {
-        position: polar(innerRadius + 1.05, angle - 0.038, 1.65),
-        target: polar(outerRadius, angle, 1.95),
+        position: [x + distance * Math.sin(normal), 1.65, z + distance * Math.cos(normal)],
+        target: [x, 1.9, z],
     };
-    return { ...hall, start, end, angle, pose };
+    return {
+        ...chapter,
+        works: chapter.hanging.map(([id]) => id),
+        number: index + 1,
+        start,
+        end,
+        angle,
+        panelAngle,
+        benchCenter: polar(screenRadius(angle) + screenHalfDepth + 0.44, angle),
+        benchYaw: screenYaw(angle),
+        angles,
+        bays,
+        pose,
+        pier: polar(screenRadius(start) + screenHalfDepth, start),
+    };
 });
-const sculptureHall = rooms.find((r) => r.id === 'sculpture')!;
-export const sculptureStands = sculptureHall.works.map((id, i) => {
-    const angle = sculptureHall.angle + (i - 1) * 0.245;
-    return { id, angle, position: polar(13.6, angle) };
-});
-export const oliveCourtView: Pose = { position: [0.85, 1.65, courtZ + 8.5], target: [-0.15, 2.3, courtZ - 0.5] };
 export const poses = {
     ...(Object.fromEntries(rooms.map((r) => [r.id, r.pose])) as Record<HallId, Pose>),
+    sculpture: { position: [1.78, 1.65, courtZ + 4.45], target: [2.54, 1.56, courtZ - 0.65] },
     archive: {
-        position: [liftFrontX - 0.92, archiveRoom.floor + 1.65, liftZ - 0.35],
-        target: [-2.07, archiveRoom.floor + 1.78, archiveRoom.back + 0.15],
+        position: liftLobbyPose('archive').position,
+        target: [archiveRoom.left + 8.73, archiveRoom.floor + 1.78, archiveRoom.back + 0.15],
     },
     outside: { position: [0.25, 0.9, 23], target: [0, 2.45, 7.4] },
     entry: { position: [0, 1.65, 7.65], target: [0, 1.95, courtZ + 2] },
 } satisfies Record<Place, Pose>;
-export const tree = {
-    x: (-1.55 * innerRadius) / 8,
-    z: courtZ - (0.25 * innerRadius) / 8,
-    radius: (1.49 * innerRadius) / 8,
-};
 export function arc(r: number, start: number, end: number, count: number) {
     return Array.from({ length: count + 1 }, (_, i) => polar(r, start + ((end - start) * i) / count));
 }
 
-// Flat outer bays keep each canvas flush with its backing wall.
-export function outerBays(room: (typeof rooms)[number]) {
-    return Array.from({ length: room.works.length + 1 }, (_, i) => {
-        const a = room.start + ((room.end - room.start) * i) / room.works.length;
-        const radius = outerRadius / Math.pow(Math.sin(a) ** 4 + Math.cos(a) ** 4, 0.25);
-        return polar(radius, a);
-    });
-}
-const baysByRoom = new Map(rooms.map((room) => [room.id, outerBays(room)]));
-export const mounts = rooms.flatMap((room) => {
-    const bays = outerBays(room);
-    return room.works.map((id, i) => {
-        const a = bays[i],
-            b = bays[i + 1];
+export type PictureMount = {
+    id: string;
+    position: Point;
+    yaw: number;
+    diagonal: number;
+    maxWidth: number;
+    maxHeight: number;
+};
 
-        const yaw = Math.atan2(b[2] - a[2], a[0] - b[0]);
-        const position: Point = [
-            (a[0] + b[0]) / 2 + 0.09 * Math.sin(yaw),
-            artworkCenterHeight,
-            (a[2] + b[2]) / 2 + 0.09 * Math.cos(yaw),
-        ];
-        return {
-            id,
-            room: room.id,
-            position,
-            yaw,
-            maxWidth: Math.min(Math.hypot(b[0] - a[0], b[2] - a[2]) - 0.36, 3.2),
-            maxHeight: 2.26,
-        };
-    });
-});
+export function pictureSize(mount: PictureMount, width: number, height: number) {
+    const scale = Math.min(
+        mount.diagonal / Math.hypot(width, height),
+        mount.maxWidth / width,
+        mount.maxHeight / height,
+    );
+    return { width: width * scale, height: height * scale };
+}
+
+export const portraitMount = {
+    id: 'byron-galvez',
+    position: [0, 1.79, signatureZ + 0.09],
+    yaw: 0,
+    diagonal: 2.7,
+    maxWidth: 2.1,
+    maxHeight: 2.19,
+} satisfies PictureMount;
+export const portraitPose: Pose = {
+    position: [0, 1.65, signatureZ + 3.56],
+    target: [0, 2.6, portraitMount.position[2]],
+};
+
+// Place each flat frame on the tangent to the corridor side of the low wall.
+// Both the front and the viewing point face the lane, away from the court.
+export const mounts = rooms.flatMap((room) =>
+    room.hanging.map(([id, degrees, diagonal]) => {
+        const angle = degrees * degree;
+        const yaw = screenYaw(angle);
+        const position = polar(screenRadius(angle) + screenHalfDepth, angle, artworkCenterHeight);
+        position[0] += 0.019 * Math.sin(yaw);
+        position[2] += 0.019 * Math.cos(yaw);
+        return { id, room: room.id, angle, position, yaw, diagonal, maxWidth: 4.5, maxHeight: 2.14 };
+    }),
+);
 export function roomAt(x: number, z: number, eyeY = 1.65): Place {
     x /= metresPerPlanUnit;
     z /= metresPerPlanUnit;
@@ -205,25 +362,28 @@ export function roomAt(x: number, z: number, eyeY = 1.65): Place {
     if (z > entranceGlassZ(Math.min(Math.abs(x), entranceBays.at(-1)!))) return 'outside';
     if (z >= foyerBackZ && Math.abs(x) < entranceBays.at(-1)!) return 'entry';
     const a = (Math.atan2(x, z - courtZ) + 2 * Math.PI) % (2 * Math.PI);
-    if (Math.hypot(x, z - courtZ) >= innerRadius) {
-        const room = rooms.find((r) => a >= r.start && a <= r.end);
-        if (room) return room.id;
-    }
+    const room = rooms.find((r) => a >= r.start && a <= r.end);
+    if (room && Math.hypot(x, z - courtZ) >= screenRadius(a)) return room.id;
+    if (Math.hypot(x - 2.85, z - courtZ) < 5.05 && x > -0.65) return 'sculpture';
     return 'entry';
 }
 export function floorAt(x: number, z: number, eyeY = 1.65): number | null {
     x /= metresPerPlanUnit;
     z /= metresPerPlanUnit;
     const margin = 0.28 / metresPerPlanUnit;
-    if (x > liftFrontX - margin && x < archiveRoom.right + margin && Math.abs(z - liftZ) < liftHalfSpan + margin)
-        return null;
     if (eyeY > archiveRoom.floor) {
+        if (Math.abs(x - liftX) < liftHalfSpan + margin && z > liftFrontZ - margin && z < liftBackZ + margin)
+            return null;
+        if (
+            Math.abs(x - archiveBenchCenter[0]) < galleryBenchSize.width / (2 * metresPerPlanUnit) + margin &&
+            Math.abs(z - archiveBenchCenter[2]) < galleryBenchSize.depth / (2 * metresPerPlanUnit) + margin
+        ) return null;
         const r = archiveRoom;
         return x > r.left + 0.35 && x < r.right - 0.35 && z > r.back + 0.35 && z < r.front - 0.35 ? r.floor : null;
     }
     if (
-        Math.abs(x - artistEasel.x) < 0.72 / metresPerPlanUnit &&
-        Math.abs(z - artistEasel.z + 0.1) < 0.68 / metresPerPlanUnit
+        Math.abs(x - artistEasel.x) < (0.49 * artistEasel.scale + 0.28) / metresPerPlanUnit &&
+        Math.abs(z - artistEasel.z + 0.073) < (0.4 * artistEasel.scale + 0.28) / metresPerPlanUnit
     )
         return null;
     const dz = z - courtZ,
@@ -269,7 +429,7 @@ export function floorAt(x: number, z: number, eyeY = 1.65): number | null {
         if (Math.abs(x) <= width && Math.hypot(Math.abs(x) - 5.08, z - 8.16) > 0.97)
             return -0.75 * Math.max(0, Math.min(1, (z - 11) / 6));
     }
-    if (Math.abs(x) < portalWidth / 2 - margin && z <= foyerBackZ + margin && dz > innerRadius / 2) return 0;
+    if (Math.abs(x) < portalWidth / 2 - margin && z <= foyerBackZ + margin && dz > courtRadius / 2) return 0;
     const nearSettee =
         Math.abs(Math.abs(x) - 4.52) < 1.48 / metresPerPlanUnit && Math.abs(z - 4.69) < 0.61 / metresPerPlanUnit;
     if (
@@ -280,27 +440,43 @@ export function floorAt(x: number, z: number, eyeY = 1.65): number | null {
     )
         return 0;
     if (Math.hypot(x - tree.x, z - tree.z) < tree.radius + margin) return null;
-    if (r < innerRadius - margin) return 0;
+    if (sculptureStands.some((s) => Math.hypot(x - s.position[0], z - s.position[2]) < 1.04 / metresPerPlanUnit))
+        return null;
+    if (Math.abs(x) < signatureHalfWidth + margin && z < signatureZ + margin && z > liftFrontZ - margin) return null;
+    const clearance = screenHalfDepth + margin;
+    if (r < courtRadius - clearance) return 0;
     const room = rooms.find((s) => a >= s.start && a <= s.end);
     if (!room) return null;
-    const offset = a - room.angle;
-    if (r < innerRadius + margin && Math.abs(offset) > doorAngle - margin / innerRadius) return null;
-    if (r * Math.sin(Math.min(a - room.start, room.end - a)) < margin) return null;
-    const bayWidth = (room.end - room.start) / room.works.length;
-    const bay = Math.min(room.works.length - 1, Math.floor((a - room.start) / bayWidth));
-    const bays = baysByRoom.get(room.id)!,
-        left = bays[bay],
-        right = bays[bay + 1];
+    const wall = screenRadius(a);
+    if (Math.abs(r - wall) < clearance + 0.012 && a > screenStart - margin / wall && a < screenEnd + margin / wall)
+        return null;
+    // Only the two end returns are solid. The joins between chapters are walkable.
+    if (r * Math.sin(Math.min(a - rooms[0].start, rooms.at(-1)!.end - a)) < margin) return null;
+    // Allow for the rounded piers on both edges of each chapter boundary.
+    for (let i = 1; i < rooms.length; i++) {
+        const divider = rooms[i];
+        const outer = divider.bays[0];
+        if (
+            Math.hypot(x - outer[0], z - outer[2]) < 0.18 + margin ||
+            Math.hypot(x - divider.pier[0], z - divider.pier[2]) < 0.18 + margin
+        )
+            return null;
+    }
+    const bay = room.angles.findIndex((angle, i) => i > 0 && a <= angle) - 1;
+    const left = room.bays[bay],
+        right = room.bays[bay + 1];
     const dx = right[0] - left[0],
         dzWall = right[2] - left[2];
     const distance = ((x - left[0]) * dzWall - (z - left[2]) * dx) / Math.hypot(dx, dzWall);
-    if (distance < margin) return null;
-    const across = r * Math.sin(offset),
-        along = r * Math.cos(offset);
-    if (room.id === 'sculpture')
-        return sculptureStands.some((s) => Math.hypot(x - s.position[0], z - s.position[2]) < 0.92 / metresPerPlanUnit)
-            ? null
-            : 0;
-    if (Math.abs(across) < 1.42 / metresPerPlanUnit && Math.abs(along - 13.6) < 0.56 / metresPerPlanUnit) return null;
+    if (distance < margin + 0.12) return null;
+    const bx = x - room.benchCenter[0],
+        bz = z - room.benchCenter[2];
+    const cos = Math.cos(room.benchYaw),
+        sin = Math.sin(room.benchYaw);
+    if (
+        Math.abs(bx * cos - bz * sin) < 1.45 / metresPerPlanUnit &&
+        Math.abs(bx * sin + bz * cos) < 0.59 / metresPerPlanUnit
+    )
+        return null;
     return 0;
 }

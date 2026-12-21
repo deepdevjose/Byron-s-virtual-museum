@@ -1,99 +1,65 @@
-# Maintenance Guide
+# Guía de mantenimiento
 
-## How To Run The Project
+Esta guía describe la aplicación vigente. El código ejecutado por Vite está bajo `museum/`; consulta [el índice de documentación](README.md) para distinguir estas referencias de los informes históricos.
 
-The repository does not include `package.json` or npm scripts. Serve the project with a local static HTTP server from the repository root:
+## Flujo de trabajo local
 
-```bash
-python3 -m http.server 8000
+Requiere Node.js 22.12 o posterior de la rama 22. Instala dependencias con `npm ci` y arranca el servidor de desarrollo:
+
+```sh
+npm run dev
 ```
 
-Then open:
+Vite sirve la aplicación en <http://127.0.0.1:8000/>. Para comprobar la versión compilada:
 
-```text
-http://localhost:8000
+```sh
+npm run build
+npm run preview -- --port 4173
 ```
 
-Using an HTTP server is recommended because the app fetches `src/data/artworks.json`.
+La compilación de revisión no comprueba el permiso para publicación pública. Antes de distribuirla, usa `npm run build:release`, que comprueba el manifiesto de procedencia y detiene la compilación si hay recursos no autorizados.
 
-## How To Add A New Artwork
+## Mapa del código
 
-1. Add the image file under `src/assets/images/`.
-2. Add a new record to `src/data/artworks.json`.
-3. Include required fields: `id`, `title`, `artist`, `year`, `technique`, `description`, `image`, `position`, and `size`.
-4. Add `rotation` when placing artwork on a side or front-facing wall.
-5. Add `video` or `audio` only when the asset is ready.
-6. Run `node scripts/validate-artworks.js`.
-7. Open the museum and test placement, label readability, hover, modal content, and guided tour behavior.
+| Ruta                            | Responsabilidad                                                     |
+| ------------------------------- | ------------------------------------------------------------------- |
+| `museum/main.tsx`               | Punto de entrada de la aplicación.                                  |
+| `museum/editorial/`             | Catálogo, portada, biografía e interfaz editorial.                  |
+| `museum/visit/`                 | Controles, movimiento, interacción y recorrido del visitante.       |
+| `museum/world/`                 | Edificio, distribución espacial, materiales, iluminación y objetos. |
+| `museum/diagnostics/`           | Diagnósticos gráficos y fixture de comparación.                     |
+| `src/data/artworks.json`        | Registros curatoriales y rutas de los medios.                       |
+| `src/assets/` y `public/`       | Recursos visuales, sonoros y otros recursos del sitio.              |
+| `content/asset-provenance.json` | Procedencia, permisos y relaciones de los recursos distribuidos.    |
+| `authoring/`                    | Scripts Python para generar y preparar recursos arquitectónicos.    |
+| `scripts/`                      | Validación, publicación y benchmarks.                               |
+| `tests/e2e/`                    | Pruebas automatizadas con Playwright.                               |
 
-## How To Update An Artwork Image
+`src/js/` y `src/css/` conservan código de la edición anterior; no son los módulos de entrada de la aplicación vigente. No los uses como referencia de comportamiento sin confirmar antes que el cambio realmente afecta a ese prototipo.
 
-1. Replace or add the image under `src/assets/images/`.
-2. Update the `image` field in `src/data/artworks.json`.
-3. Validate the catalog.
-4. Test the artwork in the gallery and modal.
+## Actualizar el catálogo y los medios
 
-## How To Update A Cloudinary Video URL
+1. Edita el registro correspondiente en `src/data/artworks.json`, preservando IDs estables y el esquema ya usado por las demás obras.
+2. Para cambiar la ubicación o colocación de una obra, revisa `museum/world/observations.ts` y `museum/world/groundPlan.ts`; los datos curatoriales y el diseño espacial cumplen funciones distintas.
+3. Mantén las rutas de imágenes y audio coherentes con los archivos existentes. Para los medios locales, actualiza el manifiesto `content/asset-provenance.json` con fuente, titularidad, licencia, usos permitidos, revisión y hash SHA-256 cuando corresponda.
+4. Ejecuta `npm run validate`. Esta comprobación detecta referencias rotas, hashes incorrectos, relaciones inconsistentes y datos de derechos incompletos.
+5. Si el cambio afecta una interacción, añade o ajusta una prueba en `tests/e2e/` y ejecuta `npm run test:e2e`.
 
-1. Use a Cloudinary delivery URL, not a collection or admin URL.
-2. Prefer optimized transformations:
+No uses `npm run build` como autorización de publicación. La compilación abierta de revisión puede incluir medios con permisos pendientes; `npm run build:release` aplica el bloqueo correspondiente.
 
-```text
-q_auto,f_auto,w_1280
+## Crear o preparar arquitectura
+
+Los scripts de `authoring/` generan y preparan el edificio y sus mapas de iluminación. Para reproducir el flujo se requieren Blender y las dependencias externas indicadas en los propios scripts y en [las decisiones de ingeniería](18-engineering-decisions.md). Revisa el resultado visualmente y valida la compilación antes de aceptar cambios en recursos generados.
+
+## Comprobaciones recomendadas
+
+```sh
+npm run validate
+npm run lint
+npm run format
+npm run build
+npx playwright install chromium
+npm run test:e2e
 ```
 
-3. Update the artwork's `video` field.
-4. Validate JSON syntax.
-5. Open the artwork modal and test playback.
-
-## How To Add Or Edit Modal Content
-
-Modal content is generated by `src/js/modules/UI/ArtworkPanel.js` from artwork metadata. Update metadata first when possible. Edit modal templates only when changing the structure of image, audio, or video presentation.
-
-## How To Update Guided Tour Points
-
-The current tour path is generated by `src/js/modules/Tour/tourPath.js` from artwork positions. To influence a stop:
-
-- Adjust artwork `position` or `rotation`.
-- Add optional `viewDistance`.
-- Add optional `cameraHeight`.
-
-For fully curated camera paths, extend the tour path logic carefully and document any new fields.
-
-## How To Optimize Assets Before Adding Them
-
-- Use compressed JPEG or WebP for artwork images where appropriate.
-- Keep source image dimensions reasonable for browser texture memory.
-- Keep videos in Cloudinary or another CDN-backed media service.
-- Use Cloudinary transformations for quality, format, and width.
-- Avoid committing large video files to Git.
-
-## How To Test Before Deployment
-
-Run:
-
-```bash
-node scripts/smoke-test.js
-node scripts/validate-artworks.js
-```
-
-Also perform manual tests:
-
-- Load the museum through a local HTTP server.
-- Test free exploration.
-- Test guided tour start, stop, and completion.
-- Test artwork hover and selection.
-- Test image, audio, and video modals.
-- Test credits modal.
-- Test desktop and mobile layouts.
-- Check the browser console for errors.
-
-## Common Mistakes To Avoid
-
-- Opening `index.html` directly from the file system and expecting `fetch()` to work in every browser.
-- Using a Cloudinary collection URL instead of a delivery URL.
-- Adding video files directly to the repository.
-- Forgetting to validate `artworks.json`.
-- Placing artwork without matching wall rotation.
-- Changing CSS selectors that JavaScript depends on.
-- Adding new shadow-casting lights without measuring performance.
+`npm test` reúne la validación, el lint y las pruebas E2E. `npm run format` verifica los documentos y scripts mantenidos explícitamente por el proyecto. Para mediciones de rendimiento, sigue el protocolo de [benchmarks](../scripts/museum-benchmark/README.md) y registra el equipo, navegador, perfil de calidad y condiciones de energía.

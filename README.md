@@ -1,72 +1,93 @@
 # Museo Virtual Byron Gálvez
 
-Visita en español dedicada a la pintura de Byron Gálvez. La portada da acceso al catálogo de 29 fichas, a la exploración libre y al recorrido guiado. La plaza da paso a una planta baja con un patio central bajo el tragaluz y un pasillo continuo con cuatro capítulos. El muro interior de 5,025 m sigue el perímetro sin cerrar los extremos del pasillo. El montaje reúne 48 obras en el pasillo y el retrato de Byron en el patio. El catálogo conserva sus 29 fichas, incluidas cinco lecturas alternativas de imágenes compartidas. Desde el plano se puede saltar a cada capítulo y consultar sus obras.
+Museo virtual en español dedicado a la obra de Byron Gálvez. La experiencia combina una colección curada, una visita 3D libre y un recorrido guiado por el edificio, con controles adaptados a escritorio y dispositivos táctiles.
 
-## Abrir la vista previa local
+> **Estado de publicación:** este repositorio contiene medios de la colección para desarrollo y evaluación. La publicación abierta está bloqueada hasta contar con autorización vigente para todos los recursos; consulta [NOTICE.md](NOTICE.md) y el [manifiesto de procedencia](content/asset-provenance.json).
 
-Con Node.js 22.12 o posterior de la rama 22:
+## Empezar
+
+### Requisitos
+
+- Node.js 22.12 o posterior de la rama 22.
+- npm incluido con Node.js.
+- Chromium instalado por Playwright para ejecutar las pruebas de navegador.
+
+### Desarrollo local
 
 ```sh
 npm ci
 npm run dev
 ```
 
-Abrir **http://127.0.0.1:8000/**. Para revisar exactamente los archivos de distribución:
+Abre <http://127.0.0.1:8000/>. Si el puerto 8000 está ocupado, puedes elegir otro puerto: `npm run dev -- --port 8001`.
+
+Para comprobar la versión compilada:
 
 ```sh
 npm run build
 npm run preview -- --port 4173
 ```
 
-Abrir **http://127.0.0.1:4173/**. La compilación de revisión contiene medios de la colección para evaluación local. El manifiesto y la verificación `npm run build:release` controlan la preparación de una distribución pública. [Procedencia de los recursos](content/asset-provenance.json) · [Aviso de derechos](NOTICE.md).
-
-La calidad automática ajusta la resolución durante la visita. Para revisar el acabado del suelo con reflejos y suavizado al iniciar, abrir **http://127.0.0.1:4173/?quality=high**. Las capturas históricas y las mediciones de la primera sala corresponden al prototipo anterior.
-
-## Durante la visita
-
-- En la visita libre eliges personaje. La primera vez puedes activar el sonido y practicar los controles. En el ordenador, un clic en la vista fija el ratón y Esc lo libera. Camina con WASD y mantén Mayús para correr. En una pantalla táctil, usa el círculo para caminar, arrastra para mirar y toca para interactuar con el punto central.
-- Acércate y apunta al objeto que quieras usar. Haz clic o pulsa E para pasar un lienzo, llamar al ascensor, leer la biografía, probar una bebida o acariciar a un animal del jardín. Las manos acompañan la zancada y el gesto se completa antes de aceptar otro movimiento.
-- En móvil, usar el círculo para caminar y arrastrar en el espacio libre para mirar.
-- La puerta de vidrio del acceso principal se abre al acercarse desde la plaza o el vestíbulo.
-- En la primera visita puedes activar el sonido o continuar en silencio. La música sale de las bocinas y se oye desde la plaza cuando se abre la puerta de acceso. Se oyen los pasos según el suelo, la fuente al acercarte y la campanilla del ascensor. En el jardín, de día se ven y se oyen aves. De noche se oyen insectos y aparecen luciérnagas junto a las jardineras. Puedes silenciar la visita en cualquier momento.
-- En el patio del olivo, acercarse al **Caballete de Byron** para hojear cuatro lienzos fotográficos. Las flechas del teclado y los botones pasan la fotografía. **Sobre Byron** abre la semblanza y **Dejar el caballete** o Escape devuelve al punto de partida. También se llega desde el plano.
-- Acercarse a una banca y elegir **Sentarse en la banca**. Se puede mirar alrededor y abrir las fichas de las obras desde el asiento. **Levantarse de la banca** devuelve al pasillo.
-- Desde la entrada, el olivo queda a la izquierda y las tres esculturas en el patio. El recorrido comienza a la derecha y sigue la línea de latón por **Música**, **Abstracción**, **Mujeres** y **Luces**. Las cartelas del muro bajo abren las fichas de cada capítulo. En el patio, el retrato de Byron cuelga bajo su firma de aluminio. Desde el plano se puede ir directamente al retrato.
-- La iluminación del pasillo cambia de ámbar en **Música** a blanco marfil en **Abstracción**, rosa suave en **Mujeres** y blanco frío en **Luces**. Los focos se intensifican al anochecer. Los tonos se reflejan en las paredes, el techo y el piso y se conserva el color original de las obras.
-- En **Mujeres**, detrás del muro de la firma, pulsar la botonera o **Llamar al ascensor**. La cabina abre, recoge al visitante y lo deja en el archivo fotográfico. La botonera de la planta alta permite bajar. El plano también da acceso a ambos pisos.
-- Desde el vestíbulo, mirar hacia la plaza para ver el _Mosaico Homenaje a la Mujer_ y el jardín de esculturas.
-- En **Ajustes → Momento del día** se puede elegir Día, Tarde, Noche o el ciclo automático de 18 minutos. El navegador recuerda la elección.
-- Las 23 obras del muro bajo permiten abrir la ficha y elegir **Ver animación**. Frente a ellas hay 25 pinturas para contemplar. Los puntos salmón del plano señalan las obras con ficha y los marfil, las de contemplación.
-- El recorrido guiado se puede pausar, avanzar o volver a empezar. El ajuste de movimiento reducido inicia la visita guiada en pausa.
-- En **Ayuda de navegación → Diagnóstico gráfico** se puede ver el backend, consultar el perfil y descargar el informe de la visita.
-
-## Pinturas de la colección oficial
-
-Las [imágenes del sitio de Byron Gálvez](https://www.byrongalvez.com/en/work/) se sirven desde `public/museum/obras/`. Los códigos BG identifican los archivos de origen. El montaje de `museum/world/observations.ts` asigna una sala y una diagonal en metros a cada imagen y conserva sus proporciones. El inventario de procedencia registra el origen y el uso autorizado para desarrollo y presentación a afiliados. La publicación abierta sigue pendiente de autorización.
-
-## Desarrollo y validación
+Abre <http://127.0.0.1:4173/>. `npm run build` genera una compilación de revisión; no la publiques sin pasar antes la comprobación de derechos:
 
 ```sh
-npm run validate
-npm run lint
-npm run format
+npm run build:release
+```
+
+El paso de publicación termina con error si algún recurso carece de autorización vigente. Consulta [procedencia y derechos](content/asset-provenance.json) y el [aviso de derechos](NOTICE.md).
+
+## La visita
+
+- **Exploración libre:** elige un personaje y recorre el museo. En escritorio, usa WASD para moverte, el ratón para mirar y Esc para liberar el puntero. En pantallas táctiles, usa el control de movimiento y arrastra para mirar.
+- **Interacción:** apunta a una obra u objeto cercano y pulsa E, haz clic o toca el punto central para abrir fichas y activar elementos interactivos.
+- **Recorrido guiado:** sigue los capítulos **Música**, **Abstracción**, **Mujeres** y **Luces**. El plano permite consultar las obras y desplazarse por el museo.
+- **Accesibilidad y diagnóstico:** desde los ajustes puedes cambiar el momento del día; la ayuda incluye preferencias de movimiento y diagnóstico gráfico.
+
+## Estructura del repositorio
+
+```text
+.
+├── .github/                 Automatización de CI y plantilla de pull request
+├── authoring/               Scripts Blender para crear y preparar recursos
+├── content/                 Manifiesto de procedencia y derechos
+├── docs/                    Guías técnicas, decisiones, diagramas e informes
+├── museum/
+│   ├── editorial/           Catálogo y experiencia editorial
+│   ├── visit/               Navegación, controles y visita interactiva
+│   ├── world/               Edificio, iluminación y objetos 3D
+│   └── diagnostics/         Diagnóstico y pruebas de renderizado
+├── public/                  Recursos servidos sin transformación por Vite
+├── scripts/                 Validación, publicación y benchmarks
+├── src/
+│   ├── data/                Catálogo de obras
+│   ├── assets/              Medios y recursos de la colección
+│   └── js/, css/            Prototipo de la edición anterior
+└── tests/e2e/               Pruebas de navegador con Playwright
+```
+
+La aplicación vigente se inicia en `museum/main.tsx`; el catálogo se mantiene en `src/data/artworks.json`. Los archivos heredados de `src/js/` y `src/css/` no son el punto de entrada de la aplicación actual. Consulta el [índice de documentación](docs/README.md) antes de usar los documentos de la edición anterior como referencia técnica.
+
+## Comprobaciones
+
+```sh
+npm run validate       # Catálogo, derechos, sintaxis y entrada estática
+npm run lint           # ESLint
+npm run format         # Comprueba el formato de los archivos mantenidos
+npm run build          # TypeScript y compilación de revisión
 npx playwright install chromium
-npm test
+npm run test:e2e       # Pruebas en Chromium de escritorio y móvil
+npm test               # validate, lint y test:e2e
 ```
 
-La suite de navegador compila la edición de revisión y la sirve en un puerto local independiente. Para repetir el benchmark de la sala en un equipo Intel o NVIDIA, abrir primero la compilación de producción en el puerto 4173 y ejecutar en ese equipo:
+Las pruebas E2E construyen la aplicación y la sirven en una subruta local. Si el puerto 8180 ya está en uso, selecciona otro con `PLAYWRIGHT_PORT=8765 npm run test:e2e`. Los benchmarks de hardware y la prueba térmica en teléfono están documentados en [scripts/museum-benchmark/README.md](scripts/museum-benchmark/README.md).
 
-```sh
-node scripts/museum-benchmark/visit.mjs --target=intel --quality=auto
-node scripts/museum-benchmark/visit.mjs --target=rtx --quality=high
-```
+## Documentación y contribuciones
 
-Los dos comandos corresponden a equipos distintos. La consola indica la ruta del informe en el directorio temporal del equipo. Las mediciones incluyen el renderer informado por el contexto activo.
+- [Índice de documentación](docs/README.md)
+- [Guía para colaborar](CONTRIBUTING.md)
+- [Decisiones de ingeniería y arquitectura](docs/18-engineering-decisions.md)
+- [Guía de mantenimiento](docs/17-maintenance-guide.md)
+- [Pruebas y validación](docs/12-testing-and-validation.md)
+- [Visión curatorial](docs/curatorial-vision.md)
 
-Para una prueba en un teléfono físico dentro de la misma red privada, sustituir `IP_LAN` por la dirección local del equipo que sirve la compilación y ejecutar `npm run preview -- --host IP_LAN --port 4174`. En el teléfono, abrir `http://IP_LAN:4174/?benchmark=1&quality=light`, pulsar **Explorar museo** y mantener la pestaña visible durante dos minutos. Abrir después **Ayuda de navegación → Diagnóstico gráfico → Descargar informe**. [Protocolo para las dos orientaciones y la prueba térmica](scripts/museum-benchmark/README.md).
-
-La interfaz editorial está en `museum/editorial/`, la navegación en `museum/visit/`, la escena en `museum/world/` y la instrumentación en `museum/diagnostics/`. Blender genera los recursos de arquitectura a partir de `authoring/`. Los registros curatoriales e imágenes de origen se conservan en `src/`.
-
-[Decisiones de arquitectura de la edición profesional](docs/18-engineering-decisions.md) · [Visión curatorial](docs/curatorial-vision.md). Los capítulos que describen la aplicación estática r128 documentan la edición anterior.
-
-Obra artística de Byron Gálvez. Desarrollo del museo por José Manuel Cortés Cerón. El código se distribuye según la [licencia del proyecto](LICENSE).
+La obra artística y los recursos culturales no forman parte de la licencia MIT del software. Consulta [LICENSE](LICENSE) y [NOTICE.md](NOTICE.md) antes de reutilizar código o medios.

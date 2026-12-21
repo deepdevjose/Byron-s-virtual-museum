@@ -1,146 +1,62 @@
-# Testing And Validation
+# Pruebas y validación
 
-## Validation Philosophy
+Este documento describe los comandos configurados en el repositorio y lo que comprueban. La cobertura automatizada no reemplaza la revisión visual ni las pruebas en dispositivos físicos.
 
-The project has no bundler and no production build step. It now includes a development-only npm manifest and an integrated Playwright browser runner. Validation combines:
+## Requisitos
 
-- static repository checks;
-- standalone Node scripts;
-- JavaScript syntax checks;
-- manual browser QA;
-- automated browser tests;
-- optional browser-console benchmark scripts.
+- Node.js 22.12 o posterior de la rama 22 y npm.
+- Chromium de Playwright para las pruebas E2E: `npx playwright install chromium`.
 
-This keeps the museum static while giving GitHub Actions enough evidence to verify the main runtime flows.
+Instala dependencias reproducibles con `npm ci`.
 
-## Automated Checks Available Now
+## Comandos
 
-| Check                      | Command                             | Purpose                                                                           | Current status            |
-| -------------------------- | ----------------------------------- | --------------------------------------------------------------------------------- | ------------------------- |
-| Static smoke test          | `node scripts/smoke-test.js`        | Confirms entry HTML, DOM mount points, local CSS, module entry, and catalog parse | Passing                   |
-| Artwork catalog validation | `node scripts/validate-artworks.js` | Validates required fields, ids, numeric arrays, asset references                  | Passing                   |
-| JS syntax check            | `node scripts/check-js-syntax.js`   | Detects parse errors in scripts/modules                                           | Passing                   |
-| Browser E2E                | `npm run test:e2e`                  | Boots the museum over HTTP and tests core UI flows in Chromium/mobile viewport    | Passing locally/CI target |
-| Full local suite           | `npm test`                          | Runs validation, linting, and browser tests                                       | CI target                 |
-| Markdown/Mermaid review    | Manual                              | Ensures diagrams render and docs match code                                       | Required after doc edits  |
-| HTTP serving check         | `npm run dev`                       | Confirms app can be served statically                                             | Required for manual QA    |
+| Comando                 | Comprueba                                                                                          |
+| ----------------------- | -------------------------------------------------------------------------------------------------- |
+| `npm run validate`      | Catálogo de obras, manifiesto de procedencia, sintaxis de scripts y montaje estático.              |
+| `npm run lint`          | Reglas ESLint del repositorio.                                                                     |
+| `npm run format`        | Formato de los archivos mantenidos explícitamente por el proyecto.                                 |
+| `npm run build`         | Comprobación TypeScript y compilación Vite de revisión.                                            |
+| `npm run test:e2e`      | Compila y ejecuta los flujos Playwright en proyectos Chromium de escritorio y móvil.               |
+| `npm test`              | Ejecuta `validate`, `lint` y `test:e2e`.                                                           |
+| `npm run build:release` | Valida la procedencia para distribución pública y compila solo si pasan los controles de permisos. |
 
-## Catalog Validation Coverage
+Para una comprobación completa antes de proponer cambios:
 
-`scripts/validate-artworks.js` currently checks:
-
-- `src/data/artworks.json` exists;
-- file parses as JSON;
-- top-level value is a non-empty array;
-- required fields are present;
-- ids are unique;
-- `position` is numeric `[x, y, z]`;
-- `size` is positive numeric `[width, height]`;
-- optional `rotation` is numeric `[x, y, z]`;
-- local asset paths exist;
-- remote `audio`/`video` values are valid URLs.
-
-Recommended future coverage:
-
-- allowed room vocabulary;
-- Cloudinary transformation policy;
-- image dimension and file-size limits;
-- stale local assets not referenced by catalog;
-- wall-facing rotation sanity check;
-- minimum text completeness for curatorial fields.
-
-## Manual QA Matrix
-
-| Area                      | Test case                               | Expected result                                                | Priority |
-| ------------------------- | --------------------------------------- | -------------------------------------------------------------- | -------- |
-| Startup                   | Open over HTTP, not `file://`           | Loader then welcome overlay                                    | Critical |
-| Catalog                   | Run validator                           | 29 records pass                                                | Critical |
-| Scene                     | Enter free exploration                  | Room, artworks, labels, lighting visible                       | Critical |
-| Desktop controls          | WASD/arrows and mouse look              | Smooth movement and rotation                                   | Critical |
-| Pointer lock              | Click canvas in free exploration        | Pointer lock activates when browser allows                     | High     |
-| Collision                 | Walk into walls and decor               | Camera is clamped/pushed back                                  | High     |
-| Artwork hover             | Aim at painting                         | Crosshair and frame indicate interactivity                     | High     |
-| Artwork selection         | Click painting                          | Detail modal opens once                                        | Critical |
-| Modal close               | Click close button                      | Modal closes and does not reopen same artwork                  | Critical |
-| Responsive desktop        | Windows/laptop scaled viewport          | Controls and artwork modal fit without browser zoom workaround | Critical |
-| Mobile controls           | Narrow viewport/mobile                  | Joystick, look area, and action button appear                  | High     |
-| Video                     | Open video artwork                      | Metadata loads lazily and controls work                        | High     |
-| Audio                     | Open audio artwork                      | Audio card appears and ambient audio pauses/resumes            | High     |
-| Texture zoom              | Switch to texture mode                  | Zoom/pan controls remain usable                                | Medium   |
-| Guided tour               | Start guided tour                       | Camera moves through generated route                           | Critical |
-| Tour detail               | Close artwork during tour               | Tour advances to next stop                                     | Critical |
-| Tour exit                 | Press `Salir`                           | Tour stops and returns to welcome                              | High     |
-| Tour completion           | Complete final stop                     | Completion modal and credits sequence appear                   | High     |
-| Credits                   | Open/close credits                      | Close button, backdrop, and Escape behavior work               | Medium   |
-| Accessibility preferences | Enable reduced motion                   | CSS animations are suppressed                                  | Medium   |
-| Performance               | Observe FPS during 60s free exploration | No sustained severe frame drops on target device               | High     |
-
-## Playwright Coverage
-
-Automated browser tests in `tests/e2e/museum.spec.js` currently verify:
-
-- loader hides after the app initializes;
-- WebGL canvas is attached and renders at least one frame;
-- welcome UI appears with free exploration and guided-tour actions;
-- guided tour starts and exits back to the welcome overlay;
-- credits modal opens and closes;
-- artwork detail modal opens and closes through the initialized app;
-- mobile viewport exposes joystick, look area, and action button.
-
-## Browser Matrix
-
-Recommended minimum:
-
-| Platform             | Browser          | Required focus                                           |
-| -------------------- | ---------------- | -------------------------------------------------------- |
-| Windows laptop       | Chrome or Edge   | Viewport scaling, pointer lock, modal fit                |
-| macOS desktop/laptop | Chrome or Safari | WebGL, audio policy, modal layout                        |
-| Android              | Chrome           | touch controls, inline media                             |
-| iOS                  | Safari           | autoplay rejection, playsinline behavior, viewport units |
-
-## Regression Cases From Recent Fixes
-
-| Regression                           | Why it matters                                          | Verification                                                 |
-| ------------------------------------ | ------------------------------------------------------- | ------------------------------------------------------------ |
-| Closing artwork reopens same artwork | Close click can fall through to canvas raycast          | Close modal while aimed at artwork; it must stay closed      |
-| Canvas/window size mismatch          | OS/browser scaling can misalign controls and raycasts   | Resize viewport and confirm interaction still maps correctly |
-| Small-height desktop layout          | Windows laptops may need compact controls               | Test height <= 820px and <= 640px breakpoints                |
-| In-scene label year removal          | Label copy must match requested curatorial presentation | Confirm wall plaques show artist, not year                   |
-
-## Performance Measurement Checklist
-
-Use DevTools and `window.app.renderer.info`:
-
-```js
-window.app.renderer.info.render;
-window.app.renderer.info.memory;
-```
-
-Record:
-
-- FPS counter over 60 seconds;
-- draw calls in typical view;
-- geometry and texture counts;
-- cold startup time;
-- modal open time;
-- Cloudinary metadata time;
-- memory before and after opening 5 modals.
-
-Store formal results in:
-
-- `docs/benchmarks/performance-report.md`
-- `docs/benchmarks/desktop-results.json`
-- `docs/benchmarks/mobile-results.json`
-
-## Evidence Log
-
-Latest local checks performed during documentation update:
-
-```bash
+```sh
 npm run validate
 npm run lint
 npm run format
+npm run build
+npx playwright install chromium
 npm run test:e2e
 ```
 
-These checks validate syntax, catalog consistency, static entry wiring, formatting, linting, and core browser behavior. They do not replace device-specific manual QA or formal performance measurement.
+La suite E2E también ejecuta una compilación y abre el sitio bajo `/museo/`, lo que ayuda a detectar rutas de recursos que fallarían en un despliegue bajo subruta.
+
+Playwright usa el puerto 8180 por defecto. Si ya está ocupado, elige otro sin detener el servicio existente:
+
+```sh
+PLAYWRIGHT_PORT=8765 npm run test:e2e
+```
+
+## Cobertura de validación
+
+`npm run validate` reúne cuatro comprobaciones:
+
+1. `scripts/validate-artworks.js` valida el JSON del catálogo, campos, IDs, coordenadas y referencias a recursos.
+2. `scripts/release/provenance.mjs` comprueba el inventario, las ubicaciones, los hashes y la relación de cada recurso con su procedencia. En `npm run build:release` también bloquea la publicación de recursos sin autorización vigente para ese uso.
+3. `scripts/check-js-syntax.js` comprueba la sintaxis de los scripts JavaScript seleccionados.
+4. `scripts/smoke-test.js` comprueba los elementos esenciales de la página de entrada.
+
+Las pruebas de navegador están en `tests/e2e/`. Playwright configura Chromium de escritorio y un viewport móvil. Para añadir cobertura, reproduce una interacción de usuario observable y evita depender de detalles internos de renderizado que no representen el comportamiento esperado.
+
+## Límites y revisión manual
+
+- El proyecto no simula todos los navegadores, GPU ni dispositivos físicos.
+- La emulación móvil verifica controles y dimensiones; no sustituye pruebas térmicas, de batería, audio o rendimiento en teléfonos reales.
+- Los resultados de benchmarks solo son comparables si se conservan equipo, navegador, calidad, resolución, alimentación, caché y protocolo.
+- Las comprobaciones de procedencia validan el manifiesto y sus evidencias registradas; no sustituyen el asesoramiento legal ni conceden derechos.
+- La suite automatizada no determina si la presentación artística, las cartelas y la iluminación son curatorialmente correctas.
+
+Para una aceptación visual o medición de rendimiento, consulta [las decisiones de ingeniería](18-engineering-decisions.md) y el [protocolo de benchmarks](../scripts/museum-benchmark/README.md).

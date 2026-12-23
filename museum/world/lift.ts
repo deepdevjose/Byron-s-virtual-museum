@@ -82,10 +82,13 @@ export function buildLift(stone: Texture, probe: Texture | null, targets: Mesh[]
     }
 
     const shaftHeight = top + 2.86;
-    const returnDepth = liftDepth - 0.015;
+    // Join the side walls behind the jambs. Their outer faces used to overlap
+    // across the full height of each landing, especially visible upstairs.
+    const returnStart = 0.08;
+    const returnDepth = liftDepth - 0.015 - returnStart;
     targets.push(fittings(group, limestone, [
-        [returnDepth / 2, shaftHeight / 2, -half + 0.07, returnDepth, shaftHeight, 0.14],
-        [returnDepth / 2, shaftHeight / 2, half - 0.07, returnDepth, shaftHeight, 0.14],
+        [returnStart + returnDepth / 2, shaftHeight / 2, -half + 0.07, returnDepth, shaftHeight, 0.14],
+        [returnStart + returnDepth / 2, shaftHeight / 2, half - 0.07, returnDepth, shaftHeight, 0.14],
         [0.02, (top + head) / 2, 0, 0.12, top - head, liftWidth],
         [0.02, top + (head + 2.86) / 2, 0, 0.12, 2.86 - head, liftWidth],
     ]));
@@ -149,7 +152,10 @@ export function buildLift(stone: Texture, probe: Texture | null, targets: Mesh[]
         [back - 0.075, 1.32, 0, 0.065, 2.47, interiorWidth - 0.08],
         ...[-1, 1].map((s): Box => [(back + cabFront) / 2, cabHeight / 2, s * innerHalf, back - cabFront, cabHeight, 0.07]),
     ]);
-    fittings(cab, limestone, [[back / 2, -0.026, 0, back, 0.078, interiorWidth]]);
+    // The landing sill ends at 0.16 m. Keep the moving deck on the cabin side
+    // of that joint instead of rendering two almost coincident floor surfaces.
+    const deckStart = 0.165;
+    fittings(cab, limestone, [[(back + deckStart) / 2, -0.026, 0, back - deckStart, 0.078, interiorWidth]]);
     fittings(cab, bronze, [
         [back - 0.17, 0.93, 0, 0.045, 0.052, interiorWidth - 0.34],
         ...[-1, 1].map((s): Box => [(back + cabFront) / 2, 0.93, s * (innerHalf - 0.075), back - cabFront - 0.28, 0.052, 0.045]),

@@ -799,3 +799,19 @@
     .visit__audio--reading { top: 76px; bottom: auto; right: 14px; }
     .visit__inspect { bottom: max(19%, 132px); min-width: 0; width: max-content; max-width: calc(100% - 28px); }
 }
+
+.visit__chapter-arrival {
+    position: absolute;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+    z-index: 2;
+    font: 400 clamp(2.8rem, 7vw, 6rem)/1 Georgia, serif;
+    color: #fff6e7;
+    text-shadow: 0 2px 18px #251d1be6;
+    animation: chapter-arrival 2.8s both;
+}
+@keyframes chapter-arrival {
+    0%, 100% { opacity: 0; }
+    18%, 62% { opacity: 1; }
+}

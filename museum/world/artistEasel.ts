@@ -110,7 +110,7 @@ export function buildArtistEasel(targets: Mesh[], signature: HTMLImageElement) {
     }
     let turning: { leaf: number; reverse: boolean; elapsed: number } | null = null;
     let disposed = false;
-    let preparing = false;
+    let preparation: Promise<void[]> | undefined;
     async function printPage(i: number) {
         const { front } = pages[i];
         const item = archivePhotos[i], image = new Image();
@@ -139,9 +139,7 @@ export function buildArtistEasel(targets: Mesh[], signature: HTMLImageElement) {
         front.material.needsUpdate = true;
     }
     function prepare() {
-        if (preparing) return;
-        preparing = true;
-        pages.forEach((_, i) => void printPage(i));
+        return preparation ??= Promise.all(pages.map((_, i) => printPage(i)));
     }
     return {
         group, prepare,

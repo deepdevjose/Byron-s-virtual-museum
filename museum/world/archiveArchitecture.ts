@@ -134,10 +134,13 @@ export function addArchiveArchitecture(
     }
     // The upper slab and the ceiling of Mujeres share the same shaft opening.
     const cabX = (liftX - room.left) * scale;
-    const left = cabX - liftWidth / 2,
-        right = cabX + liftWidth / 2;
-    const near = (liftFrontZ - room.back) * scale,
-        far = (liftBackZ - room.back) * scale;
+    // A narrow construction joint separates the slab edge from the fixed
+    // shaft walls. Coincident vertical faces shimmered as the cabin moved.
+    const joint = 0.012;
+    const left = cabX - liftWidth / 2 - joint,
+        right = cabX + liftWidth / 2 + joint;
+    const near = (liftFrontZ - room.back) * scale - joint,
+        far = (liftBackZ - room.back) * scale + joint;
     const slabDepth = room.floor - galleryHeight - 0.01;
     function floorSection(x0: number, x1: number, z0: number, z1: number) {
         box(paving, (x0 + x1) / 2, -slabDepth / 2, (z0 + z1) / 2, x1 - x0, slabDepth, z1 - z0);

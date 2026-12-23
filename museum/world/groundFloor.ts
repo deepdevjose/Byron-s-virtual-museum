@@ -28,6 +28,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { canvasMap, timber } from './exteriorMaterials';
 import { architecturalWash } from './courtLighting';
 import { exhibitCeiling, exhibitFloor, exhibitWall, galleryFinishes } from './galleryFinishes';
+import { createChapterLights } from './chapterLights';
 import { observationMounts } from './observations';
 import { planterFinishes, planterLeaves } from './interiorPlanter';
 import {
@@ -253,6 +254,8 @@ export function buildGroundFloor(model: Object3D, shade: MeshBasicMaterial) {
         material: exhibitWall(wall, galleryFinishes[room.id], courtWall,
             mounts.filter((m) => m.room === room.id).map((m) => beamAt(m.position)), 'inner'),
     }));
+    const chapterLights = createChapterLights();
+    screenFinishes.forEach((part, i) => chapterLights.bind(rooms[i].id, part.material));
     function screen(start: number, end: number) {
         const inside = screenArc(start, end, -screenHalfDepth);
         const outside = screenArc(start, end, screenHalfDepth);
@@ -379,6 +382,9 @@ export function buildGroundFloor(model: Object3D, shade: MeshBasicMaterial) {
         diffuser.userData.nightGlow = 3.1;
         const rail = new MeshStandardMaterial({ color: finish.rail, roughness: 0.55, metalness: 0.22,
             emissive: finish.rail, emissiveIntensity: 0.17 });
+        for (const surface of [displayWall, featureWall, displayFloor, soffitMaterial, diffuser, rail]) {
+            if (surface) chapterLights.bind(room.id, surface);
+        }
         const { bays, angles, benchCenter, benchYaw } = room;
         const count = bays.length - 1;
         if (room.id === 'gallery') {
@@ -680,5 +686,5 @@ export function buildGroundFloor(model: Object3D, shade: MeshBasicMaterial) {
         group.add(mesh);
         geometries.forEach((g) => g.dispose());
     }
-    return { group, beams };
+    return { group, beams, chapterLights };
 }

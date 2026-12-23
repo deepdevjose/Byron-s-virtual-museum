@@ -2129,6 +2129,46 @@
       "rightsProfile": "official-collection",
       "status": "pending",
       "sha256": "0b623b8f4203ce6de6844aef6dac61791fca60f7ba7b48a5e657ff48acda2de5"
+    },
+    {
+      "assetId": "audio-greenstarfire-abstract-ambient-197859",
+      "kind": "audio",
+      "artworkIds": [],
+      "pathOrDeliveryUrl": "src/assets/audio/greenstarfire-abstract-ambient-197859.mp3",
+      "sourceUri": "repo:src/assets/audio/greenstarfire-abstract-ambient-197859.mp3",
+      "rightsProfile": "inherited",
+      "status": "pending",
+      "sha256": "789c31af9a9ff088cc03fe0b883e13f099230b9a3219c18b751d7849f2c1cdf8"
+    },
+    {
+      "assetId": "audio-icsilviu-dark-saxophone-10-585133",
+      "kind": "audio",
+      "artworkIds": [],
+      "pathOrDeliveryUrl": "src/assets/audio/icsilviu-dark-saxophone-10-585133.mp3",
+      "sourceUri": "repo:src/assets/audio/icsilviu-dark-saxophone-10-585133.mp3",
+      "rightsProfile": "inherited",
+      "status": "pending",
+      "sha256": "586b6d4e091cbfa38b4b22382813e78fee6457b481f18146640ce039d2ba793e"
+    },
+    {
+      "assetId": "audio-leberch-piano-melancholic-611634",
+      "kind": "audio",
+      "artworkIds": [],
+      "pathOrDeliveryUrl": "src/assets/audio/leberch-piano-melancholic-611634.mp3",
+      "sourceUri": "repo:src/assets/audio/leberch-piano-melancholic-611634.mp3",
+      "rightsProfile": "inherited",
+      "status": "pending",
+      "sha256": "929833dc086fd8826efc307c55f31ed7f68cd145a36357f07fc1c367c752ea44"
+    },
+    {
+      "assetId": "audio-ruslansikunov-lonely-saxophone-371630",
+      "kind": "audio",
+      "artworkIds": [],
+      "pathOrDeliveryUrl": "src/assets/audio/ruslansikunov-lonely-saxophone-371630.mp3",
+      "sourceUri": "repo:src/assets/audio/ruslansikunov-lonely-saxophone-371630.mp3",
+      "rightsProfile": "inherited",
+      "status": "pending",
+      "sha256": "ffa20409d9fa7b8fe97f4004b206fb4b0b2ea8f5b512d9d5525334f7737a5fb1"
     }
   ]
 }

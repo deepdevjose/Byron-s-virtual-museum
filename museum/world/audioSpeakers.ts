@@ -10,7 +10,7 @@ import {
 } from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { canvasMap } from './exteriorMaterials';
-import { archiveRoom, foyerBackZ, screenRadius, screenYaw, screenHalfDepth, screenHeight, polar, rooms, type Place, type Point } from './groundPlan';
+import { archiveRoom, foyerBackZ, screenRadius, screenYaw, screenHalfDepth, screenHeight, screenStart, screenEnd, polar, rooms, type Place, type Point } from './groundPlan';
 import { metresPerPlanUnit, worldPoint } from './scale';
 
 type Speaker = { position: Point; yaw: number; room: Place };
@@ -19,7 +19,11 @@ const speaker = (position: Point, yaw: number, room: Place): Speaker => ({ posit
 export const speakerPositions: readonly Speaker[] = [
     ...[-4.06, 4.06].map((x) => speaker([x, 3.73, foyerBackZ + 0.12], 0, 'entry')),
     ...[1.45, 2.83, 4.82].map((yaw) => speaker(polar(screenRadius(yaw) - screenHalfDepth - 0.13, yaw, screenHeight - 0.55), screenYaw(yaw) + Math.PI, 'entry')),
-    ...rooms.map(({ angle, id }) => speaker(polar(screenRadius(angle) + screenHalfDepth + 0.13, angle, screenHeight - 0.55), screenYaw(angle), id)),
+    ...rooms.flatMap(({ start, end, id }) => [0.2, 0.5, 0.8].map(fraction => {
+        const from = Math.max(start, screenStart), to = Math.min(end, screenEnd);
+        const angle = from + (to - from) * fraction;
+        return speaker(polar(screenRadius(angle) + screenHalfDepth + 0.13, angle, screenHeight - 0.55), screenYaw(angle), id);
+    })),
     speaker([-7.6, archiveRoom.floor + 3.7, archiveRoom.back + 0.20], 0, 'archive'),
 ];
 

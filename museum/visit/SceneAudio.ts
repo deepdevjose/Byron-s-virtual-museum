@@ -7,6 +7,7 @@ import { mosaicNearZ, planterX, poolZ } from '../world/gardenPlan';
 import { archiveRoom, foyerBackZ, liftX, liftFrontZ, tree, type Place } from '../world/groundPlan';
 import { metresPerPlanUnit } from '../world/scale';
 import { Footfalls, runningBlend, sprintSpeed, type GaitFrame } from './gait';
+import { GalleryMusic, isMusicRoom } from './GalleryMusic';
 import type { LiftStatus } from './LiftRide';
 import { footstepClips, recordingUrls } from './visitRecordings';
 
@@ -62,6 +63,7 @@ type Voice = { source: AudioBufferSourceNode; level: GainNode; panner?: PannerNo
 
 class SoundField {
     readonly ctx: AudioContext;
+    readonly music: GalleryMusic;
     private master: GainNode;
     private occlusion: BiquadFilterNode;
     private doorPropagation: DelayNode;
@@ -111,7 +113,8 @@ class SoundField {
         this.occlusion = this.filter('lowpass', 1400);
         this.doorPropagation = ctx.createDelay(0.05);
         this.doorPropagation.delayTime.value = doorSoundReach / soundSpeed;
-        ctx.createMediaElementSource(media).connect(this.occlusion).connect(this.doorPropagation);
+        this.music = new GalleryMusic(ctx, media);
+        this.music.output.connect(this.occlusion).connect(this.doorPropagation);
         this.speakers = speakerPositions.map(({ position: p, yaw }) => {
             const panner = this.panner(...p, 5.6);
             panner.orientationX.value = Math.sin(yaw);
@@ -277,6 +280,7 @@ class SoundField {
 
     private mix(x: number, y: number, z: number, room: Place, doorOpening: number, night: number, time: number) {
         const outside = room === 'outside';
+        this.music.setRoom(room);
         if (outside) {
             void this.recording('purr');
             void this.recording('bark');
@@ -291,11 +295,9 @@ class SoundField {
         for (const [index, { room: sourceRoom, position: p }] of speakerPositions.entries()) {
             const voice = this.speakers[index];
             voice.distance = Math.hypot(x - p[0], y - p[1], z - p[2]);
-            // All four chapters share one acoustic space. Crossing a colour
-            // boundary should not switch the audible speakers.
-            const sharesRoom = outside ? sourceRoom === 'entry' && p[2] > 0
+            const sharesRoom = isMusicRoom(room) ? sourceRoom === room : outside ? sourceRoom === 'entry' && p[2] > 0
                 : (sourceRoom === 'archive') === (room === 'archive');
-            const leakage = sourceRoom === 'entry' && room !== 'archive' ? 0.035 : 0;
+            const leakage = !isMusicRoom(room) && sourceRoom === 'entry' && room !== 'archive' ? 0.035 : 0;
             const locality = 1 / (1 + (voice.distance / 7.0) ** 3);
             voice.weight = locality * (sharesRoom ? 1 : leakage);
             energy += voice.weight ** 2;
@@ -447,6 +449,14 @@ export class MuseumAudio {
     private wanted = false;
     private operation = 0;
     private closed = false;
+    private artworkPlaying = false;
+
+    get pulse() { return this.field?.music.pulse ?? 0; }
+
+    setArtworkPlaying(playing: boolean) {
+        this.artworkPlaying = playing;
+        this.field?.music.setArtworkPlaying(playing);
+    }
 
     constructor(private media: HTMLAudioElement) {
         document.addEventListener('visibilitychange', this.onVisibility);
@@ -472,7 +482,8 @@ export class MuseumAudio {
         if (document.hidden) return true;
         // Start both operations directly within the visitor's click handler.
         const resume = field.ctx.resume();
-        void this.media.play().catch(() => {});
+        field.music.setArtworkPlaying(this.artworkPlaying);
+        field.music.enable();
         try {
             await resume;
         } catch {
@@ -486,7 +497,7 @@ export class MuseumAudio {
 
     private stop() {
         this.operation++;
-        this.media.pause();
+        this.field?.music.disable();
         this.field?.setAudible(false);
         if (this.field?.ctx.state === 'running') void this.field.ctx.suspend().catch(() => {});
     }

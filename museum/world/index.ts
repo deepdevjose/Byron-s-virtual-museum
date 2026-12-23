@@ -51,7 +51,6 @@ import { buildByronSignature } from './byronSignature';
 import { observationMounts } from './observations';
 import { courtInscription, museumLights } from './courtLighting';
 import {
-    artistEasel as easelSpot,
     floorAt,
     screenHalfDepth,
     mounts,
@@ -64,6 +63,7 @@ import {
     pictureSize,
     portraitMount,
     type PictureMount,
+    type HallId,
     tree,
     courtZ,
     type Point,
@@ -77,7 +77,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import transcoderScript from 'three/examples/jsm/libs/basis/basis_transcoder.js?url';
 import transcoderBinary from 'three/examples/jsm/libs/basis/basis_transcoder.wasm?url';
 
-const hangings = [...mounts, ...observationMounts, portraitMount];
+const hangings: (PictureMount & { room?: HallId; image?: string })[] = [...mounts, ...observationMounts, portraitMount];
 const base = import.meta.env.BASE_URL + 'museum/world/';
 function lettering(
     lines: { text: string; font: string; y: number; color?: string }[],
@@ -207,7 +207,7 @@ function hangWork(mount: PictureMount, texture: Texture<HTMLImageElement>, envMa
 export type MuseumWorld = {
     lift: LiftModel;
     easel: ReturnType<typeof buildArtistEasel>;
-    updateView: (x: number, z: number, eyeY: number, elapsed?: number) => void;
+    updateView: (x: number, z: number, eyeY: number, elapsed?: number, musicPulse?: number) => void;
     setTimeMode: (mode: TimeMode) => void;
     targets: Object3D[];
     surfaceAt: typeof floorAt;
@@ -425,7 +425,7 @@ export async function buildWorld(
         root.add(buildExterior(signature), entrance.group, buildPerimeter(stone));
         await new Promise<void>((resolve) => setTimeout(resolve, 0));
         const shade = contactShade();
-        const { group: interior, beams } = buildGroundFloor(model, shade);
+        const { group: interior, beams, chapterLights } = buildGroundFloor(model, shade);
         root.add(dressOlive(model));
         root.add(interior, sculptureStudies(hdrTargets ? galleryProbe : null, targets));
         for (const stand of sculptureStands) {
@@ -466,7 +466,7 @@ export async function buildWorld(
             loading++;
             try {
                 const texture =
-                    'image' in mount
+                    mount.image
                         ? await fallback.loadAsync(import.meta.env.BASE_URL + mount.image)
                         : await fallback
                               .loadAsync(base + mount.id + '.webp')
@@ -482,6 +482,7 @@ export async function buildWorld(
                 texture.anisotropy = Math.min(4, anisotropy);
                 const work = hangWork(mount, texture, hdrTargets ? galleryProbe : null);
                 beams.get(mount.position)?.setZ(work.frame.width / 2).setW(work.frame.height / 2);
+                if (mount.room) chapterLights.bind(mount.room, work.canvas.material, false);
                 interior.add(work.group);
                 reflection.invalidate();
                 if (!('image' in mount)) {
@@ -495,6 +496,13 @@ export async function buildWorld(
                 loading--;
             }
         }
+        // These works face the entrances. Hang them before the first frame, even on a cold reload.
+        const entryWorks = [portraitMount, ...[rooms[0], rooms[rooms.length - 1]].flatMap(room => {
+            const paintings = mounts.filter(mount => mount.room === room.id);
+            const stills = observationMounts.filter(mount => mount.room === room.id);
+            return room.id === 'music' ? [paintings[0], stills[0]] : [paintings.at(-1)!, stills.at(-1)!];
+        })];
+        await Promise.all([easel.prepare(), ...entryWorks.map(loadMount)]);
         const sky = createDaylight(scene);
         daylight = sky;
         const inscription = courtInscription();
@@ -561,14 +569,13 @@ export async function buildWorld(
             previousNight = -1;
             updateLighting(0);
         }
-        function updateView(x: number, z: number, eyeY: number, elapsed = 0) {
+        function updateView(x: number, z: number, eyeY: number, elapsed = 0, musicPulse = 0) {
+            chapterLights.update(roomAt(x, z, eyeY), elapsed, musicPulse);
             entrance.update(x, z, eyeY, elapsed);
             sky.focusShadows(x, z);
             updateLighting(elapsed);
             animals.update(elapsed, x, z, eyeY);
             artistRooms?.update(x, z, eyeY);
-            if (eyeY < 4 && Math.hypot(x - easelSpot.x * metresPerPlanUnit, z - easelSpot.z * metresPerPlanUnit) < 12)
-                easel.prepare();
             easel.update(elapsed);
 
             if (loading >= 3 || pending.size === hangings.length || eyeY > 5) return;

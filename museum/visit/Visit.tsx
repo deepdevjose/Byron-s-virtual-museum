@@ -434,7 +434,7 @@ export default function Visit(props: Props) {
                     }
                 }
                 const wasTurning = world!.easel.busy;
-                world!.updateView(camera.position.x, camera.position.z, camera.position.y, elapsed);
+                world!.updateView(camera.position.x, camera.position.z, camera.position.y, elapsed, audioEngine.current?.pulse ?? 0);
                 if (body) {
                     const { x, y, z } = camera.position;
                     const floor = lift.controlsPassenger ? undefined : world!.surfaceAt(x, z, y) ?? undefined;
@@ -780,6 +780,9 @@ export default function Visit(props: Props) {
                         {props.mode === 'guided' ? 'Volver al recorrido' : 'Volver a la portada'}
                     </button>
                 </section>
+            )}
+            {ready && !error && rooms.some(chapter => chapter.id === room) && (
+                <span className="visit__chapter-arrival" key={room} role="status">{rooms.find(chapter => chapter.id === room)?.title}</span>
             )}
             {ready && !error && (
                 <>

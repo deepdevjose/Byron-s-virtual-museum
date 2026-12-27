@@ -1,5 +1,6 @@
 import { BoxGeometry, Group, Mesh, MeshBasicMaterial, PlaneGeometry, type Texture } from 'three';
-import { archiveImage, archivePhotos } from '../editorial/artistArchive';
+import { archiveImage } from '../editorial/artistArchive';
+import { visitArchivePhotos } from './visitArchivePhotos';
 import { addArchiveArchitecture } from './archiveArchitecture';
 import { canvasMap } from './exteriorMaterials';
 import { archiveRoom as room, liftFrontZ, liftX } from './groundPlan';
@@ -12,7 +13,7 @@ export function buildArtistRooms(stone: Texture, floor: Texture, targets: Mesh[]
     group.scale.set(1 / metresPerPlanUnit, 1, 1 / metresPerPlanUnit);
 
     // The portrait hangs downstairs. The other three photographs line the north wall.
-    const photoCenters = archivePhotos.slice(1).map((_, i) => (2.03 + i * 3.35) * metresPerPlanUnit);
+    const photoCenters = visitArchivePhotos.slice(1).map((_, i) => (2.03 + i * 3.35) * metresPerPlanUnit);
     const bronze = addArchiveArchitecture(group, stone, floor, targets, photoCenters);
     const width = 2.66,
         height = 2.5;
@@ -23,7 +24,7 @@ export function buildArtistRooms(stone: Texture, floor: Texture, targets: Mesh[]
     const frameGeometry = new BoxGeometry(width + 0.07, height + 0.06, 0.1);
     const printGeometry = new PlaneGeometry(width, height);
     const panels = photoCenters.map((x, i) => {
-        const item = archivePhotos[i + 1];
+        const item = visitArchivePhotos[i + 1];
         const frame = new Mesh(frameGeometry, bronze);
         frame.position.set(x, 1.78, 0.3);
         const map = canvasMap(pw, ph, (ctx) => {

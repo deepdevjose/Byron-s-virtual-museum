@@ -5,6 +5,7 @@ async function returningVisitor(page) {
     await page.addInitScript(() => {
         localStorage.setItem('byron.visit.visitor', 'woman');
         localStorage.setItem('byron.visit.sound', 'off');
+        localStorage.setItem('byron.visit.video', 'off');
         localStorage.setItem('byron.visit.tutorial', 'done');
     });
 }
@@ -49,21 +50,31 @@ test('colección editorial sin inicializar WebGL, ficha y foco', async ({ page, 
     expect(sceneRequests).toEqual([]);
 });
 
-test('la primera carga ofrece sonido y recuerda que el visitante prefirió el silencio', async ({ page }) => {
+test('la entrada centra los permisos de sonido y video y después muestra el personaje en 3D', async ({ page }) => {
     const audioRequests = [];
     page.on('request', (request) => {
         if (request.url().includes('/src/assets/audio/')) audioRequests.push(request.url());
     });
     await page.goto('./');
     await page.getByRole('button', { name: 'Explorar museo', exact: true }).click();
+    const prompt = page.getByRole('region', { name: 'Sonido y video de la visita' });
+    await expect(prompt).toBeVisible();
+    const bounds = await prompt.boundingBox();
+    const { width, height } = page.viewportSize();
+    expect(Math.abs(bounds.x + bounds.width / 2 - width / 2)).toBeLessThan(8);
+    expect(Math.abs(bounds.y + bounds.height / 2 - height / 2)).toBeLessThan(8);
+    await expect(page.getByRole('heading', { name: 'Elige tu personaje' })).toBeHidden();
+    await prompt.getByRole('checkbox', { name: /Escuchar el museo/ }).uncheck();
+    await prompt.getByRole('checkbox', { name: /Reproducir videos/ }).uncheck();
+    await prompt.getByRole('button', { name: 'Confirmar preferencias' }).click();
     const character = page.getByRole('region', { name: 'Personaje de la visita' });
     await expect(character.getByRole('radio')).toHaveCount(4);
     await expect(character.getByRole('radio', { name: 'Mujer con bolso' })).toBeChecked();
     await character.getByRole('radio', { name: 'Hombre con bastón' }).check();
+    const preview = character.getByRole('img', { name: 'Vista 3D · Hombre con bastón' });
+    await expect(preview).toHaveAttribute('data-status', 'ready');
+    await expect(preview.locator('canvas')).toBeVisible();
     await character.getByRole('button', { name: 'Usar este personaje' }).click();
-    const prompt = page.getByRole('region', { name: 'Sonido de la visita' });
-    await expect(prompt).toBeVisible();
-    await prompt.getByRole('button', { name: 'Continuar en silencio' }).click();
     await expect(prompt).toBeHidden();
     await page.getByRole('button', { name: 'Salir', exact: true }).click();
     await page.getByRole('button', { name: 'Explorar museo', exact: true }).click();
@@ -71,6 +82,7 @@ test('la primera carga ofrece sonido y recuerda que el visitante prefirió el si
     await expect(prompt).toHaveCount(0);
     await page.getByRole('button', { name: 'Ajustes', exact: true }).click();
     await expect(page.getByRole('combobox', { name: 'Personaje' })).toHaveValue('man-cane');
+    await expect(page.getByRole('checkbox', { name: /Reproducir videos/ })).not.toBeChecked();
     expect(audioRequests).toEqual([]);
 });
 
@@ -83,11 +95,9 @@ test('la música arranca al activar el sonido y se detiene al silenciar', async 
     });
     await page.goto('./');
     await page.getByRole('button', { name: 'Explorar museo', exact: true }).click();
+    await page.getByRole('checkbox', { name: /Reproducir videos/ }).uncheck();
+    await page.getByRole('button', { name: 'Confirmar preferencias' }).click();
     await page.getByRole('button', { name: 'Usar este personaje' }).click();
-    await page
-        .getByRole('region', { name: 'Sonido de la visita' })
-        .getByRole('button', { name: 'Activar sonido' })
-        .click();
     const mute = page.getByRole('button', { name: 'Silenciar', exact: true });
     const audio = page.locator('.visit audio');
     await expect(mute).toBeVisible();
@@ -101,7 +111,7 @@ test('la música arranca al activar el sonido y se detiene al silenciar', async 
     await page.getByRole('button', { name: 'Salir', exact: true }).click();
     await page.getByRole('button', { name: 'Explorar museo', exact: true }).click();
     await expect(mute).toBeVisible();
-    await expect(page.getByRole('region', { name: 'Sonido de la visita' })).toHaveCount(0);
+    await expect(page.getByRole('region', { name: 'Sonido y video de la visita' })).toHaveCount(0);
     await expect.poll(() => audio.evaluate((element) => element.currentTime)).toBeGreaterThan(0);
     await mute.click();
     await expect.poll(() => audio.evaluate((element) => element.paused)).toBe(true);
@@ -112,8 +122,10 @@ test('la práctica exige mover el ratón y pulsar las teclas antes de desaparece
     test.skip(isMobile, 'Práctica de teclado y ratón');
     await page.goto('./?quality=light');
     await page.getByRole('button', { name: 'Explorar museo' }).click();
+    await page.getByRole('checkbox', { name: /Escuchar el museo/ }).uncheck();
+    await page.getByRole('checkbox', { name: /Reproducir videos/ }).uncheck();
+    await page.getByRole('button', { name: 'Confirmar preferencias' }).click();
     await page.getByRole('button', { name: 'Usar este personaje' }).click();
-    await page.getByRole('button', { name: 'Continuar en silencio' }).click();
     const tutorial = page.getByRole('region', { name: 'Práctica de controles' });
     await expect(tutorial.getByRole('heading')).toHaveText('Entra a la vista 3D');
     await page.keyboard.press('KeyA');
@@ -167,6 +179,7 @@ test('el punto de mira acciona un objeto y el gesto termina aunque se suelte el 
 });
 
 test('visita guiada desde la plaza, patio y pasillo de cuatro capítulos y ficha de una obra', async ({ page }) => {
+    await returningVisitor(page);
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     await page.goto('./#recorrido');
@@ -291,6 +304,7 @@ test('el momento del día se puede fijar, recordar y devolver al ciclo automáti
 });
 
 test('recuperación tras un fallo de carga real del edificio', async ({ page, isMobile }) => {
+    await returningVisitor(page);
     await page.route('**/*.glb', (route) => route.abort());
     await page.goto('./');
     await page.getByRole('button', { name: /Explorar museo/ }).click();
@@ -433,6 +447,7 @@ test('el recorrido tolera un adaptador enmascarado y permite recuperar el contex
 
 test('el archivo fotográfico abre en planta alta y permite regresar al pasillo de Mujeres', async ({ page }) => {
     await returningVisitor(page);
+    await observeVisitCamera(page);
     const errors = [];
     page.on('pageerror', (error) => errors.push(error.message));
     page.on('console', (message) => {
@@ -445,6 +460,18 @@ test('el archivo fotográfico abre en planta alta y permite regresar al pasillo 
     await page.getByRole('button', { name: 'Planta alta', exact: true }).click();
     await page.getByRole('button', { name: 'Ir al archivo fotográfico' }).click();
     await expect(page.locator('.visit__location')).toContainText('Planta alta');
+    await page.waitForFunction(() => {
+        const archive = window.visitView.scene.getObjectByName('Archivo fotográfico');
+        const prints = archive.children.filter((o) => o.userData.artworkId?.startsWith('archive-photo-'));
+        return prints.length === 3 && prints.every((print) => {
+            const canvas = print.material.map.image;
+            // A blank mount has a uniform ivory mat. Scan across the print,
+            // above the caption, to verify that the photograph itself decoded.
+            const row = canvas.getContext('2d').getImageData(0, canvas.height / 2, canvas.width, 1).data;
+            for (let i = 4; i < row.length; i += 16) if (Math.abs(row[i] - row[0]) > 12) return true;
+            return false;
+        });
+    });
     const photoButton = page.getByRole('button', { name: 'Ver fotografía de Byron Gálvez' });
     await photoButton.click();
     const viewer = page.getByRole('dialog', { name: 'Byron Gálvez' });
@@ -499,7 +526,7 @@ test('el archivo fotográfico abre en planta alta y permite regresar al pasillo 
 test('la visita guiada permite mirar por el ventanal y regresar a las fotografías', async ({ page }) => {
     await returningVisitor(page);
     await page.goto('./#recorrido');
-    await page.getByRole('button', { name: /Comenzar recorrido/ }).click();
+    await page.getByRole('button', { name: /Comenzar recorrido/ }).first().click();
     const button = (name) => page.getByRole('button', { name, exact: true });
     await button('Plano').click();
     await button('Planta alta').click();
@@ -572,7 +599,9 @@ test('el caballete conserva los cuatro lienzos y devuelve a la caminata', async 
     if (!isMobile) await button('Saltar introducción').click();
     await button('Explorar museo').click();
     await button('Plano').click();
-    expect(photos).toEqual([]);
+    expect(new Set(photos.map((url) => new URL(url).pathname.split('/').pop()))).toEqual(
+        new Set(['retrato.webp', 'mesa-de-trabajo.webp', 'en-el-taller.webp', 'encuentro.webp']),
+    );
     await button('Caballete de Byron').click();
     const pose = () => page.evaluate(() => window.visitView.camera.position.toArray());
     const start = await pose();

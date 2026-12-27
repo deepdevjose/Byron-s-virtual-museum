@@ -3,12 +3,15 @@ import { ACESFilmicToneMapping, Group, PerspectiveCamera, Raycaster, Scene, Vect
 import { daylightCycleMinutes, type TimeMode } from '../world/daylight';
 import { buildWorld, poses, roomAt, type MuseumWorld } from '../world';
 import { ArchivePhotos } from '../editorial/ArchivePhotos';
-import { archivePhotos, artistBio } from '../editorial/artistArchive';
+import { artistBio } from '../editorial/artistArchive';
+import { visitArchivePhotos } from '../world/visitArchivePhotos';
 import { archiveWindowView, artistEasel, courtHeight, courtZ, easelApproach, gardenViews, liftAt, liftLobbyPose, oliveCourtView, portraitMount, portraitPose, rooms, type HallId, type LiftFloor, type Pose } from '../world/groundPlan';
 import { metresPerPlanUnit } from '../world/scale';
 import { seats, seatWithinReach } from '../world/seats';
 import { MuseumMark, VisitLoading } from '../editorial/VisitLoading';
-import { assetUrl } from '../editorial/collection';
+import { artworkById, assetUrl } from '../editorial/collection';
+import { PictureView, pictureFor, type Picture } from './PictureView';
+import { ArtworkFilms, type FilmState } from './ArtworkFilms';
 import {
     createVisitRenderer,
     runBenchmarkRoute,
@@ -20,7 +23,7 @@ import { Controls } from './Controls';
 import type { GaitFrame } from './gait';
 import { VisitorBody } from './VisitorBody';
 import { ReachAction } from './ReachAction';
-import { movementKeys, rememberVisitor, savedVisitor, tutorialDone, visitorChoices, VisitorPicker, VisitTutorial, type TutorialStage, type VisitorChoice } from './FreeVisitIntro';
+import { MediaChoice, movementKeys, rememberMedia, rememberVisitor, savedMedia, savedVisitor, tutorialDone, visitorChoices, VisitorPicker, VisitTutorial, type TutorialStage, type VisitorChoice } from './FreeVisitIntro';
 import { VisitFocus } from './VisitFocus';
 import { actionTitle, EaselControls, RoomGuide } from './ExhibitControls';
 import { LiftRide, liftMessage, type LiftStatus } from './LiftRide';
@@ -34,22 +37,6 @@ type Drawer = 'map' | 'help' | 'settings' | 'artist' | 'room' | 'court' | 'diagn
 type SceneAction = { id: string; point: Vector3; object: Object3D };
 const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const timePreference = 'byron.visit.time';
-const soundPreference = 'byron.visit.sound';
-function savedSound() {
-    try {
-        const value = localStorage.getItem(soundPreference);
-        return value === 'on' || value === 'off' ? value : null;
-    } catch {
-        return null;
-    }
-}
-function rememberSound(value: 'on' | 'off') {
-    try {
-        localStorage.setItem(soundPreference, value);
-    } catch {
-        /* The visitor can still change sound in this session. */
-    }
-}
 const timeLabels: Record<TimeMode, string> = { auto: 'Ciclo automático', day: 'Día', evening: 'Tarde', night: 'Noche' };
 function preferredTime(): TimeMode {
     try {
@@ -79,6 +66,14 @@ export default function Visit(props: Props) {
     const audio = useRef<HTMLAudioElement>(null);
     const audioEngine = useRef<MuseumAudio | null>(null);
     const audioRequest = useRef(0);
+    const films = useRef<ArtworkFilms | null>(null);
+    const held = useRef<Picture | null>(null);
+    const gaze = useRef({ target: '', since: 0, dismissed: '' });
+    const pictureView = useRef<PictureView | null>(null);
+    const backToVisit = useRef<HTMLButtonElement>(null);
+    const [picture, setPicture] = useState<Picture | null>(null);
+    const [zoom, setZoom] = useState(1);
+    const [filmState, setFilmState] = useState<FilmState>('idle');
     const runtime = useRef<{
         camera: PerspectiveCamera;
         controls: Controls;
@@ -89,7 +84,6 @@ export default function Visit(props: Props) {
         body: VisitorBody | null;
         reach: ReachAction | null;
         world: MuseumWorld;
-        finishVisitorPreview: () => void;
         previewTime: (mode: TimeMode) => void;
         diag: ReturnType<typeof startDiagnostics>;
     } | null>(null);
@@ -118,7 +112,8 @@ export default function Visit(props: Props) {
     const [hint, setHint] = useState<string | null>(null);
     const [nearSeat, setNearSeat] = useState<string | null>(null);
     const [muted, setMuted] = useState(true);
-    const [soundChoice, setSoundChoice] = useState(() => savedSound() === null);
+    const [soundChoice, setSoundChoice] = useState(() => savedMedia('sound') === null || savedMedia('video') === null);
+    const [videoAllowed, setVideoAllowed] = useState(() => savedMedia('video') === 'on');
     const [soundStarting, setSoundStarting] = useState(false);
     const [soundError, setSoundError] = useState(false);
     const free = props.mode === 'free';
@@ -136,17 +131,36 @@ export default function Visit(props: Props) {
     const [cut, setCut] = useState(false);
     const cutTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
     const travel = useRef(0);
-    const state = useRef({ props, drawer, playing, timeMode, choosingVisitor, soundChoice, visitor });
-    state.current = { props, drawer, playing, timeMode, choosingVisitor, soundChoice, visitor };
+    const state = useRef({ props, drawer, playing, timeMode, choosingVisitor, soundChoice, videoAllowed, muted, visitor });
+    state.current = { props, drawer, playing, timeMode, choosingVisitor, soundChoice, videoAllowed, muted, visitor };
 
     useEffect(() => {
-        if (savedSound() === 'on') void enableSound(false);
+        const player = new ArtworkFilms(next => {
+            setFilmState(next);
+            audioEngine.current?.setArtworkPlaying(next === 'playing');
+        });
+        films.current = player;
+        player.element.className = 'visit__film';
+        player.element.setAttribute('aria-label', 'Animación de la obra');
+        mount.current!.append(player.element);
+        player.setPermission(!state.current.soundChoice && state.current.videoAllowed, !state.current.muted);
+        if (!state.current.soundChoice && savedMedia('sound') === 'on') void enableSound(false);
         return () => {
+            player.dispose();
+            player.element.remove();
+            films.current = null;
             audioRequest.current++;
             audioEngine.current?.dispose();
             audioEngine.current = null;
         };
     }, []);
+    useEffect(() => { films.current?.setMuted(muted); }, [muted]);
+    useEffect(() => {
+        if (picture) backToVisit.current?.focus({ preventScroll: true });
+    }, [picture]);
+    useEffect(() => {
+        if (ready && !soundChoice && !choosingVisitor) mount.current?.querySelector('canvas')?.focus({ preventScroll: true });
+    }, [ready, soundChoice, choosingVisitor]);
     useEffect(() => {
         if (station === 'easel' && !pointerLocked) mount.current?.parentElement?.querySelector<HTMLButtonElement>('[aria-label="Fotografía siguiente"]')?.focus({ preventScroll: true });
     }, [station, pointerLocked]);
@@ -177,12 +191,13 @@ export default function Visit(props: Props) {
             'visibilitychange',
             () => {
                 frameTime = 0;
+                gaze.current.target = '';
             },
             { signal: events.signal },
         );
         const blocked = () =>
             state.current.drawer !== null || state.current.props.paused || document.hidden || contextLost;
-        const armed = () => !state.current.choosingVisitor && (!state.current.soundChoice || practice.current.step === 'done');
+        const armed = () => !state.current.choosingVisitor && !state.current.soundChoice;
         function nearAction() {
             if (runtime.current?.focus.current) return null;
             const {x, y, z} = camera.position;
@@ -237,6 +252,7 @@ export default function Visit(props: Props) {
             canvas.setAttribute('aria-label', 'Vista del museo. Pulsa E para interactuar con lo que apunta el cursor.');
             canvas.tabIndex = 0;
             host.append(canvas);
+            pictureView.current = new PictureView(canvas, setZoom);
             placeCamera(camera, params.get('benchmark') === '1' ? oliveCourtView : poses.outside);
             setMode(initial);
             let activeQuality: Quality = 'balanced';
@@ -262,6 +278,7 @@ export default function Visit(props: Props) {
                 (e) => {
                     e.preventDefault();
                     contextLost = true;
+                    if (held.current) leavePicture();
                     controls?.reset();
                     silence(false);
                     if (!stopped) setError(true);
@@ -277,9 +294,6 @@ export default function Visit(props: Props) {
             }
             world.setQuality(activeQuality);
             world.setTimeMode(state.current.timeMode);
-            const defaultLook = camera.quaternion.clone();
-            let previewing = free && state.current.choosingVisitor && params.get('benchmark') !== '1';
-            if (previewing) camera.rotateX(-1.24);
             if (free && params.get('benchmark') !== '1') {
                 body = new VisitorBody(camera, state.current.visitor);
                 reach = new ReachAction(camera, body, world.surfaceAt);
@@ -300,7 +314,7 @@ export default function Visit(props: Props) {
             controls = new Controls(
                 canvas,
                 camera,
-                () => !blocked() && !lift.controlsPassenger && !focus.moving && !reach?.busy && !world?.easel.busy &&
+                () => !blocked() && !held.current && !lift.controlsPassenger && !focus.moving && !reach?.busy && !world?.easel.busy &&
                     (free ? armed() : focus.current === 'seat'),
                 (x, y, keyboard) => {
                     if (keyboard && focus.current === 'seat') { leaveStation(); return; }
@@ -338,13 +352,18 @@ export default function Visit(props: Props) {
                 } : undefined,
             );
             if (!free) canvas.addEventListener('click', (event) => {
-                if (blocked() || lift.controlsPassenger || focus.moving) return;
+                if (blocked() || held.current || !armed() || lift.controlsPassenger || focus.moving) return;
                 const rect = canvas.getBoundingClientRect();
                 const target = hit(2 * (event.clientX - rect.left) / rect.width - 1, 1 - 2 * (event.clientY - rect.top) / rect.height);
                 if (focus.current === 'easel' && target?.id === 'easel') turnPage(1);
                 else if (!focus.current && target) inspect(target.id, target);
             }, { signal: events.signal });
             window.addEventListener('keydown', (event) => {
+                if (held.current && event.key === 'Escape') {
+                    event.preventDefault();
+                    leavePicture();
+                    return;
+                }
                 if (blocked() || !focus.current || event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
                 if (event.key === 'Escape' && !controls?.isLocked && !reach?.busy) { event.preventDefault(); leaveStation(); }
                 else if (free && focus.current === 'easel' && event.code === 'KeyS') leaveStation();
@@ -372,12 +391,6 @@ export default function Visit(props: Props) {
                 body,
                 reach,
                 world,
-                finishVisitorPreview() {
-                    if (!previewing) return;
-                    previewing = false;
-                    camera.quaternion.copy(defaultLook);
-                    canvas.focus({ preventScroll: true });
-                },
                 diag,
                 previewTime(value) {
                     world!.setTimeMode(value);
@@ -391,18 +404,22 @@ export default function Visit(props: Props) {
             if (contextLost) return;
             device.markReady();
             setReady(true);
-            if (!state.current.choosingVisitor) canvas.focus({ preventScroll: true });
             let wasInteracting = false;
             const draw = (time: number) => {
                 if (stopped || contextLost) return;
                 raf = requestAnimationFrame(draw);
                 if (blocked()) {
+                    gaze.current.target = '';
                     if (frameTime) sampleSound(0);
                     frameTime = 0;
                     return;
                 }
                 const elapsed = frameTime ? Math.max(0, (time - frameTime) / 1000) : 0;
                 frameTime = time;
+                if (held.current) {
+                    pictureView.current?.render(renderer!);
+                    return;
+                }
                 const startX = camera.position.x, startZ = camera.position.z;
                 const scriptedWalk = reach?.busy || lift.controlsPassenger;
                 let gait: GaitFrame | 'guided' | null = null;
@@ -421,7 +438,7 @@ export default function Visit(props: Props) {
                     }
                     else if (focus.current && (free || focus.current === 'seat')) controls?.update(Math.min(0.12, elapsed), true);
                     else if (!focus.current && state.current.props.mode === 'guided') {
-                        if (state.current.playing) {
+                        if (armed() && state.current.playing) {
                             gait = 'guided';
                             travel.current = Math.min(1, travel.current + Math.min(0.25, elapsed) / tourDuration);
                             sampleRoute(camera, travel.current);
@@ -457,6 +474,16 @@ export default function Visit(props: Props) {
                     setByLift(liftAt(camera.position.x, camera.position.y, camera.position.z));
                     const hitTarget = hit(0, 0);
                     const target = hitTarget?.id;
+                    const dwell = gaze.current;
+                    const animated = armed() && !measuring && !acting && focus.current !== 'easel' && films.current?.allowed
+                        && target && artworkById.get(target)?.video ? target : '';
+                    if (dwell.dismissed !== animated) dwell.dismissed = '';
+                    if (animated !== dwell.target) {
+                        dwell.target = animated;
+                        dwell.since = time;
+                    } else if (animated && !dwell.dismissed && time - dwell.since >= 1000) {
+                        inspect(animated, hitTarget);
+                    }
                     const nearby = nearAction();
                     const seat = target?.startsWith('seat-') ? target : nearby?.startsWith('seat-') ? nearby : null;
                     setNearSeat(seat);
@@ -497,6 +524,9 @@ export default function Visit(props: Props) {
             events.abort();
             cancelAnimationFrame(raf);
             clearTimeout(cutTimer.current);
+            if (held.current) leavePicture();
+            pictureView.current?.dispose();
+            pictureView.current = null;
             controls?.dispose();
             reach?.dispose();
             body?.dispose();
@@ -523,7 +553,6 @@ export default function Visit(props: Props) {
     function confirmVisitor() {
         rememberVisitor(visitor);
         setChoosingVisitor(false);
-        runtime.current?.finishVisitorPreview();
     }
     function actionLocked() {
         const r = runtime.current;
@@ -559,6 +588,32 @@ export default function Visit(props: Props) {
     function describe() {
         const r = runtime.current;
         if (r) setReport(JSON.stringify(r.diag.report(r.scene), null, 2));
+    }
+    function setVideoPermission(allowed: boolean, audioAllowed: boolean) {
+        films.current?.setPermission(allowed, audioAllowed, true);
+    }
+    function openPicture(id: string) {
+        const selected = pictureFor(id);
+        const r = runtime.current;
+        if (!selected || !r || !pictureView.current || held.current) return;
+        if (state.current.drawer) setDrawer(null);
+        clearTimeout(cutTimer.current);
+        setCut(false);
+        r.controls.reset();
+        held.current = selected;
+        gaze.current.dismissed = id;
+        pictureView.current.open(selected, r.world.pictureTextures.get(id));
+        setPicture(selected);
+        if (selected.video && films.current?.allowed) films.current.open(selected.video);
+    }
+    function leavePicture() {
+        if (!held.current) return;
+        gaze.current.dismissed = held.current.id;
+        held.current = null;
+        pictureView.current?.close();
+        films.current?.close();
+        setPicture(null);
+        mount.current?.querySelector('canvas')?.focus({ preventScroll: true });
     }
     function inspect(id: string, hit?: SceneAction | null) {
         if (actionLocked()) return;
@@ -610,9 +665,9 @@ export default function Visit(props: Props) {
             return;
         }
         if (id === 'court') { openDrawer('court'); return; }
-        const photo = archivePhotos.findIndex((_, i) => id === 'archive-photo-' + i);
+        const photo = visitArchivePhotos.findIndex((_, i) => id === 'archive-photo-' + i);
         if (photo < 0) {
-            state.current.props.onArtwork(id);
+            openPicture(id);
             return;
         }
         setPhotoIndex(photo);
@@ -669,7 +724,6 @@ export default function Visit(props: Props) {
     function go(place: Place, view?: Pose) {
         const r = runtime.current;
         if (!r || actionLocked()) return;
-        r.finishVisitorPreview();
         const stopIndex = stops.findIndex((s) => s.id === (place === 'archive' ? 'gallery' : place));
         if (stopIndex < 0) return;
         r.lift.cancel();
@@ -700,14 +754,23 @@ export default function Visit(props: Props) {
             cutTimer.current = setTimeout(change, 165);
         }
     }
+    function chooseVideo(allowed: boolean, audioAllowed: boolean) {
+        rememberMedia('video', allowed);
+        setVideoAllowed(allowed);
+        setVideoPermission(allowed, audioAllowed);
+    }
+
+    function confirmMedia(sound: boolean, video: boolean) {
+        chooseVideo(video, sound);
+        if (sound) void enableSound();
+        else silence();
+        setSoundChoice(false);
+    }
+
     function silence(remember = true) {
         audioRequest.current++;
         audioEngine.current?.disable();
-        if (remember) {
-            rememberSound('off');
-            setSoundChoice(false);
-            if (soundChoice && ready) mount.current?.querySelector('canvas')?.focus({ preventScroll: true });
-        }
+        if (remember) rememberMedia('sound', false);
         setMuted(true);
         setSoundStarting(false);
         setSoundError(false);
@@ -715,11 +778,7 @@ export default function Visit(props: Props) {
     async function enableSound(remember = true) {
         if (!audio.current || (!remember && navigator.userActivation?.hasBeenActive === false)) return;
         const request = ++audioRequest.current;
-        if (remember) {
-            rememberSound('on');
-            if (soundChoice && ready) mount.current?.querySelector('canvas')?.focus({ preventScroll: true });
-        }
-        setSoundChoice(false);
+        if (remember) rememberMedia('sound', true);
         setSoundStarting(true);
         setSoundError(false);
         let enabled = false;
@@ -736,21 +795,19 @@ export default function Visit(props: Props) {
     }
 
     return (
-        <main className="visit" aria-label="Visita al museo">
-            <div className="visit__canvas" ref={mount} />
+        <main className={'visit' + (picture ? ' visit--picture' : '')} data-film={filmState} aria-label="Visita al museo">
+            <div className="visit__canvas" ref={mount} inert={soundChoice || choosingVisitor} />
             <audio ref={audio} src={assetUrl('./src/assets/audio/ambient_sound.mp3')} preload="none" loop />
-            {choosingVisitor && !error && <VisitorPicker choice={visitor} onChoice={(id) => chooseVisitor(id, false)} onConfirm={confirmVisitor} />}
-            {!choosingVisitor && soundChoice && !error && (
-                <section className={'visit__sound-choice' + (ready ? '' : ' visit__sound-choice--loading')} aria-label="Sonido de la visita">
-                    <h2>Escucha el museo</h2>
-                    <p>Activa el sonido para oír la música de las bocinas, tus pasos y el ambiente mientras recorres el museo.</p>
-                    <div>
-                        <button type="button" onClick={() => void enableSound()}>Activar sonido</button>
-                        <button type="button" onClick={() => silence()}>Continuar en silencio</button>
-                    </div>
-                </section>
+            {!error && (soundChoice || choosingVisitor) && (
+                <div className="visit__intro">
+                    {soundChoice ? <MediaChoice onConfirm={confirmMedia} /> :
+                        <VisitorPicker choice={visitor} onChoice={(id) => chooseVisitor(id, false)} onConfirm={confirmVisitor} />}
+                    <button className="visit__intro-exit" type="button" onClick={exitVisit}>
+                        {free ? 'Volver a la portada' : 'Volver al recorrido'}
+                    </button>
+                </div>
             )}
-            {!ready && !error && (
+            {!ready && !error && !soundChoice && !choosingVisitor && (
                 <VisitLoading
                     stage={
                         progress < 0.4
@@ -762,7 +819,7 @@ export default function Visit(props: Props) {
                     progress={progress}
                 />
             )}
-            {!ready && !error && (
+            {!ready && !error && !soundChoice && !choosingVisitor && (
                 <button className="visit__cancel" onClick={exitVisit}>
                     {props.mode === 'guided' ? 'Volver al recorrido' : 'Volver a la portada'}
                 </button>
@@ -774,17 +831,32 @@ export default function Visit(props: Props) {
                     <p>Puedes seguir explorando las obras desde la colección.</p>
                     <button onClick={() => {
                         retry((n) => n + 1);
-                        if (savedSound() === 'on') void enableSound(false);
+                        if (!state.current.soundChoice && savedMedia('sound') === 'on') void enableSound(false);
                     }}>Reintentar</button>
                         <button onClick={exitVisit}>
                         {props.mode === 'guided' ? 'Volver al recorrido' : 'Volver a la portada'}
                     </button>
                 </section>
             )}
-            {ready && !error && rooms.some(chapter => chapter.id === room) && (
-                <span className="visit__chapter-arrival" key={room} role="status">{rooms.find(chapter => chapter.id === room)?.title}</span>
+            {ready && !error && picture && <section className="visit__picture-tools" aria-label="Detalle de la obra">
+                <div className="visit__picture-caption">
+                    <h2>{picture.title}</h2>
+                    <span role="status">{filmState === 'error' ? 'El video no pudo cargarse.' : filmState === 'loading' ? 'Cargando video…' :
+                        filmState === 'blocked' ? 'Pulsa reproducir para iniciar el video.' : ''}</span>
+                </div>
+                {filmState !== 'playing' && <div className="visit__zoom" role="group" aria-label="Zoom del cuadro">
+                    <button aria-label="Alejar" disabled={zoom <= 1} onClick={() => pictureView.current?.setZoom(zoom / 1.5)}>−</button>
+                    <output>{Math.round(zoom * 100)} %</output>
+                    <button aria-label="Acercar" disabled={zoom >= 6} onClick={() => pictureView.current?.setZoom(zoom * 1.5)}>+</button>
+                </div>}
+                {picture.video && videoAllowed && ['blocked', 'error', 'ended'].includes(filmState) &&
+                    <button onClick={() => films.current?.open(picture.video!)}>Reproducir video</button>}
+                <button ref={backToVisit} onClick={leavePicture}>Volver al recorrido</button>
+            </section>}
+            {ready && !error && !picture && !soundChoice && !choosingVisitor && rooms.some(chapter => chapter.id === room) && (
+                <span className="visit__chapter-arrival" key={room} role="status">{here.title}</span>
             )}
-            {ready && !error && (
+            {ready && !error && !picture && !soundChoice && !choosingVisitor && (
                 <>
                     <header className="visit__top">
                         <div className="visit__location">
@@ -947,15 +1019,12 @@ export default function Visit(props: Props) {
                             onLift={(floor) => go(floor, liftLobbyPose(floor))}
                             onEasel={() => go('entry', easelApproach)}
                             onPortrait={() => go('entry', portraitPose)}
-                            onArtwork={(id) => {
-                                closeDrawer();
-                                props.onArtwork(id);
-                            }}
+                            onArtwork={openPicture}
                         />
                     </>
                 )}
                 {drawer === 'room' && <RoomGuide id={hall} onEnter={() => go(hall)}
-                    onArtwork={id => { closeDrawer(); props.onArtwork(id); }} />}
+                    onArtwork={openPicture} />}
                 {drawer === 'court' && <>
                     <h2>Patio del olivo</h2>
                     <p>Desde el caballete, deja el olivo a tu izquierda y rodea las tres esculturas. A la derecha empieza Música. Sigue la línea de latón por Abstracción, Mujeres y Luces para volver al patio.</p>
@@ -966,7 +1035,7 @@ export default function Visit(props: Props) {
                     <>
                         <h2>Byron Gálvez</h2>
                         <p>1941–2009 · Mixquiahuala, Hidalgo</p>
-                        <ArchivePhotos initial={photoIndex} />
+                        <ArchivePhotos initial={photoIndex} photos={visitArchivePhotos} />
                         <p>{artistBio}</p>
                         {room !== 'archive' && (
                             <button onClick={() => go('archive')}>Visitar el archivo fotográfico</button>
@@ -976,6 +1045,10 @@ export default function Visit(props: Props) {
                 {drawer === 'settings' && (
                     <>
                         <h2>Ajustes de visita</h2>
+                        <label className="visit__setting visit__setting--check">
+                            <input type="checkbox" checked={videoAllowed} onChange={(event) => chooseVideo(event.target.checked, !muted)} />
+                            Reproducir videos de las obras
+                        </label>
                         {free && <label className="visit__setting">
                             Personaje
                             <select value={visitor} onChange={(event) => chooseVisitor(event.target.value as VisitorChoice)}>
@@ -1002,6 +1075,7 @@ export default function Visit(props: Props) {
                         <h2>Dentro del museo</h2>
                         <p>Haz clic dentro de la vista para fijar el ratón y pulsa Esc para soltarlo. Camina con W, A, S y D. Mantén Mayús para correr. En una pantalla táctil, usa el círculo para moverte y arrastra para mirar.</p>
                         <p>Acércate a un objeto, apúntalo con el punto central y haz clic o pulsa E. Así puedes pasar los lienzos del caballete, llamar al ascensor, leer la biografía o acariciar a los animales del jardín.</p>
+                        <p>Selecciona un cuadro para acercarte a su textura. Usa la rueda, dos dedos o los botones de zoom y arrastra para recorrer la imagen. Si activaste el video, basta con mirar una obra animada durante un segundo.</p>
                         <p>El plano te lleva a cada capítulo del pasillo. Acércate a una banca para sentarte y pulsa E para levantarte.</p>
                         <button onClick={() => openDrawer('diagnostics')}>Diagnóstico gráfico</button>
                     </>

@@ -3,13 +3,14 @@ import {
     MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, TorusGeometry, Vector3,
 } from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { archiveImage, archivePhotos } from '../editorial/artistArchive';
+import { archiveImage } from '../editorial/artistArchive';
+import { visitArchivePhotos } from './visitArchivePhotos';
 import { artistEasel, easelFeet } from './groundPlan';
 import { canvasMap, timber } from './exteriorMaterials';
 import { metresPerPlanUnit } from './scale';
 
 const width = 0.78, height = 0.94, rows = 24, hingeHeight = 1.67, duration = 1.12;
-const pageCount = archivePhotos.length;
+const pageCount = visitArchivePhotos.length;
 
 export function buildArtistEasel(targets: Mesh[], signature: HTMLImageElement) {
     const group = new Group();
@@ -62,7 +63,7 @@ export function buildArtistEasel(targets: Mesh[], signature: HTMLImageElement) {
     }
 
     const linen = new MeshStandardMaterial({ color: '#c6b699', roughness: 0.95, side: BackSide });
-    const pages = archivePhotos.map((photo) => {
+    const pages = visitArchivePhotos.map((photo) => {
         const surface = new PlaneGeometry(width, height, 1, rows).translate(0, -height / 2, 0);
         const verts = surface.getAttribute('position');
         if (verts instanceof BufferAttribute) verts.setUsage(DynamicDrawUsage);
@@ -113,7 +114,7 @@ export function buildArtistEasel(targets: Mesh[], signature: HTMLImageElement) {
     let preparation: Promise<void[]> | undefined;
     async function printPage(i: number) {
         const { front } = pages[i];
-        const item = archivePhotos[i], image = new Image();
+        const item = visitArchivePhotos[i], image = new Image();
         image.src = archiveImage(item.file);
         try { await image.decode(); } catch { /* The caption still identifies an unavailable print. */ }
         if (disposed) return;

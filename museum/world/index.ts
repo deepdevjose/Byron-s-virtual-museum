@@ -210,6 +210,7 @@ export type MuseumWorld = {
     updateView: (x: number, z: number, eyeY: number, elapsed?: number, musicPulse?: number) => void;
     setTimeMode: (mode: TimeMode) => void;
     targets: Object3D[];
+    pictureTextures: ReadonlyMap<string, Texture<HTMLImageElement>>;
     surfaceAt: typeof floorAt;
     readonly doorOpening: number;
     readonly nightAmount: number;
@@ -461,6 +462,7 @@ export async function buildWorld(
         let loading = 0;
         const retryAfter = new Map<string, number>();
         const records = new Map(catalogue.map((item) => [item.id, item]));
+        const pictureTextures = new Map<string, Texture<HTMLImageElement>>();
         async function loadMount(mount: (typeof hangings)[number]) {
             pending.add(mount.id);
             loading++;
@@ -485,10 +487,9 @@ export async function buildWorld(
                 if (mount.room) chapterLights.bind(mount.room, work.canvas.material, false);
                 interior.add(work.group);
                 reflection.invalidate();
-                if (!('image' in mount)) {
-                    work.canvas.userData.artworkId = mount.id;
-                    targets.push(work.canvas);
-                }
+                work.canvas.userData.artworkId = mount.id;
+                targets.push(work.canvas);
+                pictureTextures.set(mount.id, texture);
             } catch {
                 retryAfter.set(mount.id, performance.now() + 15000);
                 pending.delete(mount.id);
@@ -625,6 +626,7 @@ export async function buildWorld(
             setTimeMode,
             setQuality,
             surfaceAt,
+            pictureTextures,
             dispose,
             pet: animals.pet,
             get doorOpening() {

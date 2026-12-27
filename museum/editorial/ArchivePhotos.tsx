@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import { archiveImage, archivePhotos } from './artistArchive';
 
-export function ArchivePhotos({ initial = 0 }: { initial?: number }) {
+type Photo = { file: string; title: string; alt: string };
+
+export function ArchivePhotos({ initial = 0, photos = archivePhotos }: { initial?: number; photos?: readonly Photo[] }) {
     const [index, choose] = useState(initial);
-    const photo = archivePhotos[index];
+    const photo = photos[index];
     return (
         <div className="artist-archive">
             <figure>
@@ -11,7 +13,7 @@ export function ArchivePhotos({ initial = 0 }: { initial?: number }) {
                 <figcaption>{photo.title}</figcaption>
             </figure>
             <div role="group" aria-label="Fotografías del artista">
-                {archivePhotos.map((item, i) => (
+                {photos.map((item, i) => (
                     <button
                         key={item.file}
                         type="button"

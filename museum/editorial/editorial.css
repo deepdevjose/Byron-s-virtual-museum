@@ -17,7 +17,7 @@ body { margin:0; background:var(--ed-dark); }
 .ed-shell main:focus,.ed-hero-copy h1:focus { outline:none; }
 .ed-skip { position:fixed; left:1rem; top:1rem; z-index:99; padding:.6rem 1rem; background:var(--ed-paper); color:var(--ed-dark)!important; transform:translateY(-180%); }
 .ed-skip:focus { transform:none; }
-.ed-header { display:flex; align-items:center; justify-content:space-between; position:relative; z-index:4; padding:22px var(--ed-edge); min-height:95px; border-bottom:1px solid var(--ed-rule); }
+.ed-header { display:flex; align-items:center; justify-content:space-between; position:relative; z-index:4; padding:22px var(--ed-edge); min-height:95px; border-bottom:0px solid var(--ed-rule); }
 .ed-front .ed-header { position:absolute; inset:0 0 auto; border-bottom-color:rgba(244,236,223,.16); background:linear-gradient(to bottom,rgba(18,14,12,.44),transparent); }
 .ed-brand { display:inline-flex; gap:15px; align-items:center; text-decoration:none; font-size:13px; font-weight:550; line-height:1.14; letter-spacing:.01em; }
 .bg-mark { flex: none; display: inline-block; width: 82px; height: auto; object-fit: contain; }
@@ -194,6 +194,4 @@ button.ed-close { position:absolute; top:12px; right:14px; z-index:2; width:40px
 .artist-archive figure img { display: block; width: 100%; height: min(52vh, 540px); object-fit: contain; background: #201d19; }
 .artist-archive figcaption { font: italic 1rem/1.5 Georgia, serif; margin: .5rem 0 .8rem; }
 .artist-archive [role=group] { display: flex; gap: .55rem; }
-.artist-archive [role=group] button { background: #201d19; padding: 2px; border: 1px solid #807467; border-radius: 2px; cursor: pointer; }
-.artist-archive [role=group] button[aria-pressed=true] { outline: 2px solid #dac092; }
 .artist-archive button img { display: block; width: 49px; height: 51px; object-fit: cover; }

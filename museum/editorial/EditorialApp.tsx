@@ -11,8 +11,8 @@ const Visit = lazy(() => import('../visit/Visit'));
 type Page = 'home' | 'artist' | 'collection' | 'tour';
 type Mode = 'free' | 'guided';
 const pages: { id: Page; title: string }[] = [
-  { id: 'home', title: 'Inicio' }, { id: 'artist', title: 'El artista' },
-  { id: 'collection', title: 'Obras' }, { id: 'tour', title: 'Recorrido' },
+  { id: 'home', title: 'Inicio' }, { id: 'artist', title: 'Biografía' },
+  { id: 'collection', title: 'Obras' }, { id: 'tour', title: 'Visita guiada' },
 ];
 const pageHashes: Record<Page, string> = { home: '', artist: 'artista', collection: 'obras', tour: 'recorrido' };
 function pageFromHash(): Page {
@@ -43,7 +43,7 @@ function Header({ page, onNavigate }: { page: Page; onNavigate: (value: Page) =>
   function navigate(value: Page) { setExpanded(false); onNavigate(value); }
   return <header className="ed-header">
     <a className="ed-brand" href="#" onClick={(e) => { e.preventDefault(); navigate('home'); }}>
-      <MuseumMark /><span>Museo Virtual<br />Byron Gálvez</span>
+      <MuseumMark />
     </a>
     <button className="ed-menu-toggle" type="button" ref={toggleRef} aria-expanded={expanded} aria-controls="ed-nav" onClick={() => setExpanded(!expanded)}>{expanded ? 'Cerrar' : 'Menú'} <span aria-hidden="true">{expanded ? '×' : '☰'}</span></button>
     <nav id="ed-nav" aria-label="Navegación principal" className={expanded ? 'ed-nav ed-nav--open' : 'ed-nav'} onKeyDown={(e) => { if (e.key === 'Escape') { setExpanded(false); toggleRef.current?.focus(); } }}>
@@ -68,9 +68,10 @@ function Home({ onVisit, onTour, onSelect, onCredits }: { onVisit: () => void; o
     <div className="ed-hero-wash" aria-hidden="true" />
     <div className="ed-home__body">
       <div className="ed-hero-copy">
-        <h1 ref={title} tabIndex={-1}>Byron<br />Gálvez</h1>
         <p className="ed-dates">1941 — 2009</p>
-        <p className="ed-tagline">Luz, cuerpo y memoria</p>
+        <h1 ref={title} tabIndex={-1}>Byron<br />Gálvez</h1>
+        
+        <p className="ed-tagline"></p>
         <div className="ed-hero-actions">
           <button type="button" className="ed-btn ed-btn--ivory" onClick={onVisit}>Explorar museo <Arrow /></button>
           <button type="button" className="ed-btn ed-btn--glass" onClick={onTour}><PlayIcon /> Recorrido guiado</button>
@@ -119,6 +120,7 @@ function Tour({ onStart }: { onStart: () => void }) {
         <li><strong>Mujeres y Luces</strong><span>Del gesto de una mujer al resplandor de una vela</span></li>
       </ol>
       <button className="ed-btn ed-btn--ivory" onClick={onStart}><PlayIcon /> Comenzar recorrido</button></div>
+      <button className="ed-btn ed-btn--ivory-main" onClick={onStart}><PlayIcon /> Comenzar recorrido</button>
   </main>;
 }
 

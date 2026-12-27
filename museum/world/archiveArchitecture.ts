@@ -182,17 +182,25 @@ export function addArchiveArchitecture(
             if (west) box(material, 0, y, along, thick, h, length);
             else box(material, along, y, depth, length, h, thick);
         }
-        course(limestone, center, sill / 2, span, sill, 2 * edge);
-        course(limestone, center, (height + head) / 2, span, height - head, 2 * edge);
-        course(limestone, center, sill - 0.035, span, 0.07, 0.54);
-        course(bronze, center, sill + 0.04, span, 0.08, 0.095);
-        course(bronze, center, head - 0.04, span, 0.08, 0.095);
+        // Butt each horizontal course against its perpendicular run. A second
+        // slab covering the same corner produces speckles in the grazing light.
+        function run(material: Material, y: number, h: number, thick: number) {
+            const from = west ? start : start + thick / 2;
+            const to = west ? end + thick / 2 : end;
+            course(material, (from + to) / 2, y, to - from, h, thick);
+        }
+        const sillCap = 0.07, railHeight = 0.08;
+        run(limestone, (sill - sillCap) / 2, sill - sillCap, 2 * edge);
+        run(limestone, (height + head) / 2, height - head, 2 * edge);
+        run(limestone, sill - sillCap / 2, sillCap, 0.54);
+        run(bronze, sill + railHeight / 2, railHeight, 0.095);
+        run(bronze, head - railHeight / 2, railHeight, 0.095);
         const transom = head - 0.58;
-        course(bronze, center, transom, span, 0.046, 0.085);
+        run(bronze, transom, 0.046, 0.085);
         for (let i = 0; i <= bays; i++) {
             if (!west && i === 0) continue;
             const corner = west && i === bays;
-            course(bronze, start + (span * i) / bays, (sill + head) / 2, corner ? 0.11 : 0.055, head - sill, 0.11);
+            course(bronze, start + (span * i) / bays, (sill + head) / 2, corner ? 0.11 : 0.055, head - sill - 2 * railHeight, 0.11);
         }
         const glass = new PlaneGeometry(span, head - sill);
         if (west) glass.rotateY(Math.PI / 2).translate(0, (sill + head) / 2, center);

@@ -32,7 +32,7 @@ import { FloorPlan, stopForRoom } from './FloorPlan';
 import { placeCamera, sampleRoute, stops, tourDuration, type Place } from './navigation';
 import './visit.css';
 
-type Props = { mode: 'free' | 'guided'; paused: boolean; onExit: () => void; onArtwork: (id: string) => void };
+type Props = { mode: 'free' | 'guided'; paused: boolean; onExit: () => void };
 type Drawer = 'map' | 'help' | 'settings' | 'artist' | 'room' | 'court' | 'diagnostics' | null;
 type SceneAction = { id: string; point: Vector3; object: Object3D };
 const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -73,6 +73,7 @@ export default function Visit(props: Props) {
     const backToVisit = useRef<HTMLButtonElement>(null);
     const [picture, setPicture] = useState<Picture | null>(null);
     const [zoom, setZoom] = useState(1);
+    const [imageUnavailable, setImageUnavailable] = useState(false);
     const [filmState, setFilmState] = useState<FilmState>('idle');
     const runtime = useRef<{
         camera: PerspectiveCamera;
@@ -252,7 +253,7 @@ export default function Visit(props: Props) {
             canvas.setAttribute('aria-label', 'Vista del museo. Pulsa E para interactuar con lo que apunta el cursor.');
             canvas.tabIndex = 0;
             host.append(canvas);
-            pictureView.current = new PictureView(canvas, setZoom);
+            pictureView.current = new PictureView(renderer, setZoom, () => setImageUnavailable(true));
             placeCamera(camera, params.get('benchmark') === '1' ? oliveCourtView : poses.outside);
             setMode(initial);
             let activeQuality: Quality = 'balanced';
@@ -417,7 +418,7 @@ export default function Visit(props: Props) {
                 const elapsed = frameTime ? Math.max(0, (time - frameTime) / 1000) : 0;
                 frameTime = time;
                 if (held.current) {
-                    pictureView.current?.render(renderer!);
+                    pictureView.current?.render();
                     return;
                 }
                 const startX = camera.position.x, startZ = camera.position.z;
@@ -545,13 +546,13 @@ export default function Visit(props: Props) {
         setTutorial(step);
         if (step === 'done') tutorialDone(true);
     }
-    function chooseVisitor(choice: VisitorChoice, remember = true) {
+    function chooseVisitor(choice: VisitorChoice) {
         setVisitor(choice);
         runtime.current?.body?.setAvatar(choice);
-        if (remember) rememberVisitor(choice);
+        rememberVisitor(choice);
     }
     function confirmVisitor() {
-        rememberVisitor(visitor);
+        chooseVisitor(visitor);
         setChoosingVisitor(false);
     }
     function actionLocked() {
@@ -601,6 +602,7 @@ export default function Visit(props: Props) {
         setCut(false);
         r.controls.reset();
         held.current = selected;
+        setImageUnavailable(false);
         gaze.current.dismissed = id;
         pictureView.current.open(selected, r.world.pictureTextures.get(id));
         setPicture(selected);
@@ -801,7 +803,7 @@ export default function Visit(props: Props) {
             {!error && (soundChoice || choosingVisitor) && (
                 <div className="visit__intro">
                     {soundChoice ? <MediaChoice onConfirm={confirmMedia} /> :
-                        <VisitorPicker choice={visitor} onChoice={(id) => chooseVisitor(id, false)} onConfirm={confirmVisitor} />}
+                        <VisitorPicker choice={visitor} onChoice={setVisitor} onConfirm={confirmVisitor} />}
                     <button className="visit__intro-exit" type="button" onClick={exitVisit}>
                         {free ? 'Volver a la portada' : 'Volver al recorrido'}
                     </button>
@@ -842,7 +844,7 @@ export default function Visit(props: Props) {
                 <div className="visit__picture-caption">
                     <h2>{picture.title}</h2>
                     <span role="status">{filmState === 'error' ? 'El video no pudo cargarse.' : filmState === 'loading' ? 'Cargando video…' :
-                        filmState === 'blocked' ? 'Pulsa reproducir para iniciar el video.' : ''}</span>
+                        filmState === 'blocked' ? 'Pulsa reproducir para iniciar el video.' : imageUnavailable ? 'No se pudo cargar la imagen.' : ''}</span>
                 </div>
                 {filmState !== 'playing' && <div className="visit__zoom" role="group" aria-label="Zoom del cuadro">
                     <button aria-label="Alejar" disabled={zoom <= 1} onClick={() => pictureView.current?.setZoom(zoom / 1.5)}>−</button>
@@ -853,7 +855,7 @@ export default function Visit(props: Props) {
                     <button onClick={() => films.current?.open(picture.video!)}>Reproducir video</button>}
                 <button ref={backToVisit} onClick={leavePicture}>Volver al recorrido</button>
             </section>}
-            {ready && !error && !picture && !soundChoice && !choosingVisitor && rooms.some(chapter => chapter.id === room) && (
+            {ready && !error && !soundChoice && !choosingVisitor && rooms.some(chapter => chapter.id === room) && (
                 <span className="visit__chapter-arrival" key={room} role="status">{here.title}</span>
             )}
             {ready && !error && !picture && !soundChoice && !choosingVisitor && (

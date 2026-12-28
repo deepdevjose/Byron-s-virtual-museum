@@ -206,10 +206,6 @@ export default function EditorialApp() {
     returnTo.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setMode(next); setWork(null);
   }
-  const openArtwork = useCallback((id: string) => {
-    const found = artworkById.get(id);
-    if (found) setWork(found);
-  }, []);
   const leave = useCallback(() => {
     setMode(null);
     requestAnimationFrame(() => {
@@ -220,7 +216,7 @@ export default function EditorialApp() {
   }, []);
   return <>
     {mode ? <VisitBoundary onReturn={() => navigate('collection')}><Suspense fallback={<VisitLoading stage="Abriendo la visita…" />}>
-      <Visit mode={mode} onExit={leave} onArtwork={openArtwork} paused={Boolean(work)} />
+      <Visit mode={mode} onExit={leave} paused={Boolean(work)} />
     </Suspense></VisitBoundary> :
     <div className={'ed-shell ' + (page === 'home' ? 'ed-front' : 'ed-inner')}>
       <a className="ed-skip" href="#ed-main" onClick={(e) => { e.preventDefault(); const main = document.getElementById('ed-main'); if (main) { main.tabIndex = -1; main.focus(); } }}>Saltar al contenido</a>

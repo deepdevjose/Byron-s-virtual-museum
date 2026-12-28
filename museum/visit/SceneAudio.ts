@@ -483,9 +483,8 @@ export class MuseumAudio {
         // Start both operations directly within the visitor's click handler.
         const resume = field.ctx.resume();
         field.music.setArtworkPlaying(this.artworkPlaying);
-        field.music.enable();
         try {
-            await resume;
+            await Promise.all([resume, field.music.enable()]);
         } catch {
             if (operation === this.operation) this.disable();
             return false;

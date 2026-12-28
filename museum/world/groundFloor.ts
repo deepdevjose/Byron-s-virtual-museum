@@ -383,7 +383,7 @@ export function buildGroundFloor(model: Object3D, shade: MeshBasicMaterial) {
         const rail = new MeshStandardMaterial({ color: finish.rail, roughness: 0.55, metalness: 0.22,
             emissive: finish.rail, emissiveIntensity: 0.17 });
         for (const surface of [displayWall, featureWall, displayFloor, soffitMaterial, diffuser, rail]) {
-            if (surface) chapterLights.bind(room.id, surface);
+            if (surface) chapterLights.bind(room.id, surface, surface === diffuser ? 'lamp' : 'surface');
         }
         const { bays, angles, benchCenter, benchYaw } = room;
         const count = bays.length - 1;

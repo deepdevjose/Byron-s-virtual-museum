@@ -22,6 +22,8 @@ export class GalleryMusic {
     private active = false;
     private viewing = false;
     private pauseTimer?: ReturnType<typeof setTimeout>;
+    private averageEnergy = 0;
+    private sampleTime = 0;
 
     constructor(private ctx: AudioContext, private media: HTMLAudioElement) {
         this.gain = ctx.createGain();
@@ -36,7 +38,13 @@ export class GalleryMusic {
         this.output.getByteFrequencyData(this.spectrum);
         let power = 0;
         for (let i = 1; i < 13; i++) power += this.spectrum[i] ** 2;
-        return Math.min(1, Math.sqrt(power / 12) / 200);
+        const energy = Math.sqrt(power / 12) / 255;
+        const now = this.ctx.currentTime;
+        const elapsed = now - this.sampleTime;
+        if (!this.sampleTime || elapsed > 1) this.averageEnergy = energy;
+        else this.averageEnergy += (energy - this.averageEnergy) * (1 - Math.exp(-elapsed / 0.7));
+        this.sampleTime = now;
+        return Math.min(1, energy * 0.45 + Math.max(0, energy - this.averageEnergy) * 4.2);
     }
 
     private fade(value: number, seconds: number) {
@@ -50,9 +58,16 @@ export class GalleryMusic {
         gain.linearRampToValueAtTime(value, now + seconds);
     }
 
-    enable() {
+    async enable() {
         this.active = true;
-        if (!this.viewing) void this.media.play().catch(() => {});
+        if (this.viewing) return;
+        const song = this.song;
+        try {
+            await this.media.play();
+        } catch (err) {
+            // Changing tracks can cancel the first play promise during a room transition.
+            if (this.song === song && !this.viewing && this.active) throw err;
+        }
     }
 
     disable() {
@@ -67,6 +82,7 @@ export class GalleryMusic {
         const song = isMusicRoom(room) ? songs[room] : 'ambient_sound.mp3';
         if (song === this.song) return;
         this.song = song;
+        this.sampleTime = 0;
         this.media.src = assetUrl('./src/assets/audio/' + song);
         if (this.active && !this.viewing) {
             this.gain.gain.cancelScheduledValues(this.ctx.currentTime);

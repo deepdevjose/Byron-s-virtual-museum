@@ -866,6 +866,7 @@
     flex-direction: column;
     background: #211d19;
 }
+.visit--picture .visit__chapter-arrival { visibility: hidden; }
 .visit--picture .visit__canvas {
     position: relative;
     flex: 1;

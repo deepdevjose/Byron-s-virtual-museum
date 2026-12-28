@@ -28,8 +28,13 @@ export class PictureView {
     private imageRatio = 1;
     private scale = 1;
     private opened = false;
+    private dirty = true;
+    private renderRatio = 1;
+    private width = 0;
+    private height = 0;
 
-    constructor(private canvas: HTMLCanvasElement, private onZoom: (scale: number) => void) {
+    constructor(private renderer: WebGLRenderer, private onZoom: (scale: number) => void, private onUnavailable: () => void) {
+        const canvas = renderer.domElement;
         this.scene.background = new Color('#211d19');
         this.scene.add(this.surface);
         this.camera.position.z = 1;
@@ -69,6 +74,8 @@ export class PictureView {
     open(picture: Picture, mounted?: Texture<HTMLImageElement>) {
         this.close();
         const version = this.version;
+        this.renderRatio = this.renderer.getPixelRatio();
+        this.renderer.setPixelRatio(Math.min(2, Math.max(this.renderRatio, window.devicePixelRatio || 1)));
         this.opened = true;
         this.camera.position.set(0, 0, 1);
         this.setZoom(1);
@@ -80,7 +87,9 @@ export class PictureView {
             this.owned = texture;
             texture.colorSpace = SRGBColorSpace;
             this.display(texture);
-        }).catch(() => { /* Keep the gallery print when the original is unavailable. */ });
+        }).catch(() => {
+            if (version === this.version && !mounted) this.onUnavailable();
+        });
     }
 
     private display(texture: Texture<HTMLImageElement>) {
@@ -109,16 +118,25 @@ export class PictureView {
         this.camera.right = this.aspect;
         this.camera.zoom = this.scale;
         this.camera.updateProjectionMatrix();
+        this.dirty = true;
     }
 
-    render(renderer: WebGLRenderer) {
-        const aspect = this.canvas.clientWidth / Math.max(1, this.canvas.clientHeight);
-        if (aspect !== this.aspect) { this.aspect = aspect; this.frame(); }
-        renderer.render(this.scene, this.camera);
+    render() {
+        const { clientWidth, clientHeight } = this.renderer.domElement;
+        if (clientWidth !== this.width || clientHeight !== this.height) {
+            this.width = clientWidth;
+            this.height = clientHeight;
+            this.aspect = clientWidth / Math.max(1, clientHeight);
+            this.frame();
+        }
+        if (!this.dirty) return;
+        this.renderer.render(this.scene, this.camera);
+        this.dirty = false;
     }
 
     close() {
         this.version++;
+        if (this.opened) this.renderer.setPixelRatio(this.renderRatio);
         this.opened = false;
         this.pointers.clear();
         this.surface.visible = false;

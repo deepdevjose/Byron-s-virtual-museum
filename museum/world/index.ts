@@ -484,7 +484,7 @@ export async function buildWorld(
                 texture.anisotropy = Math.min(4, anisotropy);
                 const work = hangWork(mount, texture, hdrTargets ? galleryProbe : null);
                 beams.get(mount.position)?.setZ(work.frame.width / 2).setW(work.frame.height / 2);
-                if (mount.room) chapterLights.bind(mount.room, work.canvas.material, false);
+                if (mount.room) chapterLights.bind(mount.room, work.canvas.material, 'picture');
                 interior.add(work.group);
                 reflection.invalidate();
                 work.canvas.userData.artworkId = mount.id;
@@ -503,6 +503,7 @@ export async function buildWorld(
             const stills = observationMounts.filter(mount => mount.room === room.id);
             return room.id === 'music' ? [paintings[0], stills[0]] : [paintings.at(-1)!, stills.at(-1)!];
         })];
+        const entranceIds = new Set(entryWorks.map(work => work.id));
         await Promise.all([easel.prepare(), ...entryWorks.map(loadMount)]);
         const sky = createDaylight(scene);
         daylight = sky;
@@ -591,9 +592,8 @@ export async function buildWorld(
                 const dx = x / metresPerPlanUnit - mount.position[0];
                 const dz = z / metresPerPlanUnit - mount.position[2];
                 const d = dx * dx + dz * dz;
-                // The portrait can be seen across the full length of the court.
-                const radius = mount === portraitMount ? 35 : range;
-                if (d > radius * radius || d >= distance) continue;
+                // Retry entrance prints even from the plaza after a transient image failure.
+                if ((!entranceIds.has(mount.id) && d > range * range) || d >= distance) continue;
                 nearest = mount;
                 distance = d;
             }

@@ -74,7 +74,13 @@ test('la entrada centra los permisos de sonido y video y después muestra el per
     const preview = character.getByRole('img', { name: 'Vista 3D · Hombre con bastón' });
     await expect(preview).toHaveAttribute('data-status', 'ready');
     await expect(preview.locator('canvas')).toBeVisible();
-    await character.getByRole('button', { name: 'Usar este personaje' }).click();
+    const start = character.getByRole('button', { name: 'Usar este personaje' });
+    const modelBox = await preview.boundingBox();
+    const startBox = await start.boundingBox();
+    expect(modelBox.x + modelBox.width).toBeLessThan(startBox.x);
+    expect(startBox.x + startBox.width).toBeLessThanOrEqual(width);
+    expect(startBox.y + startBox.height).toBeLessThanOrEqual(height);
+    await start.click();
     await expect(prompt).toBeHidden();
     await page.getByRole('button', { name: 'Salir', exact: true }).click();
     await page.getByRole('button', { name: 'Explorar museo', exact: true }).click();
@@ -178,12 +184,18 @@ test('el punto de mira acciona un objeto y el gesto termina aunque se suelte el 
     await expect(page.getByRole('main', { name: 'Visita al museo' })).toBeVisible();
 });
 
-test('visita guiada desde la plaza, patio y pasillo de cuatro capítulos y ficha de una obra', async ({ page }) => {
+test('visita guiada desde la plaza y acercamiento a las obras de los cuatro capítulos', async ({ page }) => {
     await returningVisitor(page);
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
+    page.on('console', (message) => {
+        if (message.type() === 'error' && message.text().includes('Shader Error')) errors.push(message.text());
+    });
     await page.goto('./#recorrido');
-    await page.getByRole('button', { name: /Comenzar recorrido/ }).click();
+    await page
+        .getByRole('button', { name: /Comenzar recorrido/ })
+        .first()
+        .click();
     const location = page.locator('.visit__location');
     await expect(location).toContainText('Plaza de acceso');
     await page.getByRole('button', { name: 'Siguiente', exact: true }).click();
@@ -210,26 +222,42 @@ test('visita guiada desde la plaza, patio y pasillo de cuatro capítulos y ficha
     await expect(plan.locator('.visit__plan-room')).toHaveCount(4);
     await plan.getByRole('link', { name: 'Ir al retrato de Byron Gálvez' }).click();
     await page.getByRole('button', { name: 'Ver retrato de Byron Gálvez' }).click();
-    const portrait = page.getByRole('dialog', { name: 'Retrato de Byron Gálvez' });
-    await expect(portrait).toContainText('Patio central');
-    await expect(portrait.getByRole('button', { name: 'Ver animación' })).toBeVisible();
-    await portrait.getByRole('button', { name: 'Cerrar' }).click();
+    const detail = page.getByRole('region', { name: 'Detalle de la obra' });
+    await expect(detail.getByRole('heading')).toHaveText('Retrato de Byron Gálvez');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await detail.getByRole('button', { name: 'Acercar' }).click();
+    await expect(detail.locator('output')).toHaveText('150 %');
+    await detail.getByRole('button', { name: 'Volver al recorrido' }).click();
     await page.getByRole('button', { name: 'Plano', exact: true }).click();
-    for (const title of ['Esculturas del patio', 'Música', 'Abstracción', 'Mujeres', 'Luces']) {
+    const soundtracks = {
+        Música: 'icsilviu-dark-saxophone-10-585133.mp3',
+        Abstracción: 'greenstarfire-abstract-ambient-197859.mp3',
+        Mujeres: 'ruslansikunov-lonely-saxophone-371630.mp3',
+        Luces: 'leberch-piano-melancholic-611634.mp3',
+    };
+    for (const title of ['Esculturas del patio', ...Object.keys(soundtracks)]) {
         await plan.getByRole('link', { name: 'Ir a ' + title, exact: true }).click();
         await expect(location).toContainText(title);
         await expect(location).toContainText('Planta baja');
+        if (title === 'Esculturas del patio') {
+            await page.getByRole('button', { name: 'Activar sonido', exact: true }).click();
+        } else {
+            await expect(page.locator('.visit__chapter-arrival')).toHaveText(title);
+            await expect
+                .poll(() => page.locator('.visit audio').evaluate((a) => a.currentSrc.split('/').at(-1)))
+                .toBe(soundtracks[title]);
+        }
         if (title !== 'Luces') await page.getByRole('button', { name: 'Plano', exact: true }).click();
     }
     await expect(page.getByRole('button', { name: 'Siguiente', exact: true })).toBeDisabled();
     await page.getByRole('button', { name: 'Plano', exact: true }).click();
     await expect(plan.locator('circle.you')).toHaveCount(1);
     await plan.getByRole('button', { name: 'Obra 02', exact: true }).click();
-    await expect(page.locator('.ed-dialog[open]')).toContainText('Obra 02');
+    await expect(detail.getByRole('heading')).toHaveText('Obra 02');
     await page.keyboard.press('Escape');
     await expect(location).toContainText('Luces');
     await page.getByRole('button', { name: 'Salir', exact: true }).click();
-    await expect(page.getByRole('button', { name: /Comenzar recorrido/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /Comenzar recorrido/ }).first()).toBeVisible();
     expect(errors).toEqual([]);
 });
 
@@ -463,14 +491,17 @@ test('el archivo fotográfico abre en planta alta y permite regresar al pasillo 
     await page.waitForFunction(() => {
         const archive = window.visitView.scene.getObjectByName('Archivo fotográfico');
         const prints = archive.children.filter((o) => o.userData.artworkId?.startsWith('archive-photo-'));
-        return prints.length === 3 && prints.every((print) => {
-            const canvas = print.material.map.image;
-            // A blank mount has a uniform ivory mat. Scan across the print,
-            // above the caption, to verify that the photograph itself decoded.
-            const row = canvas.getContext('2d').getImageData(0, canvas.height / 2, canvas.width, 1).data;
-            for (let i = 4; i < row.length; i += 16) if (Math.abs(row[i] - row[0]) > 12) return true;
-            return false;
-        });
+        return (
+            prints.length === 3 &&
+            prints.every((print) => {
+                const canvas = print.material.map.image;
+                // A blank mount has a uniform ivory mat. Scan across the print,
+                // above the caption, to verify that the photograph itself decoded.
+                const row = canvas.getContext('2d').getImageData(0, canvas.height / 2, canvas.width, 1).data;
+                for (let i = 4; i < row.length; i += 16) if (Math.abs(row[i] - row[0]) > 12) return true;
+                return false;
+            })
+        );
     });
     const photoButton = page.getByRole('button', { name: 'Ver fotografía de Byron Gálvez' });
     await photoButton.click();
@@ -526,7 +557,10 @@ test('el archivo fotográfico abre en planta alta y permite regresar al pasillo 
 test('la visita guiada permite mirar por el ventanal y regresar a las fotografías', async ({ page }) => {
     await returningVisitor(page);
     await page.goto('./#recorrido');
-    await page.getByRole('button', { name: /Comenzar recorrido/ }).first().click();
+    await page
+        .getByRole('button', { name: /Comenzar recorrido/ })
+        .first()
+        .click();
     const button = (name) => page.getByRole('button', { name, exact: true });
     await button('Plano').click();
     await button('Planta alta').click();
@@ -708,5 +742,127 @@ test('las bancas permiten mirar sentado y las cartelas llevan a las obras de cad
     const guide = page.getByRole('dialog', { name: 'Cartela del recorrido' });
     await expect(guide.getByRole('heading', { name: 'Mujeres' })).toBeVisible();
     await guide.getByRole('button', { name: 'Obra 12' }).click();
-    await expect(page.locator('.ed-dialog[open]')).toContainText('Obra 12');
+    await expect(page.getByRole('region', { name: 'Detalle de la obra' }).getByRole('heading')).toHaveText('Obra 12');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+});
+
+test('la mirada abre la animación al segundo y el zoom de la obra fija conserva la música', async ({ page }) => {
+    await observeVisitCamera(page);
+    await page.addInitScript(() => {
+        localStorage.setItem('byron.visit.visitor', 'woman');
+        localStorage.setItem('byron.visit.tutorial', 'done');
+    });
+    await page.goto('./?quality=light');
+    // Record an original, silent test clip locally. The media element still decodes
+    // and plays real frames, without a dependency on an external video service.
+    const clip = await page.evaluate(async () => {
+        const canvas = document.createElement('canvas');
+        canvas.width = canvas.height = 16;
+        const ctx = canvas.getContext('2d');
+        const stream = canvas.captureStream(4);
+        const recorder = new window.MediaRecorder(stream, { mimeType: 'video/webm;codecs=vp8' });
+        const chunks = [];
+        recorder.ondataavailable = ({ data }) => chunks.push(data);
+        const stopped = new Promise((resolve) => recorder.addEventListener('stop', resolve, { once: true }));
+        recorder.start();
+        const draw = setInterval(() => {
+            ctx.fillStyle = 'hsl(' + Math.round(performance.now() / 20) + ' 50% 45%)';
+            ctx.fillRect(0, 0, 16, 16);
+        }, 200);
+        await new Promise((resolve) => setTimeout(resolve, 7500));
+        recorder.stop();
+        await stopped;
+        clearInterval(draw);
+        for (const track of stream.getTracks()) track.stop();
+        return Array.from(new Uint8Array(await new window.Blob(chunks).arrayBuffer()));
+    });
+    const { Buffer } = await import('node:buffer');
+    const body = Buffer.from(clip);
+    const preloads = new Set();
+    await page.route('https://res.cloudinary.com/**', async (route) => {
+        if (route.request().resourceType() === 'fetch') preloads.add(route.request().url());
+        await route.fulfill({ contentType: 'video/webm', headers: { 'Access-Control-Allow-Origin': '*' }, body });
+    });
+    await page.getByRole('button', { name: 'Explorar museo', exact: true }).click();
+    await page.getByRole('button', { name: 'Confirmar preferencias' }).click();
+    const visit = page.getByRole('main', { name: 'Visita al museo' });
+    const details = visit.getByRole('region', { name: 'Detalle de la obra' });
+    await expect(visit.locator('.visit__location')).toContainText('Plaza de acceso');
+    // These images must already be on the walls before taking the first step.
+    const entryWorks = ['byron-galvez', 'flautistas', 'bg-047', 'rocas-y-cielo', 'bg-017'];
+    const entryTextures = await page.evaluate((ids) => {
+        const { scene } = window.visitView;
+        return ids.map((id) => {
+            const canvas = scene.getObjectByName(id)?.children.find((part) => part.userData.artworkId === id);
+            return Boolean(canvas?.visible && canvas.material.map?.image.naturalWidth);
+        });
+    }, entryWorks);
+    expect(entryTextures).toEqual(entryWorks.map(() => true));
+    await expect.poll(() => preloads.size).toBeGreaterThan(1);
+
+    // Stand on the visitor side of the mounted print so the normal centre ray
+    // passes through the actual artwork hit target.
+    const faceWork = (id, lookUp = false) =>
+        page.evaluate(
+            ({ id, lookUp }) => {
+                const { camera, scene } = window.visitView;
+                const canvas = scene.getObjectByName(id).children.find((part) => part.userData.artworkId === id);
+                const center = canvas.getWorldPosition(camera.position.clone());
+                const normal = canvas.getWorldDirection(camera.position.clone());
+                camera.position.copy(center).addScaledVector(normal, 1.8);
+                camera.position.y = 1.65;
+                if (lookUp) camera.lookAt(camera.position.x, 5, camera.position.z - 0.1);
+                else camera.lookAt(center);
+                return performance.now();
+            },
+            { id, lookUp },
+        );
+    await faceWork('flautistas', true);
+    const audio = visit.locator('audio');
+    await expect(audio).toHaveAttribute('src', /icsilviu-dark-saxophone-10-585133\.mp3$/);
+    await expect.poll(() => audio.evaluate((a) => a.currentTime)).toBeGreaterThan(0);
+    await page.evaluate(() => {
+        const audio = document.querySelector('.visit audio');
+        const film = document.querySelector('.visit video');
+        window.workTimeline = {};
+        film.addEventListener(
+            'playing',
+            () => {
+                window.workTimeline.playing = performance.now();
+            },
+            { once: true },
+        );
+        audio.addEventListener(
+            'pause',
+            () => {
+                window.workTimeline.paused = performance.now();
+            },
+            { once: true },
+        );
+    });
+    const gazeStart = await faceWork('flautistas');
+    await expect(details).toBeVisible();
+    await expect(visit).toHaveAttribute('data-film', 'playing');
+    await expect(visit.locator('video')).toBeVisible();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect.poll(() => audio.evaluate((a) => a.paused)).toBe(true);
+    const timeline = await page.evaluate(() => window.workTimeline);
+    expect(timeline.playing - gazeStart).toBeGreaterThanOrEqual(990);
+    expect(timeline.paused - timeline.playing).toBeGreaterThanOrEqual(1900);
+    await details.getByRole('button', { name: 'Volver al recorrido' }).click();
+    await expect.poll(() => audio.evaluate((a) => a.paused)).toBe(false);
+
+    await faceWork('bg-047');
+    await visit.getByRole('button', { name: 'Ver obra', exact: true }).click();
+    await expect(details.getByRole('heading')).toHaveText('Obra de Byron Gálvez');
+    const zoom = details.getByRole('group', { name: 'Zoom del cuadro' });
+    await zoom.getByRole('button', { name: 'Acercar' }).click();
+    await expect(zoom.locator('output')).toHaveText('150 %');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(visit.locator('video')).toBeHidden();
+    const stillStart = await audio.evaluate((a) => a.currentTime);
+    await expect.poll(() => audio.evaluate((a) => a.currentTime)).toBeGreaterThan(stillStart + 2.1);
+    await expect(audio).toHaveAttribute('src', /icsilviu-dark-saxophone-10-585133\.mp3$/);
+    await details.getByRole('button', { name: 'Volver al recorrido' }).click();
+    await expect(visit.locator('.visit__location')).toContainText('Música');
 });

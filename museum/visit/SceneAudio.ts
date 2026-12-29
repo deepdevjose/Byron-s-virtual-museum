@@ -10,8 +10,10 @@ import { Footfalls, runningBlend, sprintSpeed, type GaitFrame } from './gait';
 import { GalleryMusic, isMusicRoom } from './GalleryMusic';
 import type { LiftStatus } from './LiftRide';
 import { footstepClips, recordingUrls } from './visitRecordings';
+import { assetUrl } from '../editorial/collection';
+import type { DroneFlight } from './DroneFlight';
 
-type AudioFrame = { room: Place; gait: GaitFrame | 'guided' | null; doorOpening: number; night: number };
+type AudioFrame = { room: Place; gait: GaitFrame | 'guided' | null; doorOpening: number; night: number; drone?: DroneFlight };
 type Recording = keyof typeof recordingUrls;
 type Ambience = 'day' | 'night' | 'birds' | 'water';
 type StepSurface = keyof typeof footstepClips;
@@ -98,6 +100,7 @@ class SoundField {
     private priorDoorDistance = 0;
     private motorTail = 0;
     private nextMix = 0;
+    private aircraft?: { player: HTMLAudioElement; level: GainNode; panner: PannerNode; started: boolean };
 
     constructor(ctx: AudioContext, media: HTMLAudioElement) {
         this.ctx = ctx;
@@ -227,6 +230,11 @@ class SoundField {
         this.audible = active;
         this.animalSoundVersion++;
         if (!active) {
+            if (this.aircraft) {
+                this.aircraft.player.pause();
+                this.aircraft.started = false;
+                this.aircraft.level.gain.value = 0;
+            }
             for (const source of this.animalSources) source.stop();
             this.animalSources.clear();
         }
@@ -244,7 +252,41 @@ class SoundField {
         this.nextMix = 0;
     }
 
-    update(camera: PerspectiveCamera, elapsed: number, { room, gait, doorOpening, night }: AudioFrame) {
+    private mixDrone(drone: DroneFlight | undefined, time: number) {
+        // Stream the long rotor recording on demand rather than decoding it on arrival.
+        if (!this.aircraft && drone && drone.motor > 0) {
+            const player = new Audio(assetUrl('./src/assets/audio/klemenflerin-drone-fly-397287.mp3'));
+            player.loop = true;
+            player.preservesPitch = false;
+            const level = this.gain();
+            const panner = this.panner(0, 0, 0, 3);
+            this.ctx.createMediaElementSource(player).connect(level).connect(panner).connect(this.master);
+            this.aircraft = { player, level, panner, started: false };
+        }
+        const source = this.aircraft;
+        if (!source) return;
+        const { player, level, panner } = source;
+        if (!drone || drone.parked) {
+            if (source.started) {
+                approach(level.gain, 0, time, 0.09);
+                if (level.gain.value < 0.002) {
+                    player.pause();
+                    source.started = false;
+                }
+            }
+            return;
+        }
+        if (!source.started) {
+            source.started = true;
+            void player.play().catch(() => { /* Continue the flight without audio. */ });
+        }
+        const { x, y, z } = drone.position;
+        position(panner, x, y + 0.33, z);
+        player.playbackRate = 0.84 + drone.motor * 0.23;
+        approach(level.gain, drone.motor * 0.31, time, 0.14);
+    }
+
+    update(camera: PerspectiveCamera, elapsed: number, { room, gait, doorOpening, night, drone }: AudioFrame) {
         if (this.ctx.state !== 'running') return;
         this.gardenAudible = room === 'outside';
         const time = this.ctx.currentTime;
@@ -261,6 +303,7 @@ class SoundField {
 
         if (elapsed === 0 || time >= this.nextMix) {
             this.mix(x, y, z, room, doorOpening, night, time);
+            this.mixDrone(elapsed ? drone : undefined, time);
             this.nextMix = time + 0.065;
         }
 
@@ -421,6 +464,11 @@ class SoundField {
 
     dispose() {
         this.recordingAbort.abort();
+        if (this.aircraft) {
+            this.aircraft.player.pause();
+            this.aircraft.player.removeAttribute('src');
+            this.aircraft.player.load();
+        }
     }
 
     private door(x: number, y: number, z: number, opening: number, elapsed: number, time: number) {

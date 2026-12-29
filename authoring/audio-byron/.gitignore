@@ -1,0 +1,10 @@
+/.venv-gpu/
+/entrevistas/
+/referencias/
+/modelos/
+/salidas/
+*.mp3
+*.wav
+*.flac
+*.m4a
+*.ogg

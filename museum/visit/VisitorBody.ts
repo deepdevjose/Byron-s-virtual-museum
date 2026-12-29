@@ -28,7 +28,7 @@ import { Footfalls, runningBlend, walkSpeed } from './gait';
 import { disposeCharacter, loadCharacter, visitorModels, type VisitorAvatar } from '../world/characterAssets';
 import { ImportedVisitor } from './ImportedVisitor';
 
-export type VisitorAction = 'press' | 'page' | 'drink' | 'read' | 'pet';
+export type VisitorAction = 'press' | 'page' | 'drink' | 'read' | 'pet' | 'visor' | 'pilot';
 type HeldProp = 'water' | 'tea' | 'book' | Group;
 type Pose = { speed: number; footfall?: number; phase?: number; floor?: number; seated?: boolean };
 type Band = [y: number, xRadius: number, zRadius: number, centerZ?: number];
@@ -37,6 +37,7 @@ type Joint = { upper: Group; lower: Group; end: Group; firstLength: number; seco
 type Arm = Joint & { fingers: Group[]; thumb: Group };
 type Rig = {
     trunk: Group;
+    head: Group;
     arms: [Arm, Arm];
     legs: [Joint, Joint];
     shape: Build;
@@ -58,6 +59,8 @@ const timing = {
     page: { contact: 0.40, release: 1.42, duration: 1.78 },
     drink: { contact: 0.37, release: 1.51, duration: 1.88 },
     read: { contact: 0.38, release: 3.88, duration: 4.26 },
+    visor: { contact: 0.36, release: 1.16, duration: 1.21 },
+    pilot: { contact: 0.36, release: 1.03, duration: 1.08 },
     pet: { contact: 0.36, release: 1.21, duration: 1.63 },
 };
 
@@ -157,7 +160,19 @@ function buildRig(avatar: VisitorAvatar): Rig {
         [0.991, shape.shoulder * 0.87, 0.112, 0.102],
         [0.976, shape.shoulder * 0.86, 0.113, 0.102],
     ];
-    // In first person, terminate the neckline below the eyes instead of drawing a floating neck cap.
+    // Complete the fallback silhouette for the drone while the selected GLB loads.
+    const head = new Group();
+    head.position.set(0, 1.626, 0.099);
+    head.visible = false;
+    trunk.add(head);
+    oval(head, skin, 0, -0.13, 0, 0.052, 0.086, 0.055);
+    oval(head, skin, 0, 0, 0, 0.084, 0.119, 0.101);
+    oval(head, skin, 0, -0.013, -0.098, 0.014, 0.021, 0.014);
+    oval(head, seam, 0, 0.062, 0.018, 0.091, 0.068, 0.103);
+    for (const side of leftAndRight) {
+        oval(head, skin, side * 0.082, 0, 0.002, 0.012, 0.022, 0.011);
+        oval(head, sole, side * 0.033, 0.009, -0.094, 0.008, 0.0045, 0.004);
+    }
     oval(trunk, shirt, 0, 1.429, 0.103, 0.081, 0.038, 0.056);
     mesh(trunk, bands(chestBands.map(([y, x, z, c]) => [y - 0.012, x * 0.93, z * 0.92, c])), shirt);
     const edge = 0.36;
@@ -326,7 +341,7 @@ function buildRig(avatar: VisitorAvatar): Rig {
     mergeDetails(book);
 
     return {
-        trunk, arms, legs, shape,
+        trunk, head, arms, legs, shape,
         props,
         dispose() {
             for (const geometry of geometries) geometry.dispose();
@@ -358,6 +373,10 @@ export class VisitorBody {
     private action: {
         id: VisitorAction; t: number; target?: Vector3; effect?: () => void; contacted: boolean; attached?: Group;
     } | null = null;
+    private pilot?: {
+        visor: Group; remote: Group; pose: NonNullable<VisitorBody['action']>;
+        aircraft: Vector3; yaw: number;
+    };
 
     constructor(private camera: PerspectiveCamera, avatar: VisitorAvatar = 'woman') {
         this.id = avatar;
@@ -404,10 +423,50 @@ export class VisitorBody {
 
     setVisible(visible: boolean) { this.group.visible = visible; }
 
+    startPiloting(remote: Group, visor: Group, aircraft: Vector3) {
+        // Share the station's meshes and textures. Only the transforms belong to the pilot.
+        this.stopPiloting();
+        this.pilot = {
+            remote: remote.clone(), visor: visor.clone(),
+            aircraft, yaw: this.euler.setFromQuaternion(this.camera.quaternion, 'YXZ').y,
+            pose: { id: 'pilot', t: timing.pilot.release, contacted: true },
+        };
+        const gear = this.pilot;
+        gear.remote.visible = true;
+        gear.remote.position.set(0, 1.222, -0.404);
+        gear.remote.rotation.set(0.18, 0, 0);
+        gear.visor.position.set(0, 0, 0);
+        gear.visor.rotation.set(0, 0, 0);
+        this.group.add(gear.remote);
+        if (this.imported) this.imported.setPilot(gear.visor);
+        else {
+            this.rig.head.visible = true;
+            this.rig.head.add(gear.visor);
+            gear.visor.position.set(0, -0.024, -0.115);
+            gear.visor.rotation.y = Math.PI;
+        }
+        this.blendSpeed = 0;
+        this.setVisible(true);
+        this.update(0);
+    }
+
+    wearVisor(worn: boolean) {
+        if (this.pilot) this.pilot.visor.visible = worn;
+    }
+
+    stopPiloting() {
+        if (!this.pilot) return;
+        this.pilot.visor.removeFromParent();
+        this.pilot.remote.removeFromParent();
+        this.imported?.setPilot(null);
+        this.rig.head.visible = false;
+        this.pilot = undefined;
+    }
+
     play(id: VisitorAction, target?: Vector3, effect?: () => void, prop?: HeldProp) {
         if (this.action) return false;
         const group = prop instanceof Group ? prop : this.rig.props[prop ?? (id === 'read' ? 'book' : 'water')];
-        const attached = id === 'drink' || id === 'read' ? group.clone() : undefined;
+        const attached = id === 'drink' || id === 'read' || id === 'visor' || id === 'pilot' ? group.clone() : undefined;
         if (attached) {
             attached.position.set(0, 0, 0);
             attached.rotation.set(0, 0, 0);
@@ -425,6 +484,11 @@ export class VisitorBody {
             this.pending = undefined;
             this.group.add(this.imported.model);
             this.rig.trunk.visible = false;
+            if (this.pilot) {
+                this.pilot.visor.position.set(0, 0, 0);
+                this.pilot.visor.rotation.set(0, 0, 0);
+                this.imported.setPilot(this.pilot.visor);
+            }
             for (const joint of [...this.rig.arms, ...this.rig.legs]) {
                 joint.upper.visible = joint.lower.visible = joint.end.visible = false;
             }
@@ -447,6 +511,18 @@ export class VisitorBody {
         this.euler.setFromQuaternion(this.camera.quaternion, 'YXZ');
         this.group.position.set(this.camera.position.x, this.lastFloor!, this.camera.position.z);
         this.group.rotation.y = this.euler.y;
+        if (this.pilot) {
+            // Turn towards the aircraft at a walking pace. Keep the previous
+            // bearing directly overhead, where a tiny move would flip the pose.
+            const { aircraft, yaw } = this.pilot;
+            const x = this.group.position.x - aircraft.x, z = this.group.position.z - aircraft.z;
+            if (x * x + z * z > 1) {
+                const angle = Math.atan2(x, z) - yaw;
+                const delta = Math.atan2(Math.sin(angle), Math.cos(angle));
+                this.pilot.yaw += MathUtils.clamp(delta, -elapsed * 1.8, elapsed * 1.8);
+            }
+            this.group.rotation.y = this.pilot.yaw;
+        }
         const speed = action ? 0 : pose?.speed ?? 0;
         this.blendSpeed = MathUtils.damp(this.blendSpeed, speed, 12, elapsed);
         this.idle += elapsed;
@@ -455,7 +531,7 @@ export class VisitorBody {
         const phase = step * Math.PI;
         const moving = reduced ? 0 : MathUtils.smoothstep(this.blendSpeed, 0.06, walkSpeed);
         const run = runningBlend(this.blendSpeed);
-        const current = this.action;
+        const current = this.action ?? this.pilot?.pose;
         const dates = current ? timing[current.id] : undefined;
         const planted = current && dates
             ? MathUtils.smootherstep(current.t, 0, dates.contact) * (1 - MathUtils.smootherstep(current.t, dates.release, dates.duration))
@@ -474,7 +550,8 @@ export class VisitorBody {
             this.poseArm(i, phase, moving, run, torsoDrop, forwardLean, sway, current, planted);
         }
         this.imported?.update(elapsed, step, reduced ? 0 : this.blendSpeed,
-            Math.max(crouch, sit, loweredEye), this.rig.arms, this.rig.legs, planted, current?.id === 'read');
+            Math.max(crouch, sit, loweredEye), this.rig.arms, this.rig.legs, planted,
+            current?.id === 'read' || current?.id === 'visor' || current?.id === 'pilot');
         if (this.imported && current?.attached && this.held.visible) {
             const wrist = this.group.worldToLocal(this.imported.handPosition(this.scratch.a));
             this.held.position.add(wrist.sub(this.rig.arms[1].end.position));
@@ -516,7 +593,7 @@ export class VisitorBody {
         );
         target.copy(neutral);
         b.copy(down);
-        const supporting = action?.id === 'read' && i === 0;
+        const supporting = (action?.id === 'read' || action?.id === 'visor' || action?.id === 'pilot') && i === 0;
         const active = action && (i === 1 || supporting);
         if (active && action) {
             this.actionPose(action, a, target, b, supporting);
@@ -530,7 +607,7 @@ export class VisitorBody {
         arm.end.quaternion.copy(rotation);
         arm.end.rotateY(side * 0.19 * (1 - amount));
         const point = active && action?.id === 'press';
-        const gripping = active && (action?.id === 'drink' || action?.id === 'read' || action?.id === 'page');
+        const gripping = active && (action?.attached || action?.id === 'page' || action?.id === 'pilot');
         for (let j = 0; j < arm.fingers.length; j++) {
             const finger = arm.fingers[j];
             const curl = point && j === 0 ? 0.03 : gripping ? 0.75 : point ? 0.85 : 0.12;
@@ -548,6 +625,14 @@ export class VisitorBody {
         const aim = this.scratch.reach;
         if (target) this.group.worldToLocal(aim.copy(target));
         else aim.set(id === 'pet' ? 0.16 : 0.12, id === 'pet' ? 0.59 : 1.24, -0.60);
+        if (id === 'visor' || id === 'pilot') {
+            const lift = MathUtils.smootherstep(t, dates.contact, dates.release);
+            aim.lerp(this.scratch.blend.set(0, id === 'visor' ? 1.63 : 1.26, id === 'visor' ? -0.13 : -0.41), lift);
+            aim.x += (supporting ? -1 : 1) * (this.pilot ? 0.082 : 0.106);
+            direction.set(supporting ? 0.45 : -0.45, 0.26, -0.85).normalize();
+            wrist.copy(aim).addScaledVector(direction, -0.063);
+            return;
+        }
         if (id === 'drink' || id === 'read') {
             // Reach for the object, then bring it into the visitor's view.
             const lift = MathUtils.smootherstep(t, dates.contact, dates.contact + 0.45);
@@ -588,7 +673,11 @@ export class VisitorBody {
         const lower = MathUtils.smootherstep(action.t, dates.release - 0.30, dates.release);
         const tilt = lift * (1 - lower);
         this.held.position.copy(wrist).addScaledVector(direction, 0.064);
-        if (action.id === 'read') {
+        if (action.id === 'visor' || action.id === 'pilot') {
+            this.held.position.x -= 0.106;
+            this.held.position.y -= 0.033;
+            this.held.rotation.set(0, action.id === 'visor' ? Math.PI * lift : 0, 0);
+        } else if (action.id === 'read') {
             this.held.position.x -= 0.152;
             this.held.position.y -= 0.016;
             this.held.rotation.set(0.30 + tilt * 0.64, 0.045, 0.03);
@@ -618,6 +707,7 @@ export class VisitorBody {
 
     dispose() {
         this.request++;
+        this.stopPiloting();
         this.imported?.dispose();
         this.pending?.dispose();
         this.held.clear();

@@ -107,6 +107,11 @@ export function polishedFloor(root: Group, hdrTargets: boolean) {
     };
     return {
         setQuality,
+        setVisible(visible: boolean) {
+            if (!reflector || reflector.visible === visible) return;
+            reflector.visible = visible;
+            dirty = true;
+        },
         invalidate: () => {
             dirty = true;
         },

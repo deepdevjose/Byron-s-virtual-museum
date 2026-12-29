@@ -1,0 +1,122 @@
+.flight {
+    position: absolute;
+    inset: 0;
+    color: #fff3de;
+    pointer-events: none;
+    --inset: clamp(15px, 3vw, 42px);
+    background: linear-gradient(#1f18149c, transparent 22%, transparent 72%, #150f0bac);
+    text-shadow: 0 1px 5px #271a0e;
+    font-variant-numeric: tabular-nums;
+    user-select: none;
+}
+.flight[data-visor=true] {
+    box-shadow: inset 0 0 10vw #17110ec4;
+    animation: visor-in .42s ease-out;
+}
+@keyframes visor-in { from { background-color: #120e0d; } to { background-color: transparent; } }
+.flight__header, .flight__base { position: absolute; left: var(--inset); right: var(--inset); }
+.flight__header { top: max(var(--inset), env(safe-area-inset-top)); display: flex; align-items: start; justify-content: space-between; gap: 10px; }
+.flight__header strong { font: clamp(21px, 2.3vw, 36px)/1.2 Georgia, serif; display: block; }
+.flight__header small { font-size: 11px; letter-spacing: .14em; }
+.flight__header nav { display: flex; flex-wrap: wrap; justify-content: end; gap: 6px; }
+.visit .flight button {
+    background: #251d17da;
+    pointer-events: auto;
+    cursor: pointer;
+    border: 1px solid #ebdfc575;
+    color: inherit;
+    padding: .6em 1em;
+    min-height: 42px;
+    font-size: 15px;
+    border-radius: 4px;
+}
+.flight button:is(:hover, :active) { background: #644d38; }
+.flight__heading, .flight__reticle {
+    position: absolute;
+    left: 50%;
+    transform: translate(-50%,-50%);
+    text-align: center;
+}
+.flight__heading { top: 17%; font: 14px monospace; letter-spacing: .09em; }
+.flight__heading::before, .flight__heading::after {
+    content: ''; display: inline-block; width: 65px; height: 8px; margin: 0 14px;
+    background: repeating-linear-gradient(90deg, #fff2daba 0 1px, transparent 1px 12px);
+}
+.flight__reticle { top: 50%; width: 44px; height: 44px; border: 1px solid #ffefcb99; border-radius: 50%; box-shadow: 0 0 2px #24190066; }
+.flight__reticle::before { content: ''; position: absolute; inset: 20px; background: #fff7dc; border-radius: 50%; }
+.flight__base { bottom: max(var(--inset), env(safe-area-inset-bottom)); text-align: center; }
+.flight__telemetry { display: flex; justify-content: center; gap: 2rem; font-size: 12px; }
+.flight__telemetry b { display: block; font: 21px Georgia, serif; margin-top: .2rem; }
+.flight__help { margin-top: 1.3rem; font-size: 13px; }
+.flight__altitude, .flight__stick { display: none; }
+@media (any-pointer: coarse), (max-width: 760px) {
+    .flight__header nav { max-width: 216px; }
+    .flight__header small { font-size: 9px; letter-spacing: .07em; }
+    .visit .flight button { font-size: 12px; padding: 6px 9px; min-height: 38px; }
+    .flight__heading { top: 32%; }
+    .flight__help { display: none; }
+    .flight__telemetry { gap: 1.1rem; }
+    .flight__telemetry b { font-size: 16px; }
+    .flight__stick, .flight__altitude {
+        display: grid; position: absolute; bottom: max(74px, calc(60px + env(safe-area-inset-bottom)));
+        touch-action: none; pointer-events: auto; place-items: center;
+    }
+    .flight__stick { left: var(--inset); width: 106px; height: 106px; border-radius: 50%; background: #221b1766; border: 1px solid #fff3d3a6; }
+    .flight__stick i { width: 38px; height: 38px; background: #ffebcbd9; border-radius: 50%; transform: translate(var(--slide,0), var(--push,0)); }
+    .flight__altitude { right: var(--inset); gap: 8px; }
+    .visit .flight__altitude button { width: 52px; height: 48px; font-size: 23px; touch-action: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .flight[data-visor=true] { animation: none; }
+}
+@media (max-height: 500px) {
+    .flight { --inset: 12px; }
+    .flight__header nav { max-width: 72%; gap: 4px; }
+    .visit .flight button { min-height: 34px; padding: 5px 8px; font-size: 12px; }
+    .flight__heading, .flight__help { display: none; }
+    .flight__stick, .flight__altitude { bottom: max(18px, env(safe-area-inset-bottom)); }
+    .flight__stick { width: 88px; height: 88px; }
+}
+
+.visit__top .visit__flight-link {
+    pointer-events: auto;
+    display: block;
+    min-height: 34px;
+    margin-top: 4px;
+    padding: 4px 9px;
+    border-color: #eadfc560;
+    background: #211b16bc;
+    color: #fff1d8;
+    font: 14px Georgia, serif;
+    grid-column: 1 / -1;
+    justify-self: start;
+}
+.visit__top .visit__flight-link:hover { background: #19312e; }
+.visit__flight-stand {
+    position: absolute;
+    left: 50%;
+    bottom: max(14%, 100px);
+    transform: translateX(-50%);
+    display: flex;
+    gap: 7px;
+    width: max-content;
+    max-width: calc(100% - 24px);
+    text-align: center;
+}
+.visit__flight-stand:has(~ .visit__tour) { bottom: max(28%, 175px); }
+.visit__flight-stand button, .visit__flight-stand span {
+    min-height: 44px;
+    padding: .75rem 1rem;
+    font-size: 15px;
+    color: #fff4e1;
+    background: #251f19ed;
+    border: 1px solid #eee1c17a;
+    border-radius: 4px;
+}
+.visit__flight-stand button:first-child { background: #19312ef2; border-color: #e5c894; }
+.visit__flight-stand button:hover { background: #574433; }
+@media (max-width: 650px) {
+    .visit__flight-stand { bottom: max(24%, 155px); }
+    .visit__flight-stand:has(~ .visit__tour) { bottom: max(35%, 222px); }
+    .visit__flight-stand button { font-size: 14px; padding: .6rem; }
+}

@@ -17,6 +17,7 @@ import {
     type Place,
 } from '../world/groundPlan';
 import { observationMounts } from '../world/observations';
+import { artworkById } from '../editorial/collection';
 export type { Place } from '../world/groundPlan';
 
 const position = new Vector3();
@@ -24,7 +25,7 @@ const look = new Vector3();
 const euler = new Euler(0, 0, 0, 'YXZ');
 type Pose = { position: readonly number[]; target: readonly number[] };
 
-type TimedPose = { eye: Vector3; gaze: Vector3; time: number; stop?: Place };
+type TimedPose = { eye: Vector3; gaze: Vector3; time: number; stop?: Place; hold?: number };
 const specs: { id: Place; title: string; detail: string }[] = [
     { id: 'outside', title: 'Plaza de acceso', detail: 'La fachada del museo' },
     { id: 'entry', title: 'Vestíbulo', detail: 'Byron Gálvez, el artista' },
@@ -69,6 +70,11 @@ for (const room of rooms) {
     key(lanePoint(angle, 1.65), lanePoint(angle + 0.21, 1.84));
     for (const work of works) {
         key(lanePoint(work.angle - 0.018, 1.65, 0.64), work.position);
+        if (artworkById.get(work.id)?.video) {
+            // Two equal poses give the spline zero-speed tangents on both
+            // sides. Include the gaze and viewing time in the tour clock.
+            route.push({ ...route[route.length - 1], hold: 4.5 });
+        }
     }
     const end = works.at(-1)!.angle;
     key(lanePoint(end + 0.038, 1.65, 0.54), lanePoint(Math.min(end + 0.24, rooms.at(-1)!.end), 1.84));
@@ -92,7 +98,7 @@ const guideViews = route.map((k) => {
 for (let i = 1; i < route.length; i++) {
     const distance = route[i].eye.distanceTo(route[i - 1].eye);
     const angle = guideViews[i - 1].angleTo(guideViews[i]);
-    route[i].time = route[i - 1].time + Math.max(distance / 1.65, angle / 0.54, 1.3);
+    route[i].time = route[i - 1].time + (route[i].hold ?? Math.max(distance / 1.65, angle / 0.54, 1.3));
 }
 export const tourDuration = route.at(-1)!.time;
 export const stops = route.flatMap((k) =>

@@ -206,6 +206,8 @@ export function createDaylight(scene: Scene) {
     sun.shadow.normalBias = 0.025;
     sun.shadow.autoUpdate = false;
     const fill = new HemisphereLight();
+    // The roof openings see the same sky as the garden, in linear light.
+    const skylight = new Color();
     const group = new Group();
     group.name = 'Luz del cielo';
     group.add(sphere, sun, sun.target, moon, fill);
@@ -272,10 +274,12 @@ export function createDaylight(scene: Scene) {
             .lerp(nightFill, night);
         fill.groundColor.copy(groundFill).lerp(nightGround, night);
         fill.intensity = (1.08 - dusk * 0.26) * (1 - night) + 0.38 * night;
+        skylight.copy(fill.color).multiplyScalar(fill.intensity);
     }
     illuminate();
     refreshSunShadow();
     return {
+        skylight,
         focusShadows(x: number, z: number) {
             // Leave a margin inside the 76 m map and avoid oscillating at grid boundaries.
             const fx = MathUtils.clamp(x, -30, 30),

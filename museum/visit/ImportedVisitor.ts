@@ -1,4 +1,4 @@
-import { AnimationMixer, MathUtils, Quaternion, SkinnedMesh, Vector3, type Group, type Object3D } from 'three';
+import { AnimationMixer, Group, MathUtils, Quaternion, SkinnedMesh, Vector3, type BufferGeometry, type Object3D } from 'three';
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { disposeCharacter } from '../world/characterAssets';
 import { runningBlend, walkSpeed } from './gait';
@@ -16,6 +16,9 @@ export class ImportedVisitor {
     private readonly arms: Joint[];
     private readonly legs: Joint[];
     private readonly accessories: SkinnedMesh[] = [];
+    private readonly headParts: SkinnedMesh[] = [];
+    private readonly cropped = new Map<BufferGeometry, number>();
+    private readonly visorMount = new Group();
     private readonly offset = new Vector3();
     private readonly shoulder = new Vector3();
     private readonly elbow = new Vector3();
@@ -46,11 +49,21 @@ export class ImportedVisitor {
         const scale = 1.386 / this.arms[1].upper.getWorldPosition(this.shoulder).y;
         const neck = bone('Neck').getWorldPosition(this.shoulder).y;
         const head = bone('Head');
+        head.add(this.visorMount);
+        this.visorMount.position.set(0, -0.031, 0.109);
         this.model.traverse((part) => {
             if (!(part instanceof SkinnedMesh)) return;
             part.frustumCulled = false;
             const name = (Array.isArray(part.material) ? part.material[0] : part.material).name;
             if (/^(Face_|Hair_|Hat_|Glasses_)/.test(name)) {
+                this.headParts.push(part);
+                if (name.startsWith('Face_')) {
+                    const bounds = part.geometry.boundingBox;
+                    if (bounds) {
+                        const eyes = MathUtils.lerp(bounds.min.y, bounds.max.y, 0.54);
+                        head.worldToLocal(this.visorMount.position.set(0, eyes - 0.0335, bounds.max.z + 0.005));
+                    }
+                }
                 part.visible = false;
                 return;
             }
@@ -62,14 +75,28 @@ export class ImportedVisitor {
             const skin = g.getAttribute('skinIndex');
             const weights = g.getAttribute('skinWeight');
             const headIndex = part.skeleton.bones.findIndex((joint) => joint === head);
-            if (!indices || !skin || !weights) return;
-            const visible = [];
+            if (!indices || !skin || !weights || this.cropped.has(g)) return;
+            // Put the triangles normally hidden by the first-person camera
+            // last. Changing cameras only changes a draw range, never the GPU buffer.
+            const ordered = new (indices.array instanceof Uint32Array ? Uint32Array : Uint16Array)(indices.count);
+            let visible = 0, hidden = indices.count;
+            const belowHead = (v: number) => positions.getY(v) < neck + 0.044 &&
+                !(skin.getX(v) === headIndex && weights.getX(v) > 0.72);
             for (let i = 0; i < indices.count; i += 3) {
                 const a = indices.getX(i), b = indices.getX(i + 1), c = indices.getX(i + 2);
-                if ([a, b, c].every((vertex) => positions.getY(vertex) < neck + 0.044 &&
-                    !(skin.getX(vertex) === headIndex && weights.getX(vertex) > 0.72))) visible.push(a, b, c);
+                const keep = belowHead(a) && belowHead(b) && belowHead(c);
+                const start = keep ? visible : hidden - 3;
+                ordered[start] = a;
+                ordered[start + 1] = b;
+                ordered[start + 2] = c;
+                if (keep) visible += 3;
+                else hidden -= 3;
             }
-            g.setIndex(visible);
+            if (visible !== indices.count) {
+                indices.array.set(ordered);
+                g.setDrawRange(0, visible);
+                this.cropped.set(g, visible);
+            }
         });
         this.model.scale.setScalar(scale);
         this.model.rotation.y = Math.PI;
@@ -83,6 +110,17 @@ export class ImportedVisitor {
         this.idle = clip('Idle');
         this.walk = clip('Walk');
         this.run = clip('Run');
+    }
+
+    setPilot(visor: Group | null) {
+        const full = visor !== null;
+        this.model.traverse(part => {
+            if (part instanceof SkinnedMesh) part.castShadow = full;
+        });
+        for (const part of this.headParts) part.visible = full;
+        for (const [geometry, count] of this.cropped) geometry.setDrawRange(0, full ? Infinity : count);
+        this.visorMount.clear();
+        if (visor) this.visorMount.add(visor);
     }
 
     update(dt: number, phase: number, speed: number, drop: number, arms: Joint[], legs: Joint[], reach: number, read: boolean) {
@@ -152,6 +190,7 @@ export class ImportedVisitor {
     }
 
     dispose() {
+        this.visorMount.clear();
         this.mixer.stopAllAction();
         this.mixer.uncacheRoot(this.model);
         disposeCharacter(this.model);

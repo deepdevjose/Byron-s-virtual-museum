@@ -2,6 +2,9 @@ import { metresPerPlanUnit } from './scale';
 import {
     avenueLightX,
     avenueLightZ,
+    mosaicCenterZ,
+    flightStand,
+    droneDock,
     planterX,
     planterHalfWidth,
     planterHalfLength,
@@ -59,8 +62,10 @@ export const entranceBays = [
 export const entranceGlassZ = (x: number) => 8.58 - 0.055 * x * x;
 export type Point = [number, number, number];
 export type Pose = { position: Point; target: Point };
+const arrival: Pose = { position: [0, 0.9, mosaicCenterZ], target: [0, 2.45, 7.4] };
 export const gardenViews = {
-    pisal: { position: [0, 1.65, 10.5], target: [0, 0.95, poolZ] },
+    pisal: arrival,
+    drone: { position: [flightStand.x - 1.04, 0.9, flightStand.z + 0.34], target: [flightStand.x, 0.46, flightStand.z + 0.34] },
     fountain: { position: [-6.6, 0.9, backArcadeZ - 1.22], target: [0.4, 2.85, poolZ - 9] },
 } satisfies Record<string, Pose>;
 export function polar(r: number, angle: number, y = 0): Point {
@@ -305,7 +310,7 @@ export const poses = {
         position: liftLobbyPose('archive').position,
         target: [archiveRoom.left + 8.73, archiveRoom.floor + 1.78, archiveRoom.back + 0.15],
     },
-    outside: { position: [0.25, 0.9, 23], target: [0, 2.45, 7.4] },
+    outside: arrival,
     entry: { position: [0, 1.65, 7.65], target: [0, 1.95, courtZ + 2] },
 } satisfies Record<Place, Pose>;
 export function arc(r: number, start: number, end: number, count: number) {
@@ -390,6 +395,8 @@ export function floorAt(x: number, z: number, eyeY = 1.65): number | null {
         r = Math.hypot(x, dz),
         a = (Math.atan2(x, dz) + 2 * Math.PI) % (2 * Math.PI);
     if (z >= 7.35 && z <= walkEndZ) {
+        if (Math.abs(x - flightStand.x) < 0.22 + margin && Math.abs(z - flightStand.z) < 0.37 + margin) return null;
+        if (Math.abs(x - droneDock.x) < 0.43 + margin && Math.abs(z - droneDock.z) < 0.41 + margin) return null;
         const width = z < 8.75 ? entranceHalfDoor - margin : z < 17 ? 7.52 : 9.65;
         const dxBench = Math.abs(Math.abs(x) - benchX);
         if (

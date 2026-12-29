@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { ACESFilmicToneMapping, Group, PerspectiveCamera, Raycaster, Scene, Vector2, Vector3, type Object3D, type WebGLRenderer } from 'three';
+import { ACESFilmicToneMapping, Group, MathUtils, PerspectiveCamera, Quaternion, Raycaster, Scene, Vector2, Vector3, type Intersection, type Object3D, type WebGLRenderer } from 'three';
 import { daylightCycleMinutes, type TimeMode } from '../world/daylight';
 import { buildWorld, poses, roomAt, type MuseumWorld } from '../world';
 import { ArchivePhotos } from '../editorial/ArchivePhotos';
 import { artistBio } from '../editorial/artistArchive';
 import { visitArchivePhotos } from '../world/visitArchivePhotos';
-import { archiveWindowView, artistEasel, courtHeight, courtZ, easelApproach, gardenViews, liftAt, liftLobbyPose, oliveCourtView, portraitMount, portraitPose, rooms, type HallId, type LiftFloor, type Pose } from '../world/groundPlan';
+import { archiveWindowView, artistEasel, courtHeight, courtZ, easelApproach, gardenViews, lanePoint, mounts, liftAt, liftLobbyPose, oliveCourtView, portraitMount, portraitPose, rooms, type HallId, type LiftFloor, type Pose } from '../world/groundPlan';
 import { metresPerPlanUnit } from '../world/scale';
 import { seats, seatWithinReach } from '../world/seats';
 import { MuseumMark, VisitLoading } from '../editorial/VisitLoading';
@@ -20,6 +20,8 @@ import {
     type Quality,
 } from '../diagnostics/gpu';
 import { Controls } from './Controls';
+import { DroneFlight, type FlightInfo } from './DroneFlight';
+import { FlightPanel } from './FlightPanel';
 import type { GaitFrame } from './gait';
 import { VisitorBody } from './VisitorBody';
 import { ReachAction } from './ReachAction';
@@ -68,7 +70,7 @@ export default function Visit(props: Props) {
     const audioRequest = useRef(0);
     const films = useRef<ArtworkFilms | null>(null);
     const held = useRef<Picture | null>(null);
-    const gaze = useRef({ target: '', since: 0, dismissed: '' });
+    const gaze = useRef({ target: '', since: 0, active: '', lastSeen: 0, tap: null as Vector3 | null });
     const pictureView = useRef<PictureView | null>(null);
     const backToVisit = useRef<HTMLButtonElement>(null);
     const [picture, setPicture] = useState<Picture | null>(null);
@@ -78,6 +80,7 @@ export default function Visit(props: Props) {
     const runtime = useRef<{
         camera: PerspectiveCamera;
         controls: Controls;
+        drone: DroneFlight;
         lift: LiftRide;
         focus: VisitFocus;
         easel: MuseumWorld['easel'];
@@ -127,6 +130,9 @@ export default function Visit(props: Props) {
     const [pointerLocked, setPointerLocked] = useState(false);
     const [worldHint, setWorldHint] = useState('');
     const [interacting, setInteracting] = useState(false);
+    const [flightInfo, setFlightInfo] = useState<FlightInfo | null>(null);
+    const pilotView = useRef<PerspectiveCamera | null>(null);
+    const [nearDrone, setNearDrone] = useState<'ready' | 'returning' | null>(null);
     const [mode, setMode] = useState<QualityMode>('auto');
     const [report, setReport] = useState('');
     const [cut, setCut] = useState(false);
@@ -142,7 +148,7 @@ export default function Visit(props: Props) {
         });
         films.current = player;
         player.element.className = 'visit__film';
-        player.element.setAttribute('aria-label', 'Animación de la obra');
+        player.element.setAttribute('aria-hidden', 'true');
         mount.current!.append(player.element);
         player.setPermission(!state.current.soundChoice && state.current.videoAllowed, !state.current.muted);
         if (!state.current.soundChoice && savedMedia('sound') === 'on') void enableSound(false);
@@ -169,7 +175,9 @@ export default function Visit(props: Props) {
         if (drawer) dialog.current?.showModal();
         else if (dialog.current?.open) dialog.current.close();
         runtime.current?.diag.setPaused(Boolean(props.paused || drawer));
+        if (props.paused || drawer) stopFilm();
         if (props.paused || drawer) runtime.current?.controls.reset();
+        if (props.paused || drawer) runtime.current?.drone.resetInputs();
     }, [drawer, props.paused]);
     useEffect(() => {
         const host = mount.current!;
@@ -185,6 +193,10 @@ export default function Visit(props: Props) {
         const camera = new PerspectiveCamera(56, 1, 0.15, 300);
         const raycaster = new Raycaster();
         const pointer = new Vector2();
+        const actions: Object3D[] = [], barriers: Object3D[] = [];
+        const hits: Intersection[] = [];
+        const lastEye = new Vector3(), lastLook = new Quaternion();
+        let lastCanvas: SceneAction | null = null;
         const params = new URLSearchParams(location.search);
         let frameTime = 0,
             lastHover = 0;
@@ -192,7 +204,8 @@ export default function Visit(props: Props) {
             'visibilitychange',
             () => {
                 frameTime = 0;
-                gaze.current.target = '';
+                if (document.hidden) stopFilm();
+                runtime.current?.drone.resetInputs();
             },
             { signal: events.signal },
         );
@@ -202,17 +215,38 @@ export default function Visit(props: Props) {
         function nearAction() {
             if (runtime.current?.focus.current) return null;
             const {x, y, z} = camera.position;
+            if (runtime.current?.drone.parked && atDroneStand()) return 'drone-remote';
             const dx = x - artistEasel.x * metresPerPlanUnit, dz = z - artistEasel.z * metresPerPlanUnit;
             if (Math.abs(y - 1.65) < 0.45 && dz > 0.15 && Math.hypot(dx, dz) < 3.3) return 'easel';
             return seatWithinReach(x, y, z)?.id;
         }
+        const standPoint = new Vector3();
+        function atDroneStand() {
+            if (!world || runtime.current?.focus.current) return false;
+            const visor = world.drone.items['drone-visor'];
+            visor.getWorldPosition(standPoint);
+            return camera.position.distanceTo(standPoint) < 2.55 && camera.position.x < standPoint.x;
+        }
         function hit(x: number, y: number): SceneAction | null {
             if (!world) return null;
+            // The target registry grows as nearby works load. Test selectable
+            // objects first; an empty sightline needs no triangle tests on the walls.
+            for (let i = actions.length + barriers.length; i < world.targets.length; i++) {
+                const obj = world.targets[i], data = obj.userData;
+                if (data.action || data.artworkId || data.liftCall) actions.push(obj);
+                else barriers.push(obj);
+                lastCanvas = null;
+            }
+            const center = x === 0 && y === 0;
+            if (center && lastCanvas && camera.position.equals(lastEye) && camera.quaternion.equals(lastLook))
+                return lastCanvas;
+            if (center) lastCanvas = null;
             pointer.set(x, y);
             camera.updateWorldMatrix(true, false);
             raycaster.setFromCamera(pointer, camera);
             raycaster.far = 13;
-            const first = raycaster.intersectObjects(world.targets, false)[0];
+            hits.length = 0;
+            const first = raycaster.intersectObjects(actions, false, hits)[0];
             if (!first) return null;
             const { object, point } = first;
             const data = object.userData;
@@ -225,7 +259,16 @@ export default function Visit(props: Props) {
             if (id.startsWith('seat-') && (first.distance >= 3.4 || runtime.current?.focus.current)) return null;
             if (id === 'easel' && (first.distance > 4.5 || runtime.current?.focus.current === 'seat')) return null;
             if (typeof data.reach === 'number' && first.distance > data.reach) return null;
-            return { id, point, object };
+            hits.length = 0;
+            raycaster.far = first.distance;
+            if (raycaster.intersectObjects(barriers, false, hits).length) return null;
+            const result = { id, point, object };
+            if (center && data.film) {
+                lastCanvas = result;
+                lastEye.copy(camera.position);
+                lastLook.copy(camera.quaternion);
+            }
+            return result;
         }
         async function init() {
             setError(false);
@@ -241,6 +284,9 @@ export default function Visit(props: Props) {
             setTurning(false);
             setPointerLocked(false);
             setInteracting(false);
+            setFlightInfo(null);
+            pilotView.current = null;
+            setNearDrone(null);
             setWorldHint('');
             pendingPage.current = null;
             travel.current = 0;
@@ -280,6 +326,7 @@ export default function Visit(props: Props) {
                     e.preventDefault();
                     contextLost = true;
                     if (held.current) leavePicture();
+                    stopFilm();
                     controls?.reset();
                     silence(false);
                     if (!stopped) setError(true);
@@ -295,12 +342,27 @@ export default function Visit(props: Props) {
             }
             world.setQuality(activeQuality);
             world.setTimeMode(state.current.timeMode);
-            if (free && params.get('benchmark') !== '1') {
+            if (params.get('benchmark') !== '1') {
                 body = new VisitorBody(camera, state.current.visitor);
-                reach = new ReachAction(camera, body, world.surfaceAt);
+                body.setVisible(free);
+                if (free) reach = new ReachAction(camera, body, world.surfaceAt);
                 scene.add(body.group);
             }
             const focus = new VisitFocus(camera);
+            const drone = new DroneFlight(world.drone, canvas, events.signal, blocked, info => {
+                setFlightInfo(info);
+                if (info) body?.wearVisor(info.visor);
+                else {
+                    body?.stopPiloting();
+                    if (pilotView.current) {
+                        camera.position.copy(pilotView.current.position);
+                        camera.quaternion.copy(pilotView.current.quaternion);
+                        pilotView.current = null;
+                    }
+                    body?.setVisible(free);
+                    canvas.focus({ preventScroll: true });
+                }
+            });
             const lift = new LiftRide(world.lift, camera, (status) => {
                 setLiftStatus(status);
                 audioEngine.current?.updateLift(status);
@@ -315,7 +377,7 @@ export default function Visit(props: Props) {
             controls = new Controls(
                 canvas,
                 camera,
-                () => !blocked() && !held.current && !lift.controlsPassenger && !focus.moving && !reach?.busy && !world?.easel.busy &&
+                () => !blocked() && !drone.active && !held.current && !lift.controlsPassenger && !focus.moving && !reach?.busy && !world?.easel.busy &&
                     (free ? armed() : focus.current === 'seat'),
                 (x, y, keyboard) => {
                     if (keyboard && focus.current === 'seat') { leaveStation(); return; }
@@ -353,13 +415,19 @@ export default function Visit(props: Props) {
                 } : undefined,
             );
             if (!free) canvas.addEventListener('click', (event) => {
-                if (blocked() || held.current || !armed() || lift.controlsPassenger || focus.moving) return;
+                if (blocked() || drone.active || held.current || !armed() || lift.controlsPassenger || focus.moving) return;
                 const rect = canvas.getBoundingClientRect();
                 const target = hit(2 * (event.clientX - rect.left) / rect.width - 1, 1 - 2 * (event.clientY - rect.top) / rect.height);
                 if (focus.current === 'easel' && target?.id === 'easel') turnPage(1);
                 else if (!focus.current && target) inspect(target.id, target);
             }, { signal: events.signal });
             window.addEventListener('keydown', (event) => {
+                if (drone.active) return;
+                if (event.code === 'KeyV' && !event.repeat && armed() && !blocked() && !held.current &&
+                    !event.altKey && !event.ctrlKey && !event.metaKey && atDroneStand()) {
+                    inspect('drone-visor');
+                    return;
+                }
                 if (held.current && event.key === 'Escape') {
                     event.preventDefault();
                     leavePicture();
@@ -375,16 +443,18 @@ export default function Visit(props: Props) {
             }, { signal: events.signal });
             const device = diag;
             function sampleSound(elapsed: number, gait: GaitFrame | 'guided' | null = null) {
-                audioEngine.current?.update(camera, elapsed, {
+                audioEngine.current?.update(drone.active ? drone.camera : camera, elapsed, {
                     room: roomAt(camera.position.x, camera.position.z, camera.position.y),
                     gait,
                     doorOpening: world!.doorOpening,
                     night: world!.nightAmount,
+                    drone,
                 });
             }
             runtime.current = {
                 camera,
                 controls,
+                drone,
                 lift,
                 focus,
                 easel: world.easel,
@@ -401,16 +471,40 @@ export default function Visit(props: Props) {
             };
             world.updateView(camera.position.x, camera.position.z, camera.position.y);
             body?.update(0);
-            renderer.render(scene, camera);
+            // The opening view descends above the centre of El Pisal. Keep the
+            // visitor grounded and let any navigation input take over immediately.
+            const arrival = camera.clone();
+            const entrance = new Vector3().fromArray(poses.outside.target);
+            entrance.x *= metresPerPlanUnit;
+            entrance.z *= metresPerPlanUnit;
+            const duration = 3.2;
+            let opening = reducedMotion() || params.get('benchmark') === '1' ? duration : 0;
+            function skipOpening() {
+                opening = duration;
+                if (!drone.active) body?.setVisible(free);
+            }
+            host.parentElement?.addEventListener('pointerdown', e => {
+                if (opening < duration && armed() && !(e.target as Element).closest('.visit__intro')) skipOpening();
+            }, { signal: events.signal, capture: true });
+            window.addEventListener('keydown', () => { if (opening < duration && armed()) skipOpening(); }, { signal: events.signal });
+            function openingView() {
+                if (opening >= duration) return camera;
+                body?.setVisible(false);
+                arrival.copy(camera);
+                const high = 1 - MathUtils.smootherstep(opening, 0, duration);
+                arrival.position.y += 11.8 * high;
+                arrival.lookAt(entrance);
+                return arrival;
+            }
+            renderer.render(scene, openingView());
             if (contextLost) return;
             device.markReady();
             setReady(true);
-            let wasInteracting = false;
+            let wasInteracting = false, pilotTime = 0;
             const draw = (time: number) => {
                 if (stopped || contextLost) return;
                 raf = requestAnimationFrame(draw);
                 if (blocked()) {
-                    gaze.current.target = '';
                     if (frameTime) sampleSound(0);
                     frameTime = 0;
                     return;
@@ -421,13 +515,18 @@ export default function Visit(props: Props) {
                     pictureView.current?.render();
                     return;
                 }
+                films.current?.update(elapsed);
+                if (opening < duration) {
+                    if (armed()) opening += Math.min(elapsed, 0.1);
+                    if (opening >= duration) skipOpening();
+                }
                 const startX = camera.position.x, startZ = camera.position.z;
                 const scriptedWalk = reach?.busy || lift.controlsPassenger;
                 let gait: GaitFrame | 'guided' | null = null;
                 const measuring = device.beforeFrame(time);
                 if (!measuring) lift.update(elapsed);
                 // The landing doors can finish closing while the visitor walks away.
-                if (!measuring && !lift.controlsPassenger) {
+                if (!measuring && !drone.active && opening >= duration && !lift.controlsPassenger) {
                     if (reach?.busy) reach.update(elapsed);
                     else if (focus.moving) {
                         focus.update(elapsed);
@@ -452,8 +551,18 @@ export default function Visit(props: Props) {
                     }
                 }
                 const wasTurning = world!.easel.busy;
-                world!.updateView(camera.position.x, camera.position.z, camera.position.y, elapsed, audioEngine.current?.pulse ?? 0);
-                if (body) {
+                drone.update(elapsed, camera.aspect);
+                world!.updateView(camera.position.x, camera.position.z, camera.position.y, elapsed,
+                    audioEngine.current?.pulse ?? 0, drone.active ? drone.camera.position : undefined);
+                if (body && drone.active) {
+                    // Keep the pilot at the stand, independent of the flight camera.
+                    // The subtle idle motion needs fewer bone updates at a distance.
+                    pilotTime += elapsed;
+                    if (pilotTime >= (drone.position.distanceToSquared(camera.position) < 225 ? 1 / 30 : 1 / 10)) {
+                        body.update(pilotTime);
+                        pilotTime = 0;
+                    }
+                } else if (body && free) {
                     const { x, y, z } = camera.position;
                     const floor = lift.controlsPassenger ? undefined : world!.surfaceAt(x, z, y) ?? undefined;
                     const scriptedDistance = scriptedWalk ? Math.hypot(x - startX, z - startZ) : 0;
@@ -470,33 +579,51 @@ export default function Visit(props: Props) {
                     wasInteracting = acting;
                     setInteracting(acting);
                 }
-                if (!lift.controlsPassenger && !focus.moving && time - lastHover > 120) {
+                if (!drone.active && !lift.controlsPassenger && !focus.moving && time - lastHover > 120) {
+                    setNearDrone(atDroneStand() ? drone.parked ? 'ready' : 'returning' : null);
                     setRoom(roomAt(camera.position.x, camera.position.z, camera.position.y));
                     setByLift(liftAt(camera.position.x, camera.position.y, camera.position.z));
-                    const hitTarget = hit(0, 0);
-                    const target = hitTarget?.id;
                     const dwell = gaze.current;
-                    const animated = armed() && !measuring && !acting && focus.current !== 'easel' && films.current?.allowed
-                        && target && artworkById.get(target)?.video ? target : '';
-                    if (dwell.dismissed !== animated) dwell.dismissed = '';
+                    let hitTarget = hit(0, 0);
+                    // A tap can land away from the centre on a phone. Keep it
+                    // anchored only while that same point still sees the painting.
+                    if (dwell.tap) {
+                        const tapped = hit(dwell.tap.x, dwell.tap.y);
+                        if (tapped?.id === dwell.active && tapped.object.userData.film && hitTarget?.id !== dwell.active)
+                            hitTarget = tapped;
+                        else dwell.tap = null;
+                    }
+                    const target = hitTarget?.id;
+                    // Several bronze studies share a catalogue ID with a film.
+                    // Only an actual, visible canvas may own the decoder.
+                    const movie = hitTarget?.object.userData.film === true;
+                    const animated = armed() && !measuring && !acting && focus.current !== 'easel'
+                        && films.current?.allowed && movie && target ? target : '';
                     if (animated !== dwell.target) {
                         dwell.target = animated;
                         dwell.since = time;
-                    } else if (animated && !dwell.dismissed && time - dwell.since >= 1000) {
-                        inspect(animated, hitTarget);
+                        const clip = animated && artworkById.get(animated)?.video;
+                        if (clip) films.current?.prepare(clip);
                     }
+                    if (dwell.active && dwell.active === animated) dwell.lastSeen = time;
+                    else if (dwell.active && time - dwell.lastSeen > 340) {
+                        dwell.active = '';
+                        dwell.tap = null;
+                        films.current?.close(true);
+                    }
+                    if (animated && !dwell.active && time - dwell.since >= 1000) playOnWall(animated);
                     const nearby = nearAction();
                     const seat = target?.startsWith('seat-') ? target : nearby?.startsWith('seat-') ? nearby : null;
-                    setNearSeat(seat);
+                    setNearSeat(movie ? null : seat);
                     const suggested = target ?? nearby;
-                    const special = suggested?.startsWith('visitor-') || suggested?.startsWith('pet-');
+                    const special = movie || suggested?.startsWith('visitor-') || suggested?.startsWith('pet-') || suggested?.startsWith('drone-');
                     setHint(special || suggested === 'lift-call' || suggested?.startsWith('seat-') ? null : suggested ?? null);
-                    setWorldHint(target && (!focus.current || target === 'easel') ?
+                    setWorldHint(!movie && target && (!focus.current || target === 'easel') ?
                         (target === 'easel' && focus.current === 'easel' ? 'Pasar lienzo' :
-                         target === 'lift-call' ? 'Presionar botón' : hitTarget.object.userData.label ?? actionTitle(target)) : '');
+                         target === 'lift-call' ? 'Presionar botón' : hitTarget?.object.userData.label ?? actionTitle(target)) : '');
                     lastHover = time;
                 }
-                renderer!.render(scene, camera);
+                renderer!.render(scene, drone.active ? drone.camera : openingView());
                 device.frame(time);
             };
             raf = requestAnimationFrame(draw);
@@ -523,6 +650,7 @@ export default function Visit(props: Props) {
         return () => {
             stopped = true;
             events.abort();
+            stopFilm();
             cancelAnimationFrame(raf);
             clearTimeout(cutTimer.current);
             if (held.current) leavePicture();
@@ -557,7 +685,7 @@ export default function Visit(props: Props) {
     }
     function actionLocked() {
         const r = runtime.current;
-        return Boolean(r && free && (r.reach?.busy || r.easel.busy || r.lift.controlsPassenger));
+        return Boolean(r && (r.drone.active || (free && (r.reach?.busy || r.easel.busy || r.lift.controlsPassenger))));
     }
     function exitVisit() {
         if (!actionLocked()) props.onExit();
@@ -590,35 +718,89 @@ export default function Visit(props: Props) {
         const r = runtime.current;
         if (r) setReport(JSON.stringify(r.diag.report(r.scene), null, 2));
     }
+    function stopFilm() {
+        gaze.current.target = '';
+        gaze.current.active = '';
+        gaze.current.tap = null;
+        films.current?.close();
+    }
+    function playOnWall(id: string, point?: Vector3) {
+        const r = runtime.current;
+        const surface = r?.world.filmSurfaces.get(id);
+        const url = artworkById.get(id)?.video;
+        if (!r || !surface || !url || !films.current?.allowed) return;
+        const tap = point?.clone().project(r.camera);
+        gaze.current.tap = tap && Math.hypot(tap.x, tap.y) > 0.01 ? tap : null;
+        gaze.current.active = id;
+        gaze.current.lastSeen = performance.now();
+        setHint(null);
+        setWorldHint('');
+        setNearSeat(null);
+        films.current.open(url, surface);
+    }
     function setVideoPermission(allowed: boolean, audioAllowed: boolean) {
+        if (!allowed) stopFilm();
         films.current?.setPermission(allowed, audioAllowed, true);
     }
-    function openPicture(id: string) {
+    function openPicture(id: string, fromScene = false) {
         const selected = pictureFor(id);
         const r = runtime.current;
         if (!selected || !r || !pictureView.current || held.current) return;
+        if (selected.video && !fromScene) {
+            // The map and chapter lists take the visitor to the physical hanging.
+            const mount = mounts.find(work => work.id === id);
+            if (mount) go(mount.room, { position: lanePoint(mount.angle, 1.65, 0.64), target: mount.position });
+            else if (id === portraitMount.id) go('entry', { ...portraitPose, target: portraitMount.position });
+            return;
+        }
+        stopFilm();
         if (state.current.drawer) setDrawer(null);
         clearTimeout(cutTimer.current);
         setCut(false);
         r.controls.reset();
         held.current = selected;
         setImageUnavailable(false);
-        gaze.current.dismissed = id;
         pictureView.current.open(selected, r.world.pictureTextures.get(id));
         setPicture(selected);
-        if (selected.video && films.current?.allowed) films.current.open(selected.video);
     }
     function leavePicture() {
         if (!held.current) return;
-        gaze.current.dismissed = held.current.id;
         held.current = null;
         pictureView.current?.close();
-        films.current?.close();
         setPicture(null);
         mount.current?.querySelector('canvas')?.focus({ preventScroll: true });
     }
     function inspect(id: string, hit?: SceneAction | null) {
         if (actionLocked()) return;
+        if (hit?.object.userData.film) {
+            playOnWall(id, hit.point);
+            return;
+        }
+        stopFilm();
+        if (id === 'drone-visor' || id === 'drone-remote') {
+            const r = runtime.current;
+            if (!r || !r.drone.parked || r.focus.current || r.focus.moving || r.lift.controlsPassenger) return;
+            const item = r.world.drone.items[id];
+            const target = item.getWorldPosition(new Vector3());
+            if (r.camera.position.distanceTo(target) > 3 || r.camera.position.x > target.x) return;
+            r.controls.reset();
+            pilotView.current = r.camera.clone();
+            setPlaying(false);
+            setHint(null);
+            setWorldHint('');
+            setNearSeat(null);
+            const visor = id === 'drone-visor';
+            const launch = () => {
+                const items = r.world.drone.items;
+                r.body?.startPiloting(items['drone-remote'], items['drone-visor'], r.drone.position);
+                setNearDrone(null);
+                r.drone.launch(visor, r.camera.position);
+            };
+            if (!r.reach || reducedMotion()) launch();
+            else r.reach.begin({ gesture: visor ? 'visor' : 'pilot', target, prop: item,
+                contact: () => { item.visible = false; }, finish: launch });
+            return;
+        }
         if (id === 'lift-call') { callLift(); return; }
         if (hit && (id.startsWith('visitor-') || id.startsWith('pet-'))) {
             const r = runtime.current;
@@ -669,7 +851,9 @@ export default function Visit(props: Props) {
         if (id === 'court') { openDrawer('court'); return; }
         const photo = visitArchivePhotos.findIndex((_, i) => id === 'archive-photo-' + i);
         if (photo < 0) {
-            openPicture(id);
+            // A pedestal can share the catalogue image of a hanging. Its
+            // reference photograph is still a detail, never a teleport.
+            openPicture(id, true);
             return;
         }
         setPhotoIndex(photo);
@@ -698,6 +882,7 @@ export default function Visit(props: Props) {
     function leaveStation() {
         const r = runtime.current;
         if (!r?.focus.current || actionLocked()) return;
+        stopFilm();
         pendingPage.current = null;
         r.controls.reset(!free);
         r.focus.leave(reducedMotion());
@@ -712,6 +897,7 @@ export default function Visit(props: Props) {
         const { x, y, z } = r.camera.position;
         const floor = liftAt(x, y, z);
         if (!floor) return;
+        stopFilm();
         clearTimeout(cutTimer.current);
         setCut(false);
         setPlaying(false);
@@ -728,6 +914,7 @@ export default function Visit(props: Props) {
         if (!r || actionLocked()) return;
         const stopIndex = stops.findIndex((s) => s.id === (place === 'archive' ? 'gallery' : place));
         if (stopIndex < 0) return;
+        stopFilm();
         r.lift.cancel();
         r.focus.clear();
         setStation(null);
@@ -746,6 +933,7 @@ export default function Visit(props: Props) {
             setRoom(roomAt(r.camera.position.x, r.camera.position.z, r.camera.position.y));
             setByLift(liftAt(r.camera.position.x, r.camera.position.y, r.camera.position.z));
             setNearSeat(null);
+            setNearDrone(null);
             setHint(null);
             setWorldHint('');
             setCut(false);
@@ -786,6 +974,7 @@ export default function Visit(props: Props) {
         let enabled = false;
         try {
             audioEngine.current ??= new MuseumAudio(audio.current);
+            audioEngine.current.setArtworkPlaying(Boolean(films.current?.playing));
             enabled = await audioEngine.current.enable();
         } catch {
             /* The visual visit is still available. */
@@ -841,24 +1030,22 @@ export default function Visit(props: Props) {
                 </section>
             )}
             {ready && !error && picture && <section className="visit__picture-tools" aria-label="Detalle de la obra">
-                <div className="visit__picture-caption">
-                    <h2>{picture.title}</h2>
-                    <span role="status">{filmState === 'error' ? 'El video no pudo cargarse.' : filmState === 'loading' ? 'Cargando video…' :
-                        filmState === 'blocked' ? 'Pulsa reproducir para iniciar el video.' : imageUnavailable ? 'No se pudo cargar la imagen.' : ''}</span>
-                </div>
-                {filmState !== 'playing' && <div className="visit__zoom" role="group" aria-label="Zoom del cuadro">
+                {imageUnavailable && <span role="status">No se pudo cargar la imagen.</span>}
+                <div className="visit__zoom" role="group" aria-label="Zoom del cuadro">
                     <button aria-label="Alejar" disabled={zoom <= 1} onClick={() => pictureView.current?.setZoom(zoom / 1.5)}>−</button>
                     <output>{Math.round(zoom * 100)} %</output>
                     <button aria-label="Acercar" disabled={zoom >= 6} onClick={() => pictureView.current?.setZoom(zoom * 1.5)}>+</button>
-                </div>}
-                {picture.video && videoAllowed && ['blocked', 'error', 'ended'].includes(filmState) &&
-                    <button onClick={() => films.current?.open(picture.video!)}>Reproducir video</button>}
+                </div>
                 <button ref={backToVisit} onClick={leavePicture}>Volver al recorrido</button>
             </section>}
             {ready && !error && !soundChoice && !choosingVisitor && rooms.some(chapter => chapter.id === room) && (
                 <span className="visit__chapter-arrival" key={room} role="status">{here.title}</span>
             )}
-            {ready && !error && !picture && !soundChoice && !choosingVisitor && (
+            {ready && !error && flightInfo && runtime.current && (
+                <FlightPanel flight={runtime.current.drone} info={flightInfo} muted={muted}
+                    onSound={() => muted && !soundStarting ? void enableSound() : silence()} />
+            )}
+            {ready && !error && !picture && !soundChoice && !choosingVisitor && !flightInfo && (
                 <>
                     <header className="visit__top">
                         <div className="visit__location">
@@ -868,6 +1055,10 @@ export default function Visit(props: Props) {
                                     {room === 'outside' ? 'Exterior' : room === 'archive' ? 'Planta alta' : 'Planta baja'}
                                 </span>
                                 <strong>{here.title}</strong>
+                                {room === 'outside' && !nearDrone && !station && !interacting && !pointerLocked &&
+                                    <button className="visit__flight-link" onClick={() => go('outside', gardenViews.drone)}>
+                                        Estación del dron <span aria-hidden="true">↗</span>
+                                    </button>}
                             </div>
                         </div>
                         <nav aria-label="Controles de visita">
@@ -909,7 +1100,7 @@ export default function Visit(props: Props) {
                                     W A S D <b>Caminar</b> · {pointerLocked ? 'Esc para soltar el ratón' : 'Clic para fijar el ratón'}
                                 </span>}
                             </div>}
-                            {tutorial !== 'done' && <VisitTutorial step={tutorial} pressed={practiceKeys} locked={pointerLocked} touch={touch} />}
+                            {tutorial !== 'done' && !nearDrone && <VisitTutorial step={tutorial} pressed={practiceKeys} locked={pointerLocked} touch={touch} />}
                         </>
                     )}
                     {byLift && !liftStatus && !station && !pointerLocked && (
@@ -926,6 +1117,14 @@ export default function Visit(props: Props) {
                         onBio={() => { setPhotoIndex(easelIndex); openDrawer('artist'); }} onLeave={leaveStation} />}
                     {station === 'seat' && !pointerLocked && <button className="visit__stand" onClick={leaveStation}>Levantarse de la banca</button>}
                     {nearSeat && !station && !liftStatus && !pointerLocked && <button className="visit__sit" onClick={() => inspect(nearSeat)}>Sentarse en la banca</button>}
+                    {nearDrone && !station && !interacting && !hint && (
+                        <div className="visit__flight-stand">
+                            {nearDrone === 'returning' ? <span>El dron está regresando a la base</span> : pointerLocked ?
+                                <span>V · Ponerse el visor &nbsp; E · Tomar el control</span> :
+                                <><button onClick={() => inspect('drone-visor')}>Ponerse el visor</button>
+                                <button onClick={() => inspect('drone-remote')}>Tomar el control</button></>}
+                        </div>
+                    )}
                     {hint && !liftStatus && station !== 'easel' && !pointerLocked && !interacting && (
                         <button className="visit__inspect" onClick={() => inspect(hint)}>
                             {actionTitle(hint)}
@@ -1077,8 +1276,10 @@ export default function Visit(props: Props) {
                         <h2>Dentro del museo</h2>
                         <p>Haz clic dentro de la vista para fijar el ratón y pulsa Esc para soltarlo. Camina con W, A, S y D. Mantén Mayús para correr. En una pantalla táctil, usa el círculo para moverte y arrastra para mirar.</p>
                         <p>Acércate a un objeto, apúntalo con el punto central y haz clic o pulsa E. Así puedes pasar los lienzos del caballete, llamar al ascensor, leer la biografía o acariciar a los animales del jardín.</p>
-                        <p>Selecciona un cuadro para acercarte a su textura. Usa la rueda, dos dedos o los botones de zoom y arrastra para recorrer la imagen. Si activaste el video, basta con mirar una obra animada durante un segundo.</p>
+                        <p>Selecciona un cuadro para acercarte a su textura. Usa la rueda, dos dedos o los botones de zoom y arrastra para recorrer la imagen. Si activaste el video, mira un cuadro animado durante un segundo. Se moverá dentro de su marco hasta que apartes la mirada.</p>
                         <p>El plano te lleva a cada capítulo del pasillo. Acércate a una banca para sentarte y pulsa E para levantarte.</p>
+                        <p>Junto a la fuente, toma el control del dron o ponte el visor. Vuela con WASD, sube con E y baja con Q. Arrastra para mirar, cambia de cámara con V y pulsa R para aterrizar. Esc te devuelve al puesto.</p>
+                        <button onClick={() => go('outside', gardenViews.drone)}>Ir a la estación del dron</button>
                         <button onClick={() => openDrawer('diagnostics')}>Diagnóstico gráfico</button>
                     </>
                 )}

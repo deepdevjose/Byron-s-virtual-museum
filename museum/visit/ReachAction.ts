@@ -65,8 +65,16 @@ export class ReachAction {
             this.camera.quaternion.slerpQuaternions(this.fromLook, this.aim.quaternion, t);
             if (t < 1) return;
             this.started = true;
+            this.elapsed = 0;
             if (!this.body.play(action.gesture, action.target, action.contact, action.prop)) action.contact?.();
             return;
+        }
+        if (action.gesture === 'visor') {
+            const lift = MathUtils.smootherstep(this.elapsed, 0.38, 1.12);
+            const rise = Math.atan2(this.approach.y - action.target.y,
+                Math.hypot(this.approach.x - action.target.x, this.approach.z - action.target.z));
+            this.camera.quaternion.copy(this.aim.quaternion);
+            this.camera.rotateX(rise * lift);
         }
         if (this.body.busy || action.objectBusy?.()) return;
         if (action.gesture === 'pet') {

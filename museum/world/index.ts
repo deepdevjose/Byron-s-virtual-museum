@@ -35,6 +35,7 @@ import { buildSculptureGarden, flowerSpray, loadPisal } from './sculptureGarden'
 import { buildExterior } from './exterior';
 import { buildEntranceDoors } from './entranceDoors';
 import { buildAudioSpeakers } from './audioSpeakers';
+import { buildDroneStation, loadFlightModels, type DroneStation } from './droneStation';
 import { createWildlife } from './wildlife';
 import { createGardenAnimals, type AnimalSound } from './gardenAnimals';
 import { createVisitorObjects } from './visitorObjects';
@@ -46,6 +47,7 @@ import { buildArtistEasel } from './artistEasel';
 import { addSeatTargets } from './seats';
 import { buildLift, type LiftModel } from './lift';
 import { buildGroundFloor } from './groundFloor';
+import { frameRim, paintingFinish, type CanvasFilm, type ExhibitBeam } from './painting';
 import { galleryFinishes, roomText } from './galleryFinishes';
 import { buildByronSignature } from './byronSignature';
 import { observationMounts } from './observations';
@@ -118,7 +120,7 @@ function lettering(
     );
 }
 
-function addArchitectureLabels(root: Group, targets: Mesh[]) {
+function addArchitectureLabels(root: Group, targets: Mesh[], lights: ReturnType<typeof buildGroundFloor>['chapterLights']) {
     // The court signs follow the plaster, even across the broader corners.
     function courtSign(mesh: Mesh<PlaneGeometry>, angle: number) {
         const pos = mesh.geometry.getAttribute('position');
@@ -153,14 +155,17 @@ function addArchitectureLabels(root: Group, targets: Mesh[]) {
             24,
         );
         courtSign(plate, panelAngle);
+        lights.bindCourt(plate.material);
         register(plate, 'room-' + id);
         const text = new Mesh(new PlaneGeometry(2.95 / metresPerPlanUnit, 1.405), roomText(id, title, number));
+        lights.bind(id, text.material, 'picture');
         onBay(text, room.bays[0], room.bays[1]);
         register(text, 'room-' + id, 'chapter-' + id);
     }
 }
 
-function hangWork(mount: PictureMount, texture: Texture<HTMLImageElement>, envMap: Texture | null) {
+function hangWork(mount: PictureMount & { room?: HallId }, texture: Texture<HTMLImageElement>, envMap: Texture | null,
+    beam: ExhibitBeam | undefined, night: { value: number }) {
     const { width, height } = pictureSize(mount, texture.image.width, texture.image.height);
     const group = new Group();
     group.name = mount.id;
@@ -176,16 +181,9 @@ function hangWork(mount: PictureMount, texture: Texture<HTMLImageElement>, envMa
         new BoxGeometry(width + mat + border, height + mat + border, 0.072),
         new MeshStandardMaterial({ color: '#2d2925', roughness: 0.5 }),
     );
-    const rim = new Mesh(
-        new BoxGeometry(width + mat + border * 0.59, height + mat + border * 0.59, 0.02),
-        new MeshStandardMaterial({
-            color: portrait ? '#d8d9d7' : '#ba955e',
-            metalness: 0.6,
-            roughness: 0.37,
-            envMap,
-        }),
-    );
-    rim.position.z = 0.042;
+    const finish = paintingFinish(mount, beam, texture, envMap, width, height, night);
+    const rim = new Mesh(frameRim(width + mat, height + mat, border), finish.rim);
+    rim.position.z = 0.034;
     group.add(backing, rim);
     if (portrait) {
         const paper = new Mesh(
@@ -195,22 +193,21 @@ function hangWork(mount: PictureMount, texture: Texture<HTMLImageElement>, envMa
         paper.position.z = 0.053;
         group.add(paper);
     }
-    const canvas = new Mesh(
-        new PlaneGeometry(width, height),
-        new MeshBasicMaterial({ map: texture, toneMapped: false }),
-    );
+    const canvas = new Mesh(new PlaneGeometry(width, height), finish.canvas);
     canvas.position.z = 0.055;
     group.add(canvas);
-    return { group, canvas, frame: backing.geometry.parameters };
+    return { group, canvas, frame: backing.geometry.parameters, film: finish.film };
 }
 
 export type MuseumWorld = {
+    drone: DroneStation;
     lift: LiftModel;
     easel: ReturnType<typeof buildArtistEasel>;
-    updateView: (x: number, z: number, eyeY: number, elapsed?: number, musicPulse?: number) => void;
+    updateView: (x: number, z: number, eyeY: number, elapsed?: number, musicPulse?: number, aerial?: { x: number; z: number }) => void;
     setTimeMode: (mode: TimeMode) => void;
     targets: Object3D[];
     pictureTextures: ReadonlyMap<string, Texture<HTMLImageElement>>;
+    filmSurfaces: ReadonlyMap<string, CanvasFilm>;
     surfaceAt: typeof floorAt;
     readonly doorOpening: number;
     readonly nightAmount: number;
@@ -327,11 +324,19 @@ export async function buildWorld(
             remember(material.map!);
             return count(material);
         }),
+        buildAudioSpeakers().then((speakers) => {
+            root.add(speakers);
+            return count(speakers);
+        }),
+        loadFlightModels().then((models) => {
+            root.add(...models);
+            return count(models);
+        }),
     ] as const;
     try {
         const result = await Promise.allSettled(jobs);
         for (const item of result) if (item.status === 'rejected') throw item.reason;
-        const [model, atlas, atriumProbe, galleryProbe, stone, floor, signature, pisal, blossom] =
+        const [model, atlas, atriumProbe, galleryProbe, stone, floor, signature, pisal, blossom, , flightModels] =
             await Promise.all(jobs);
         atlas.colorSpace = LinearSRGBColorSpace;
         atlas.channel = 1;
@@ -344,6 +349,8 @@ export async function buildWorld(
         }
         const baked = new Set<MeshStandardMaterial>();
         const electricLight = { value: 0 };
+        const sky = createDaylight(scene);
+        daylight = sky;
         model.traverse((obj) => {
             if (!(obj instanceof Mesh) || !(obj.material instanceof MeshStandardMaterial)) return;
             const mat = obj.material;
@@ -373,8 +380,9 @@ export async function buildWorld(
                     }
                     shader.uniforms.grainStrength = { value: isFloor ? 0.52 : 0.22 };
                     shader.uniforms.electricLight = electricLight;
+                    shader.uniforms.skyReturn = { value: sky.skylight };
                     shader.fragmentShader =
-                        'uniform float grainStrength; uniform float electricLight;\n' +
+                        'uniform float grainStrength; uniform float electricLight; uniform vec3 skyReturn;\n' +
                         shader.fragmentShader.replace(
                             '#include <map_fragment>',
                             'diffuseColor.rgb *= mix(vec3(0.88), texture2D(map, vMapUv).rgb, grainStrength);',
@@ -389,9 +397,13 @@ export async function buildWorld(
                         // remains visible when direct light fades, even in light mode.
                         vec2 ground = vMapUv * ${(2.4 / metresPerPlanUnit).toFixed(2)};
                         float underRim = smoothstep(planter.z - .06, planter.z + .36, distance(ground, planter.xy));
-                        float sky = 1.0 - smoothstep(3.0, 13.5, length(ground));
-                        vec3 skylight = mix(vec3(0.96, .985, 1.0), vec3(.58, .73, 1.0), electricLight);
-                        irradiance = skylight * (1.12 + .42 * sky) * (1.0 - electricLight * .47);
+                        // Broad diffuse light under the oculus, warmer reflected stone
+                        // towards the perimeter. The shadow map carries the direct sun.
+                        float aperture = 1.0 / (1.0 + .027 * dot(ground, ground));
+                        float perimeter = smoothstep(8.0, 14.0, length(ground));
+                        vec3 stoneBounce = vec3(.58, .50, .40) * (1.0 - .34 * electricLight);
+                        irradiance = stoneBounce + skyReturn * (.48 + .68 * aperture);
+                        irradiance += vec3(1., .68, .39) * perimeter * (.08 + .38 * electricLight);
                         irradiance *= mix(.41, 1.0, underRim);
                         #ifdef USE_SHADOWMAP
                             reflectedLight.directDiffuse *= .91;
@@ -426,9 +438,16 @@ export async function buildWorld(
         root.add(buildExterior(signature), entrance.group, buildPerimeter(stone));
         await new Promise<void>((resolve) => setTimeout(resolve, 0));
         const shade = contactShade();
+        const drone = buildDroneStation(flightModels, stone, shade, targets);
+        root.add(drone.group);
         const { group: interior, beams, chapterLights } = buildGroundFloor(model, shade);
-        root.add(dressOlive(model));
-        root.add(interior, sculptureStudies(hdrTargets ? galleryProbe : null, targets));
+        const courtDetails = new Group();
+        courtDetails.add(dressOlive(model), sculptureStudies(hdrTargets ? galleryProbe : null, targets));
+        model.traverseVisible((object) => {
+            if (object instanceof Mesh && ['Soffitto', 'Ferro', 'Intonaco', 'Terra'].includes(object.material.name))
+                chapterLights.bindCourt(object.material);
+        });
+        root.add(interior, courtDetails);
         for (const stand of sculptureStands) {
             const card = lettering(
                 [{ text: 'Estudio a partir de una fotografía', font: '57px Georgia, serif', y: 92, color: '#ead2ab' }],
@@ -442,13 +461,14 @@ export async function buildWorld(
             card.translateZ(0.53 / metresPerPlanUnit);
             card.userData.artworkId = stand.id;
             targets.push(card);
-            root.add(card);
+            courtDetails.add(card);
         }
-        artistRooms = buildArtistRooms(stone, floor, targets);
+        artistRooms = buildArtistRooms(stone, floor, targets, sky.skylight, electricLight);
         const easel = buildArtistEasel(targets, signature);
         artistEasel = easel;
         const lift = buildLift(stone, hdrTargets ? galleryProbe : null, targets);
-        root.add(artistRooms.group, lift.group, easel.group);
+        courtDetails.add(easel.group);
+        root.add(artistRooms.group, lift.group);
         addSeatTargets(root, targets);
         await new Promise<void>((resolve) => setTimeout(resolve, 0));
         root.add(buildSculptureGarden(stone, blossom).add(pisal));
@@ -463,6 +483,32 @@ export async function buildWorld(
         const retryAfter = new Map<string, number>();
         const records = new Map(catalogue.map((item) => [item.id, item]));
         const pictureTextures = new Map<string, Texture<HTMLImageElement>>();
+        const filmSurfaces = new Map<string, CanvasFilm>();
+        // Decode neighbouring works off the render path. Space out GPU uploads
+        // so facing a new wall cannot trigger a whole row of mipmap builds.
+        let nextUpload = Promise.resolve();
+        function uploadWhenIdle(texture: Texture) {
+            const upload = nextUpload.then(() => new Promise<void>(resolve => {
+                if (disposed) return resolve();
+                const send = () => {
+                    try {
+                        if (!disposed) renderer.initTexture(texture);
+                    } catch {
+                        // Pre-upload is optional. The next visible draw can
+                        // initialise this texture without blocking the queue.
+                    }
+                    resolve();
+                };
+                setTimeout(() => {
+                    if (disposed) return resolve();
+                    if (typeof window.requestIdleCallback === 'function')
+                        window.requestIdleCallback(send, { timeout: 300 });
+                    else send();
+                }, 45);
+            }));
+            nextUpload = upload;
+            return upload;
+        }
         async function loadMount(mount: (typeof hangings)[number]) {
             pending.add(mount.id);
             loading++;
@@ -482,12 +528,27 @@ export async function buildWorld(
                 remember(texture);
                 texture.colorSpace = SRGBColorSpace;
                 texture.anisotropy = Math.min(4, anisotropy);
-                const work = hangWork(mount, texture, hdrTargets ? galleryProbe : null);
-                beams.get(mount.position)?.setZ(work.frame.width / 2).setW(work.frame.height / 2);
-                if (mount.room) chapterLights.bind(mount.room, work.canvas.material, 'picture');
+                if (!entranceIds.has(mount.id)) {
+                    await texture.image.decode?.().catch(() => {});
+                    await uploadWhenIdle(texture);
+                    if (disposed) return;
+                }
+                const beam = beams.get(mount.position);
+                const work = hangWork(mount, texture, hdrTargets ? galleryProbe : null, beam, electricLight);
+                beam?.frame.setZ(work.frame.width / 2).setW(work.frame.height / 2);
+                if (mount.room) {
+                    for (const part of work.group.children) {
+                        if (part instanceof Mesh) chapterLights.bind(mount.room, part.material, 'picture');
+                    }
+                } else chapterLights.bindCourtObject(work.group);
                 interior.add(work.group);
                 reflection.invalidate();
                 work.canvas.userData.artworkId = mount.id;
+                if (records.get(mount.id)?.video) {
+                    work.canvas.userData.film = true;
+                    filmSurfaces.set(mount.id, work.film);
+                    if (mount.room) chapterLights.registerFilm(mount.room, work.film.blend);
+                }
                 targets.push(work.canvas);
                 pictureTextures.set(mount.id, texture);
             } catch {
@@ -505,8 +566,6 @@ export async function buildWorld(
         })];
         const entranceIds = new Set(entryWorks.map(work => work.id));
         await Promise.all([easel.prepare(), ...entryWorks.map(loadMount)]);
-        const sky = createDaylight(scene);
-        daylight = sky;
         const inscription = courtInscription();
         const wildlife = createWildlife();
         const objects = createVisitorObjects(targets, shade);
@@ -526,7 +585,10 @@ export async function buildWorld(
         }, onAnimalSound);
         gardenAnimals = animals;
         targets.push(...animals.targets);
-        root.add(museumLights(), inscription.mesh, buildAudioSpeakers(), wildlife.group, animals.group, objects.group);
+        const courtLights = museumLights();
+        courtDetails.add(courtLights.group, inscription.mesh, buildByronSignature(signature, targets, hdrTargets ? atriumProbe : null));
+        chapterLights.bindCourtObject(courtDetails);
+        root.add(wildlife.group, animals.group, objects.group);
         const accentLights: Light[] = [];
         const emitters = new Set<MeshStandardMaterial>();
         root.traverse((object) => {
@@ -538,13 +600,21 @@ export async function buildWorld(
             }
         });
         let previousNight = -1;
+        let previousCourt = -1;
         let wildlifeTime = 0;
         function updateLighting(elapsed: number) {
             sky.update(elapsed);
             const night = sky.nightAmount;
             wildlifeTime += Math.min(elapsed, 0.12);
             wildlife.update(wildlifeTime, night);
-            if (Math.abs(night - previousNight) < 0.001) return;
+            const nightChanged = Math.abs(night - previousNight) >= 0.001;
+            // Room transitions also run in fixed day and night modes.
+            if (nightChanged || Math.abs(chapterLights.courtLevel - previousCourt) >= 0.001) {
+                previousCourt = chapterLights.courtLevel;
+                courtLights.update(night, previousCourt);
+                reflection.invalidate();
+            }
+            if (!nightChanged) return;
             previousNight = night;
             electricLight.value = night * 0.82;
             inscription.update(night);
@@ -564,29 +634,34 @@ export async function buildWorld(
                 material.lightMapIntensity = 4.9 * (1 - night * (gallery ? 0.17 : 0.55));
                 material.envMapIntensity = 0.85 * (1 - night * (gallery ? 0.27 : 0.84));
             }
-            reflection.invalidate();
         }
         function setTimeMode(mode: TimeMode) {
             sky.setMode(mode);
             previousNight = -1;
             updateLighting(0);
         }
-        function updateView(x: number, z: number, eyeY: number, elapsed = 0, musicPulse = 0) {
-            chapterLights.update(roomAt(x, z, eyeY), elapsed, musicPulse);
+        function updateView(x: number, z: number, eyeY: number, elapsed = 0, musicPulse = 0, aerial?: { x: number; z: number }) {
+            const place = roomAt(x, z, eyeY);
+            const inGallery = place in galleryFinishes;
+            chapterLights.update(place, elapsed, musicPulse);
+            // The continuous rear screen completely masks the polished court
+            // from this part of the gallery, including during a 180-degree turn.
+            reflection.setVisible(!inGallery || z >= courtZ * metresPerPlanUnit || Boolean(aerial));
             entrance.update(x, z, eyeY, elapsed);
-            sky.focusShadows(x, z);
+            // Only the shadow map follows the aircraft. The visitor stays at the stand.
+            sky.focusShadows(aerial?.x ?? x, aerial?.z ?? z);
             updateLighting(elapsed);
             animals.update(elapsed, x, z, eyeY);
             artistRooms?.update(x, z, eyeY);
             easel.update(elapsed);
 
-            if (loading >= 3 || pending.size === hangings.length || eyeY > 5) return;
+            if (loading >= 2 || pending.size === hangings.length || eyeY > 5) return;
             let nearest: (typeof hangings)[number] | undefined;
             let distance = Infinity;
             const now = performance.now();
             // In the corridor, a long sightline can reveal spotlit paintings
             // around the next bend. Keep the smaller budget in the plaza and court.
-            const range = roomAt(x, z, eyeY) in galleryFinishes ? 19.5 : 13.5;
+            const range = inGallery ? 19.5 : 13.5;
             for (const mount of hangings) {
                 if (pending.has(mount.id) || (retryAfter.get(mount.id) ?? 0) > now) continue;
                 const dx = x / metresPerPlanUnit - mount.position[0];
@@ -599,8 +674,7 @@ export async function buildWorld(
             }
             if (nearest) void loadMount(nearest);
         }
-        root.add(buildByronSignature(signature, targets, hdrTargets ? atriumProbe : null));
-        addArchitectureLabels(root, targets);
+        addArchitectureLabels(root, targets, chapterLights);
         function setQuality(quality: FloorQuality) {
             sky.setShadows(
                 Math.min(quality === 'high' ? 2048 : 1024, renderer.capabilities.maxTextureSize),
@@ -620,6 +694,7 @@ export async function buildWorld(
                 : null;
         return {
             targets,
+            drone,
             lift,
             easel,
             updateView,
@@ -627,6 +702,7 @@ export async function buildWorld(
             setQuality,
             surfaceAt,
             pictureTextures,
+            filmSurfaces,
             dispose,
             pet: animals.pet,
             get doorOpening() {

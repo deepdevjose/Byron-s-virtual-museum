@@ -4,6 +4,8 @@ import { portraitMount, rooms, type HallId } from '../world/groundPlan';
 import { galleryTexts } from '../world/galleryFinishes';
 
 export function actionTitle(id: string) {
+    if (id === 'drone-visor') return 'Ponerse el visor y volar';
+    if (id === 'drone-remote') return 'Tomar el control del dron';
     if (id === 'easel') return 'Hojear las fotografías de Byron';
     if (id === 'court') return 'Descubrir el patio del olivo';
     if (id === portraitMount.id) return 'Ver retrato de Byron Gálvez';

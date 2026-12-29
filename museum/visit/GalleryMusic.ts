@@ -100,7 +100,7 @@ export class GalleryMusic {
             this.fade(0, 2);
             this.pauseTimer = setTimeout(() => this.media.pause(), 2000);
         } else {
-            if (this.active) void this.media.play().catch(() => {});
+            if (this.active && this.media.paused) void this.media.play().catch(() => {});
             this.fade(1, 0.85);
         }
     }

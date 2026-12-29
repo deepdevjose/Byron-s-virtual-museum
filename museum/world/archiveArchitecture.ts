@@ -8,6 +8,7 @@ import {
     MeshStandardMaterial,
     PlaneGeometry,
     type BufferGeometry,
+    type Color,
     type Material,
     type Texture,
 } from 'three';
@@ -32,6 +33,8 @@ export function addArchiveArchitecture(
     floor: Texture,
     targets: Mesh[],
     photos: number[],
+    railZ: number,
+    skylight: Color,
 ) {
     const width = (room.right - room.left) * scale;
     const depth = (room.front - room.back) * scale;
@@ -45,8 +48,8 @@ export function addArchiveArchitecture(
         bumpScale: 0.008,
         emissive: '#8c7d69',
     });
-    limestone.userData.dayGlow = 0.12;
-    limestone.userData.nightGlow = 0.46;
+    limestone.userData.dayGlow = 0.04;
+    limestone.userData.nightGlow = 0.16;
     const paving = new MeshStandardMaterial({
         color: finish.stone,
         map: floor,
@@ -56,8 +59,8 @@ export function addArchiveArchitecture(
         emissive: finish.stone,
         emissiveMap: floor,
     });
-    paving.userData.dayGlow = 0.2;
-    paving.userData.nightGlow = 0.42;
+    paving.userData.dayGlow = 0.04;
+    paving.userData.nightGlow = 0.12;
     const dado = new MeshStandardMaterial({
         color: finish.dado,
         roughness: 0.81,
@@ -160,6 +163,38 @@ export function addArchiveArchitecture(
     const { sill, head, bays } = archiveWindow;
     const westStart = (archiveWindow.westStartZ - room.back) * scale;
     const southEnd = (archiveWindow.southEndX - room.left) * scale;
+    // The corner window has two perpendicular openings. Work in the same
+    // local metres as the glazing, including the solid ends of both walls.
+    for (const surface of [limestone, paving, soffit, plaster]) {
+        surface.customProgramCacheKey = () => 'archive-window';
+        surface.onBeforeCompile = shader => {
+            shader.uniforms.archiveSky = { value: skylight };
+            shader.vertexShader = 'varying vec3 archivePoint;\n' + shader.vertexShader.replace(
+                '#include <begin_vertex>', '#include <begin_vertex>\n archivePoint = position;',
+            );
+            shader.fragmentShader = 'varying vec3 archivePoint; uniform vec3 archiveSky;\n' +
+                shader.fragmentShader.replace('#include <lights_fragment_end>', `
+                    vec3 p = archivePoint;
+                    float south = ${depth.toFixed(3)} - p.z;
+                    vec2 westRay = vec2(p.x, min(0., p.z - ${westStart.toFixed(3)}));
+                    vec2 southRay = vec2(south, max(0., p.x - ${southEnd.toFixed(3)}));
+                    float skyView = 1.0 / (1.0 + .16 * dot(westRay, westRay))
+                                  + 1.0 / (1.0 + .16 * dot(southRay, southRay));
+                    float margin = min(min(p.x, ${width.toFixed(3)} - p.x), min(south, p.z));
+                    float contact = mix(.65, 1., smoothstep(.16, .65, margin));
+                    float cove = exp(-1.2 * max(0., south)) * smoothstep(${southEnd.toFixed(3)}, ${(southEnd + 0.6).toFixed(3)}, p.x);
+                    irradiance = vec3(1.07, .95, .81) + archiveSky * (.23 + 1.02 * skyView);
+                    irradiance += vec3(1., .72, .48) * cove * (.35 + 1.8 * smoothstep(.0, 4.8, p.y));
+                    irradiance *= mix(1., contact, abs((geometryNormal * mat3(viewMatrix)).y));
+                    #ifndef USE_SHADOWMAP
+                        // Without a shadow map, the roof must still screen the sun.
+                        reflectedLight.directDiffuse = vec3(0.);
+                        reflectedLight.directSpecular = vec3(0.);
+                    #endif
+                    #include <lights_fragment_end>
+                `);
+        };
+    }
     box(limestone, 0, height / 2, (westStart - edge) / 2, 2 * edge, height, westStart + edge);
     box(limestone, (width + edge + southEnd) / 2, height / 2, depth, width + edge - southEnd, height, 2 * edge);
 
@@ -210,7 +245,6 @@ export function addArchiveArchitecture(
     windowRun(true, westStart, depth);
     windowRun(false, 0, southEnd);
 
-    const railZ = 2.65;
     box(bronze, width / 2, height - 0.085, railZ, width - 0.9, 0.095, 0.065);
     for (const x of photos) {
         const tilt = Math.atan2(railZ - 0.3, height - 0.35 - 1.78);
@@ -252,5 +286,4 @@ export function addArchiveArchitecture(
     lettering.position.set(southEnd + solidWidth * 0.37, 1.93, depth - edge - 0.005);
     lettering.rotation.y = Math.PI;
     group.add(lettering);
-    return bronze;
 }

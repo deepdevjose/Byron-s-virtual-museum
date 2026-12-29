@@ -10,6 +10,7 @@ import {
     mosaicDepth,
     mosaicNearZ,
     mosaicWidth,
+    flightStand,
     poolDepth,
     poolWidth,
     poolZ,
@@ -65,7 +66,7 @@ type Props = {
     camera?: PerspectiveCamera;
     room: Place;
     onGo: (place: Place, view?: Pose) => void;
-    onGardenView: (view: 'pisal' | 'fountain') => void;
+    onGardenView: (view: 'pisal' | 'fountain' | 'drone') => void;
     onLift: (floor: LiftFloor) => void;
     onEasel: () => void;
     onPortrait: () => void;
@@ -253,6 +254,12 @@ export function FloorPlan({ camera, room, onGo, onGardenView, onLift, onEasel, o
                             </>,
                             () => onGardenView('fountain'),
                         )}
+                        {view === 'site' && link('outside', 'la estación del dron', (
+                            <g className="visit__room-pin" transform={`translate(${flightStand.x} ${flightStand.z})`}>
+                                <circle r="1.6" />
+                                <text y=".5">D</text>
+                            </g>
+                        ), () => onGardenView('drone'))}
                         {gardens.map((g, i) => (
                             <polygon key={i} className="tree" points={g.map((p) => p[0] + ',' + p[2]).join(' ')} />
                         ))}
@@ -479,6 +486,7 @@ export function FloorPlan({ camera, room, onGo, onGardenView, onLift, onEasel, o
                     <button onClick={onPortrait}>Ir al retrato de Byron Gálvez</button>
                     <button onClick={() => onGardenView('pisal')}>Explanada de El Pisal</button>
                     <button onClick={() => onGardenView('fountain')}>Espejo de agua</button>
+                    <button onClick={() => onGardenView('drone')}>Estación del dron · D</button>
                     <button onClick={() => onLift('gallery')}>Ir al ascensor</button>
                 </div>
             </div>

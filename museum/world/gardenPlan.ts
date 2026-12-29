@@ -10,6 +10,9 @@ export const gardenExtension = mosaicFarZ - 35;
 export const poolZ = mosaicFarZ + 4.2;
 export const poolWidth = 13.6;
 export const poolDepth = 7.3;
+// On the paved strip between the east rim of the fountain and the benches.
+export const flightStand = { x: poolWidth / 2 + 1.47, z: poolZ - 0.62 };
+export const droneDock = { x: flightStand.x, z: flightStand.z + 0.93 };
 export const backArcadeZ = poolZ + 12.7;
 export const rearWalkStart = backArcadeZ - 1.75;
 export const walkEndZ = backArcadeZ + 1.72;

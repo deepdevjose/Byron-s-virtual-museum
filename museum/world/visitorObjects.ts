@@ -40,7 +40,6 @@ function stations(): Station[] {
         { kind: 'water', position: [nearSide, mosaicNearZ - 1.5], yaw: -side * 0.58 },
         { kind: 'tea', position: [farSide, farZ], yaw: side * 1.48 },
         { kind: 'water', position: [2.19, 6.27], yaw: -0.52 },
-        { kind: 'tea', position: [4.35, -6.72], yaw: -0.88 },
         { kind: 'book', position: [-2.66, -6.02], yaw: 0.40 },
     ];
 }

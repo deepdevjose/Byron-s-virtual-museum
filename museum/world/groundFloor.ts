@@ -29,6 +29,7 @@ import { canvasMap, timber } from './exteriorMaterials';
 import { architecturalWash } from './courtLighting';
 import { exhibitCeiling, exhibitFloor, exhibitWall, galleryFinishes } from './galleryFinishes';
 import { createChapterLights } from './chapterLights';
+import type { ExhibitBeam } from './painting';
 import { observationMounts } from './observations';
 import { planterFinishes, planterLeaves } from './interiorPlanter';
 import {
@@ -44,6 +45,7 @@ import {
     easelFeet,
     lanePoint,
     mounts,
+    portraitMount,
     screenArc,
     screenAtX,
     screenRadius,
@@ -240,20 +242,25 @@ export function buildGroundFloor(model: Object3D, shade: MeshBasicMaterial) {
     const courtFinish = architecturalWash(stone, 'court');
     // XY locates a beam on the floor plan. ZW stays zero until the real frame
     // dimensions are known. Feature bays share the same uniforms as their neighbours.
-    const beams = new Map<Point, Vector4>();
+    const beams = new Map<Point, ExhibitBeam>();
     function beamAt(position: Point) {
-        const beam = new Vector4(position[0] * metresPerPlanUnit, position[2] * metresPerPlanUnit, 0, 0);
+        const beam = {
+            frame: new Vector4(position[0] * metresPerPlanUnit, position[2] * metresPerPlanUnit, 0, 0),
+            source: new Vector3(),
+        };
         beams.set(position, beam);
         return beam;
     }
     const strip = new MeshStandardMaterial({ color: '#fff3e1', emissive: '#ffd19a', roughness: 0.62 });
     strip.userData.dayGlow = 0.35;
     strip.userData.nightGlow = 2.3;
-    const screenFinishes = rooms.map((room) => ({
-        end: room.end,
-        material: exhibitWall(wall, galleryFinishes[room.id], courtWall,
-            mounts.filter((m) => m.room === room.id).map((m) => beamAt(m.position)), 'inner'),
-    }));
+    const screenFinishes = rooms.map((room) => {
+        const targets = mounts.filter((m) => m.room === room.id).map((m) => beamAt(m.position));
+        return {
+            end: room.end, targets,
+            material: exhibitWall(wall, galleryFinishes[room.id], courtWall, targets, 'inner'),
+        };
+    });
     const chapterLights = createChapterLights();
     screenFinishes.forEach((part, i) => chapterLights.bind(rooms[i].id, part.material));
     function screen(start: number, end: number) {
@@ -358,6 +365,9 @@ export function buildGroundFloor(model: Object3D, shade: MeshBasicMaterial) {
             target[1] - from[1],
             (target[2] - from[2]) * metresPerPlanUnit,
         ).normalize();
+        // Measure from the luminous disc at the open end, not the pivot.
+        beams.get(target)?.source.set(from[0] * metresPerPlanUnit, from[1], from[2] * metresPerPlanUnit)
+            .addScaledVector(direction, 0.211);
         const rotation = new Quaternion().setFromUnitVectors(new Vector3(0, -1, 0), direction);
         const barrel = (material: Material, radius: number, depth: number, offset: number) => {
             add(material, new CylinderGeometry(radius, radius, depth, 16)
@@ -368,6 +378,11 @@ export function buildGroundFloor(model: Object3D, shade: MeshBasicMaterial) {
         barrel(bronze, 0.119, 0.34, 0.04);
         barrel(diffuser, 0.098, 0.012, 0.211);
     }
+    // A single cantilever above the signature lights the court portrait.
+    const portraitHead: Point = [0, fixtureHeight, signatureZ + 1.33];
+    furniture(bronze, [0, height - 0.085, signatureZ + 0.695], 0.092, 0.095, 1.29 * metresPerPlanUnit);
+    beamAt(portraitMount.position);
+    spotlight(portraitHead, portraitMount.position, lens);
     for (const room of rooms) {
         const finish = galleryFinishes[room.id];
         const aims = [room.pose.target, ...observationMounts.filter((m) => m.room === room.id).map((m) => m.position)];
@@ -375,7 +390,7 @@ export function buildGroundFloor(model: Object3D, shade: MeshBasicMaterial) {
         const displayWall = exhibitWall(wall, finish, displayTile, targets, 'outer');
         const featureWall = finish.feature && exhibitWall(wall, finish, displayTile, targets, 'feature');
         const soffitMaterial = exhibitCeiling(lid, finish, ceilingTile);
-        const displayFloor = exhibitFloor(floor, finish, floorTile, room.bayCount);
+        const displayFloor = exhibitFloor(floor, finish, floorTile, [...targets, ...screenFinishes[room.number - 1].targets]);
         const diffuser = new MeshStandardMaterial({ color: '#fff7ee', emissive: finish.key, roughness: 0.44 });
         diffuser.name = 'Luz de galería · ' + room.title;
         diffuser.userData.dayGlow = 1.8;
@@ -677,8 +692,21 @@ export function buildGroundFloor(model: Object3D, shade: MeshBasicMaterial) {
         }
         add(planted.leaves, planterLeaves(garden, soilY));
     }
+    for (const material of [
+        pavement.material, courtFinish, lens, strip, cladding, pedestal, lamp, sconceWall, recessWall,
+        vestibuleWood, fabric, planterStone, planted.soil, planted.leaves,
+    ]) chapterLights.bindCourt(material);
+    // Gallery finishes call the original atlas materials' shader hooks. Isolate
+    // the meshes used in the foyer and court so the two dimmers never stack.
+    const sharedBases = new Set<Material>([wall, floor, lid, stone]);
     for (const [material, geometries] of parts) {
         const mesh = new Mesh(mergeGeometries(geometries), material);
+        if (sharedBases.has(material)) {
+            mesh.material = material.clone();
+            mesh.material.onBeforeCompile = material.onBeforeCompile;
+            mesh.material.customProgramCacheKey = material.customProgramCacheKey;
+            chapterLights.bindCourt(mesh.material);
+        }
         mesh.castShadow = material === pedestal || material === wood ||
             ['Gesso', 'Pietra', 'CieloSala'].includes(material.name);
         if (material === pedestal || material === roof || material === coping) mesh.receiveShadow = true;

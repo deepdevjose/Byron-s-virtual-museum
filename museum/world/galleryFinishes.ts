@@ -1,6 +1,7 @@
-import { Color, MeshBasicMaterial, type MeshStandardMaterial, type Vector4 } from 'three';
+import { Color, MeshBasicMaterial, type MeshStandardMaterial } from 'three';
+import type { ExhibitBeam } from './painting';
 import { canvasMap } from './exteriorMaterials';
-import { artworkCenterHeight, fixtureHeight, galleryHeight, screenHeight, trackInset, type HallId } from './groundPlan';
+import { artworkCenterHeight, galleryHeight, rooms, screenHeight, type HallId } from './groundPlan';
 import { metresPerPlanUnit } from './scale';
 
 export const galleryTexts: Record<HallId, string> = {
@@ -78,6 +79,15 @@ export const galleryFinishes: Record<HallId, GalleryFinish> = {
     },
 };
 
+// All chapters share the same two GPU programs, regardless of the number
+// of spotlights revealed on the next turn. Only populated slots are visited.
+const wallCapacity = Math.max(...rooms.map(room => Math.max(room.bayCount, room.works.length)));
+const floorCapacity = Math.max(...rooms.map(room => room.bayCount + room.works.length));
+function slots<T>(items: T[], capacity: number) {
+    while (items.length < capacity) items.push(items[0]);
+    return { value: items };
+}
+
 // Use the room's actual targets, in metres. This also works on the short
 // facets of the screen, where a single picture spans several pieces of plaster.
 // No point or spot light is added to the renderer per painting.
@@ -85,15 +95,13 @@ export function exhibitWall(
     base: MeshStandardMaterial,
     finish: GalleryFinish,
     tile: number[],
-    targets: Vector4[],
+    targets: ExhibitBeam[],
     side: 'outer' | 'feature' | 'inner',
 ) {
     const inner = side === 'inner';
     const wall = base.clone();
     wall.color.set(inner ? '#dfd5c4' : finish.wall);
-    const drop = fixtureHeight - artworkCenterHeight;
-    const reach = Math.hypot(drop, trackInset);
-    wall.customProgramCacheKey = () => 'gallery-plaster-' + targets.length;
+    wall.customProgramCacheKey = () => 'gallery-plaster';
     wall.onBeforeCompile = (shader, renderer) => {
         base.onBeforeCompile(shader, renderer);
         shader.uniforms.galleryTile = { value: tile };
@@ -105,7 +113,9 @@ export function exhibitWall(
         shader.uniforms.galleryJoints = { value: inner ? [0, 0, 0] : finish.joints };
         shader.uniforms.galleryFeature = { value: new Color(finish.feature?.color ?? finish.wall) };
         shader.uniforms.hasGalleryFeature = { value: Number(side === 'feature') };
-        shader.uniforms.targets = { value: targets };
+        shader.uniforms.beamCount = { value: targets.length };
+        shader.uniforms.targets = slots(targets.map(t => t.frame), wallCapacity);
+        shader.uniforms.lampOrigins = slots(targets.map(t => t.source), wallCapacity);
         shader.uniforms.innerWall = { value: Number(inner) };
         shader.vertexShader =
             'varying vec2 wallPlan;\n' +
@@ -117,7 +127,9 @@ export function exhibitWall(
         shader.fragmentShader =
             `
             varying vec2 wallPlan;
-            uniform vec4 targets[${targets.length}];
+            uniform int beamCount;
+            uniform vec4 targets[${wallCapacity}];
+            uniform vec3 lampOrigins[${wallCapacity}];
             uniform vec4 galleryTile;
             uniform float galleryHeight, hasGalleryFeature, gallerySpread, innerWall;
             uniform vec3 galleryDado, galleryJoints, galleryFeature, galleryKey, galleryFill;
@@ -140,33 +152,40 @@ export function exhibitWall(
                 )
                 .replace(
                     '#include <lights_fragment_end>',
-                    `// A tilted cone widens on its way down the wall. The cosine
-            // of incidence and inverse-square falloff soften the lower edge.
-            float lateral2 = 1000.0;
-            vec2 frame = vec2(0.);
-            for (int i = 0; i < ${targets.length}; ++i) {
-                vec2 offset = wallPlan - targets[i].xy;
-                float d2 = dot(offset, offset);
-                if (d2 < lateral2) {
-                    lateral2 = d2;
-                    frame = targets[i].zw;
+                    `// Use the actual track positions, including the lateral offset of
+            // the heads on the inside curve. Adjacent cones overlap continuously.
+            vec3 wallPoint = vec3(wallPlan.x, level, wallPlan.y);
+            float dy = level - ${artworkCenterHeight.toFixed(2)};
+            float beam = 0.0;
+            float contact = 1.0;
+            vec3 wallNormal = normalize(geometryNormal * mat3(viewMatrix));
+            vec2 tangent = vec2(wallNormal.z, -wallNormal.x);
+            for (int i = 0; i < beamCount; ++i) {
+                vec2 delta = wallPlan - targets[i].xy;
+                if (dot(delta, delta) > 81.0) continue;
+                vec3 toLamp = lampOrigins[i] - wallPoint;
+                vec3 axis = lampOrigins[i] - vec3(targets[i].x, ${artworkCenterHeight.toFixed(2)}, targets[i].y);
+                float axial = max(0.2, dot(toLamp, normalize(axis)));
+                float d2 = max(0.01, dot(toLamp, toLamp));
+                float cone = max(0.0, d2 - axial * axial) / pow(gallerySpread * axial, 2.0);
+                float incidence = abs(dot(wallNormal, toLamp)) * inversesqrt(d2);
+                beam += exp(-1.55 * cone) * incidence * min(2.4, dot(axis, axis) / d2);
+                if (targets[i].z > 0.0 && abs(dot(delta, wallNormal.xz)) < 0.40) {
+                    // Project the lip onto the plaster in the direction opposite the lamp.
+                    float depth = max(0.6, abs(dot(axis, wallNormal)));
+                    vec2 shift = vec2(dot(axis.xz, tangent), axis.y) * (0.092 / depth);
+                    vec2 local = vec2(dot(delta, tangent), dy);
+                    vec2 edge = abs(local + shift) - targets[i].zw;
+                    float shade = smoothstep(0.0, 0.09, length(max(edge, vec2(0.0))));
+                    float seal = smoothstep(0.0, 0.055, length(max(abs(local) - targets[i].zw, vec2(0.0))));
+                    contact = min(contact, (0.45 + 0.55 * shade) * (0.73 + 0.27 * seal));
                 }
             }
-            float dy = level - ${artworkCenterHeight.toFixed(2)};
-            float throwLength = max(0.65, ${reach.toFixed(4)} - dy * ${(drop / reach).toFixed(4)});
-            float radius = throwLength * gallerySpread;
-            float offAxis = (lateral2 + ${((trackInset / reach) ** 2).toFixed(4)} * dy * dy) / (radius * radius);
-            float beam = exp(-1.55 * offAxis) * min(2.5, pow(${reach.toFixed(4)} / throwLength, 3.0));
-            float shadow = smoothstep(0.0, 0.43, level) * smoothstep(0.0, 0.62, galleryHeight - level);
-            vec3 fill = mix(vec3(1.0,0.98,0.95), galleryFill, 0.58 + 0.38 * electricLight);
-            vec3 spot = galleryKey * beam * (4.9 + 0.9 * electricLight);
-            irradiance = (fill * (2.25 - 0.96 * electricLight) + spot) * mix(1.0, 0.57, innerWall);
-            irradiance *= mix(0.54, 1.0, shadow);
-            // The frame shades the plaster slightly below its lower edge. Keep
-            // unloaded bays and lettering clear, including in low quality mode.
-            vec2 edge = vec2(sqrt(lateral2), abs(dy + .063)) - frame;
-            float penumbra = smoothstep(0., .105, length(max(edge, vec2(0.))));
-            irradiance *= 1. - step(.01, frame.x) * (1. - penumbra) * .55;
+            float clearance = smoothstep(0.0, 0.52, level) * smoothstep(0.0, 0.72, galleryHeight - level);
+            vec3 fill = mix(vec3(1.0,0.98,0.95), galleryFill, 0.48 + 0.38 * electricLight);
+            vec3 spot = galleryKey * beam * (6.85 + 1.35 * electricLight);
+            irradiance = (fill * (1.95 - 0.8 * electricLight) + spot) * mix(1.0, 0.76, innerWall);
+            irradiance *= mix(0.51, 1.0, clearance) * contact;
             // Use the track distribution instead of the previous room's baked
             // hotspots, and exclude the sun from the covered corridor.
             reflectedLight.directDiffuse = vec3(0.);
@@ -177,18 +196,25 @@ export function exhibitWall(
     return wall;
 }
 
-export function exhibitFloor(base: MeshStandardMaterial, finish: GalleryFinish, tile: number[], bays: number) {
+export function exhibitFloor(base: MeshStandardMaterial, finish: GalleryFinish, tile: number[], targets: ExhibitBeam[]) {
     const floor = base.clone();
     floor.color.set(finish.stone);
+    floor.roughness = 0.43;
     floor.customProgramCacheKey = () => 'gallery-floor';
     floor.onBeforeCompile = (shader, renderer) => {
         base.onBeforeCompile(shader, renderer);
         shader.uniforms.floorTile = { value: tile };
         shader.uniforms.floorInlay = { value: new Color(finish.rail) };
         shader.uniforms.floorFill = { value: new Color(finish.fill) };
-        shader.uniforms.floorBays = { value: bays };
+        shader.uniforms.spillCount = { value: targets.length };
+        shader.uniforms.spillPoints = slots(targets.map(t => t.frame), floorCapacity);
+        shader.vertexShader = 'varying vec2 floorPlan;\n' + shader.vertexShader.replace(
+            '#include <begin_vertex>',
+            `#include <begin_vertex>
+            floorPlan = position.xz * ${metresPerPlanUnit.toFixed(1)};`,
+        );
         shader.fragmentShader =
-            'uniform vec4 floorTile; uniform vec3 floorInlay, floorFill; uniform float floorBays;\n' +
+            `varying vec2 floorPlan; uniform int spillCount; uniform vec4 floorTile, spillPoints[${floorCapacity}]; uniform vec3 floorInlay, floorFill;\n` +
             shader.fragmentShader
                 .replace(
                     '#include <color_fragment>',
@@ -205,10 +231,16 @@ export function exhibitFloor(base: MeshStandardMaterial, finish: GalleryFinish, 
                 .replace(
                     '#include <lights_fragment_end>',
                     `// Diffuse return near the walls, fading towards the centre of the lane.
-                float spill = (0.5 - 0.5 * cos(6.283185 * lane.x * floorBays)) * (1.0 - smoothstep(.0, .44, edge));
+                float spill = 0.0;
+                for (int i = 0; i < spillCount; ++i) {
+                    vec2 offset = floorPlan - spillPoints[i].xy;
+                    float returnLight = 1.0 / (1.0 + 0.38 * dot(offset, offset));
+                    spill += returnLight * returnLight;
+                }
                 vec3 bounce = mix(vec3(1.0), floorFill, 0.38 + 0.31 * electricLight);
-                irradiance = mix(vec3(2.35), lightMapIrradiance, .28) * bounce * (1.0 - 0.35 * electricLight);
-                irradiance += floorFill * spill * 0.76;
+                irradiance = mix(vec3(1.78), lightMapIrradiance, .19) * bounce * (1.0 - 0.35 * electricLight);
+                irradiance += floorFill * spill * (1.36 + 0.52 * electricLight);
+                reflectedLight.directDiffuse = vec3(0.);
                 // The covered promenade has no direct view of the setting sun.
                 // Retain the indoor probe without reflecting the sun through the lift shaft.
                 reflectedLight.directSpecular = vec3(0.);
@@ -239,6 +271,8 @@ export function exhibitCeiling(base: MeshStandardMaterial, finish: GalleryFinish
             vec3 returnLight = mix(vec3(1.0, 0.92, 0.82), ceilingBounce, blend);
             irradiance = (vec3(0.74) + lightMapIrradiance * vec3(0.22, 0.28, 0.41)) * returnLight;
             irradiance *= (1.0 - 0.27 * electricLight) * (0.8 + 0.36 * reflected);
+            reflectedLight.directDiffuse = vec3(0.);
+            reflectedLight.directSpecular = vec3(0.);
             #include <lights_fragment_end>`,
             );
     };

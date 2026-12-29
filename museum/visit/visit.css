@@ -875,16 +875,27 @@
     cursor: grab;
 }
 .visit--picture .visit__canvas:active { cursor: grabbing; }
-.visit__film { display: none; }
-.visit--picture[data-film="playing"] .visit__film {
+/* The decoder feeds WebGL only. It never covers the museum canvas. */
+.visit__film {
     position: absolute;
-    inset: 0;
-    z-index: 1;
-    display: block;
-    width: 100%;
-    height: 100%;
-    object-fit: contain;
-    background: #211d19;
+    inset: 0 auto auto 0;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+    pointer-events: none;
+}
+.visit :is(.visit__top, .visit__keys, .visit__audio, .visit__tour, .visit__aim) {
+    transition: opacity .28s ease;
+}
+.visit:is([data-film="loading"], [data-film="playing"]) :is(
+    .visit__aim, .visit__keys, .visit__chapter-arrival, .visit__location, .visit__tutorial,
+    .visit__lift, .visit__inspect, .visit__sit
+) { visibility: hidden; }
+.visit:is([data-film="loading"], [data-film="playing"]) .visit__tour > :is(strong, small) { display: none; }
+@media (hover: hover) and (pointer: fine) {
+    .visit[data-film="playing"] :is(.visit__top, .visit__audio, .visit__tour):not(:hover):not(:focus-within) {
+        opacity: 0;
+    }
 }
 .visit__picture-tools {
     display: flex;
@@ -896,9 +907,6 @@
     border-top: 1px solid #635043;
     background: #2b231e;
 }
-.visit__picture-caption { flex: 1 1 12rem; }
-.visit__picture-caption h2 { margin: 0; font: 1.18rem/1.3 Georgia, serif; }
-.visit__picture-caption span { font-size: .83rem; color: #dbc8b1; }
 .visit__picture-tools button {
     min-height: 42px;
     min-width: 42px;

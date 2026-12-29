@@ -25,8 +25,9 @@ export function architecturalWash(base: MeshStandardMaterial, area: 'court' | 'f
             float fromTrim = max(0., ${(screenHeight - 0.15).toFixed(3)} - wallPosition.y);
             float cove = exp(-fromTrim * 1.85);
             float contact = smoothstep(.0, .5, wallPosition.y);
-            vec3 daylight = mix(vec3(1., .99, .98), vec3(.70, .83, 1.), electricLight);
-            irradiance = daylight * (2.45 - 1.16 * electricLight) * (.62 + .38 * contact);
+            float openSky = .68 + .32 * smoothstep(.3, ${screenHeight.toFixed(2)}, wallPosition.y);
+            vec3 daylight = vec3(.89, .78, .67) + skyReturn * (1.79 * openSky);
+            irradiance = daylight * (.62 + .38 * contact);
             irradiance += vec3(1., .72, .44) * (1.1 + 3.7 * electricLight) * cove;`,
         foyer: `
             vec2 delta = vec2(abs(wallPosition.x) - 9.04, wallPosition.y - 2.68);
@@ -35,13 +36,14 @@ export function architecturalWash(base: MeshStandardMaterial, area: 'court' | 'f
             float beam = exp(-delta.x * delta.x / (width * width)) / (1.0 + along * along * 0.64);
             float halo = 1.0 / (1.0 + 4.8 * dot(delta, delta));
             float indirect = (.52 + .48 * smoothstep(.0, .45, wallPosition.y)) * (1.0 - .45 * electricLight);
-            irradiance = (vec3(1.45, 1.43, 1.38) + lightMapIrradiance * .19) * indirect;
+            float glazing = smoothstep(7., 16., wallPosition.z);
+            irradiance = (vec3(.92, .86, .77) + skyReturn * (.42 + .56 * glazing) + lightMapIrradiance * .16) * indirect;
             irradiance += vec3(1., .61, .28) * (beam + halo) * (2.45 + 3.8 * electricLight);`,
         planters: `
             float down = max(0., ${(passageHeight - 0.94).toFixed(2)} - wallPosition.y);
             float recessed = smoothstep(0.25, 1.42, wallPosition.y);
             float border = smoothstep(0., .65, min(wallPosition.z + 2.30, 5.40 - wallPosition.z));
-            vec3 ambient = mix(vec3(2.12, 2., 1.85), vec3(1.32, 1.18, 1.04), electricLight);
+            vec3 ambient = vec3(1.12, .98, .85) + skyReturn * 1.04;
             irradiance = ambient * (0.7 + 0.3 * recessed);
             irradiance += vec3(1., .73, .43) * border * (1.45 + 3.55 * electricLight) * exp(-.69 * down);`,
     }[area];
@@ -66,6 +68,7 @@ export function architecturalWash(base: MeshStandardMaterial, area: 'court' | 'f
 
 export function museumLights() {
     const group = new Group();
+    const sources: { light: SpotLight | PointLight; day: number; night: number }[] = [];
     group.name = 'Iluminación del patio y del vestíbulo';
     const bronze = new MeshStandardMaterial({ color: '#65533f', metalness: 0.6, roughness: 0.39 });
     const housing = new CylinderGeometry(0.17, 0.17, 0.34, 20);
@@ -97,8 +100,7 @@ export function museumLights() {
         const light = new SpotLight(color, day, 23, aperture, 0.84, 2);
         light.position.y = -0.193;
         light.target.position.fromArray(target);
-        light.userData.dayGlow = day;
-        light.userData.nightGlow = night;
+        sources.push({ light, day, night });
         head.add(lens, light);
         fixture.add(mount, pivot, head);
         group.add(fixture, light.target);
@@ -109,19 +111,24 @@ export function museumLights() {
 
     const foyer = new PointLight('#ffd6a1', 38, 16, 2);
     foyer.position.set(0, foyerHeight - 1.34, 6.12);
-    foyer.userData.dayGlow = 38;
-    foyer.userData.nightGlow = 185;
+    sources.push({ light: foyer, day: 38, night: 185 });
     const oliveLight = new SpotLight('#ffdaa0', 3, 8.5, 0.68, 0.88, 2);
     oliveLight.position.set(tree.x + 0.75, 0.63, tree.z + 0.65);
     oliveLight.target.position.set(tree.x - 0.12, 3.1, tree.z);
-    oliveLight.userData.dayGlow = 3;
-    oliveLight.userData.nightGlow = 30;
+    sources.push({ light: oliveLight, day: 3, night: 30 });
     const uplight = new Mesh(glass, new MeshBasicMaterial({ color: '#ffe4b5' }));
     uplight.position.copy(oliveLight.position);
     uplight.position.y -= 0.039;
     uplight.scale.set(0.25, 1, 0.25);
     group.add(foyer, oliveLight, oliveLight.target, uplight);
-    return group;
+    return {
+        group,
+        update(night: number, level: number) {
+            for (const source of sources) {
+                source.light.intensity = (source.day + (source.night - source.day) * night) * level;
+            }
+        },
+    };
 }
 
 export function courtInscription() {

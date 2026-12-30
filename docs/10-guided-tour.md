@@ -8,27 +8,29 @@ The design goal is to provide a curated reading without duplicating route data b
 
 ## Current Route Metrics
 
-| Metric | Value |
-|---|---:|
-| Total artwork records | 29 |
-| Generated guided-tour stops | 24 |
-| Non-main-wall records excluded from tour | 5 |
-| Curatorial rooms in route | 7 |
-| Movement duration per stop | 2.6 seconds |
-| Default camera height | 1.7 scene units |
-| Default view distance | 5.15 scene units |
+| Metric                                   |            Value |
+| ---------------------------------------- | ---------------: |
+| Total artwork records                    |               29 |
+| Generated guided-tour stops              |               24 |
+| Non-main-wall records excluded from tour |                5 |
+| Curatorial rooms in route                |                7 |
+| Movement duration per stop               |      2.6 seconds |
+| Default camera height                    |  1.7 scene units |
+| Default view distance                    | 5.15 scene units |
 
 Stops by room:
 
-| Room | Stops |
-|---|---:|
-| Una obra que nos permite recuperar lo sagrado | 1 |
-| Abstracción y figuración | 4 |
-| Color, textura y profundidad | 3 |
-| Mujeres, ritual y sensualidad | 6 |
-| Luz y lo invisible | 4 |
-| Paisaje y espacio interior | 2 |
-| La tecnología como recurso curatorial | 4 |
+The room names below are retained in Spanish to match the catalog values.
+
+| Room                                          | Stops |
+| --------------------------------------------- | ----: |
+| Una obra que nos permite recuperar lo sagrado |     1 |
+| Abstracción y figuración                      |     4 |
+| Color, textura y profundidad                  |     3 |
+| Mujeres, ritual y sensualidad                 |     6 |
+| Luz y lo invisible                            |     4 |
+| Paisaje y espacio interior                    |     2 |
+| La tecnología como recurso curatorial         |     4 |
 
 ## Route Generation
 
@@ -55,14 +57,10 @@ Sorting logic:
 For each included artwork:
 
 ```js
-normalX = Math.sin(rotationY)
-normalZ = Math.cos(rotationY)
-cameraPosition = [
-  artwork.x + normalX * viewDistance,
-  artwork.cameraHeight || 1.7,
-  artwork.z + normalZ * viewDistance
-]
-lookAt = artwork.position
+normalX = Math.sin(rotationY);
+normalZ = Math.cos(rotationY);
+cameraPosition = [artwork.x + normalX * viewDistance, artwork.cameraHeight || 1.7, artwork.z + normalZ * viewDistance];
+lookAt = artwork.position;
 ```
 
 This makes camera placement depend on the artwork wall normal. If a curator changes a painting's rotation, the tour view position follows the new orientation.
@@ -71,12 +69,12 @@ This makes camera placement depend on the artwork wall normal. If a curator chan
 
 `TourController` uses a small explicit state model:
 
-| State | Meaning |
-|---|---|
-| `idle` | Tour inactive |
-| `moving` | Camera interpolating toward current stop |
-| `awaiting-detail` | Camera reached artwork; app waits for modal close |
-| `complete` | Final stop closed; app handles completion sequence |
+| State             | Meaning                                            |
+| ----------------- | -------------------------------------------------- |
+| `idle`            | Tour inactive                                      |
+| `moving`          | Camera interpolating toward current stop           |
+| `awaiting-detail` | Camera reached artwork; app waits for modal close  |
+| `complete`        | Final stop closed; app handles completion sequence |
 
 Diagram source: [`diagrams/guided-tour-flow.mmd`](diagrams/guided-tour-flow.mmd).
 
@@ -143,4 +141,3 @@ After the final artwork detail closes:
 - Adding wall artworks can automatically add tour stops.
 - Incorrect `position` or `rotation` values can create bad camera stops, so spatial QA is required after catalog edits.
 - The tour currently waits on modal close rather than advancing on a timer, which respects visitor reading pace.
-

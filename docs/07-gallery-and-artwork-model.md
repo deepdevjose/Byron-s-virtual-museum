@@ -8,31 +8,31 @@ The current catalog lives in `src/data/artworks.json` and contains 29 artwork re
 
 ## Catalog Metrics
 
-| Metric | Value |
-|---|---:|
-| Total artwork records | 29 |
-| Main-wall records included in guided tour | 24 |
-| Central/non-main-wall records | 5 |
-| Curatorial rooms | 7 |
-| Records with Cloudinary video | 29 |
-| Records with audio guide | 1 |
-| Featured records | 2 |
-| Local image files | 27 |
-| Local image payload | 9.96 MB |
-| Distinct thematic tags | 26 |
-| Distinct visual keywords | 33 |
+| Metric                                    |   Value |
+| ----------------------------------------- | ------: |
+| Total artwork records                     |      29 |
+| Main-wall records included in guided tour |      24 |
+| Central/non-main-wall records             |       5 |
+| Curatorial rooms                          |       7 |
+| Records with Cloudinary video             |      29 |
+| Records with audio guide                  |       1 |
+| Featured records                          |       2 |
+| Local image files                         |      27 |
+| Local image payload                       | 9.96 MB |
+| Distinct thematic tags                    |      26 |
+| Distinct visual keywords                  |      33 |
 
 ## Spatial Distribution
 
 The gallery uses a square wall convention around `x/z = +/-13.7`. Main-wall detection for the tour uses `WALL_EPSILON = 0.6` and `WALL_SPAN = 12.3`.
 
-| Region | Count |
-|---|---:|
-| North/back wall | 6 |
-| South/front wall | 6 |
-| East wall | 6 |
-| West wall | 6 |
-| Central/non-tour region | 5 |
+| Region                  | Count |
+| ----------------------- | ----: |
+| North/back wall         |     6 |
+| South/front wall        |     6 |
+| East wall               |     6 |
+| West wall               |     6 |
+| Central/non-tour region |     5 |
 
 This distribution produces a balanced perimeter route while allowing central objects or special placements to exist outside the tour path.
 
@@ -40,49 +40,51 @@ This distribution produces a balanced perimeter route while allowing central obj
 
 Common fields:
 
-| Field | Type | Runtime consumers | Notes |
-|---|---|---|---|
-| `id` | string | Gallery, tour lookup, diagnostics | Must be unique and stable |
-| `title` | string | Labels, panel, modal, tour HUD | Display title |
-| `artist` | string | Labels, panel, modal | Current 3D labels show artist without year |
-| `year` | string | Panel/modal metadata | Kept in catalog even if not shown in wall labels |
-| `technique` | string | Labels, modal | Fallback exists in UI |
-| `description` | string | Labels, panel, modal | Short text; label wraps to two lines |
-| `image` | string | Gallery texture, modal image, video poster | Local asset path |
-| `video` | string | Detail modal | Cloudinary URL in current catalog |
-| `audio` | string | Detail modal | Optional; audio takes precedence over video |
-| `position` | `[x,y,z]` | Gallery, lighting, tour | Three.js scene units |
-| `rotation` | `[x,y,z]` | Gallery, lighting, tour normal | Euler radians |
-| `size` | `[w,h]` | Gallery | Maximum display box before aspect-ratio fitting |
-| `room` | string | Curatorial overlays, tour sorting | Maps to `Curatorial/rooms.js` |
-| `featured` | boolean | Gallery frame sizing | Optional |
-| `viewDistance` | number | Tour camera placement | Optional override |
-| `cameraHeight` | number | Tour camera placement | Optional override |
-| `curatorialText` | string | Tour/detail readings | Optional rich text |
-| `formalReading` | string | Detail tabs | Optional |
-| `symbolicReading` | string | Detail tabs | Optional |
-| `interactionHint` | string | Proximity phrase/detail tab | Optional |
-| `themes` | string[] | Ambient/proximity logic, research taxonomy | Optional |
-| `visualKeywords` | string[] | Modal chips | Optional |
+| Field             | Type      | Runtime consumers                          | Notes                                            |
+| ----------------- | --------- | ------------------------------------------ | ------------------------------------------------ |
+| `id`              | string    | Gallery, tour lookup, diagnostics          | Must be unique and stable                        |
+| `title`           | string    | Labels, panel, modal, tour HUD             | Display title                                    |
+| `artist`          | string    | Labels, panel, modal                       | Current 3D labels show artist without year       |
+| `year`            | string    | Panel/modal metadata                       | Kept in catalog even if not shown in wall labels |
+| `technique`       | string    | Labels, modal                              | Fallback exists in UI                            |
+| `description`     | string    | Labels, panel, modal                       | Short text; label wraps to two lines             |
+| `image`           | string    | Gallery texture, modal image, video poster | Local asset path                                 |
+| `video`           | string    | Detail modal                               | Cloudinary URL in current catalog                |
+| `audio`           | string    | Detail modal                               | Optional; audio takes precedence over video      |
+| `position`        | `[x,y,z]` | Gallery, lighting, tour                    | Three.js scene units                             |
+| `rotation`        | `[x,y,z]` | Gallery, lighting, tour normal             | Euler radians                                    |
+| `size`            | `[w,h]`   | Gallery                                    | Maximum display box before aspect-ratio fitting  |
+| `room`            | string    | Curatorial overlays, tour sorting          | Maps to `Curatorial/rooms.js`                    |
+| `featured`        | boolean   | Gallery frame sizing                       | Optional                                         |
+| `viewDistance`    | number    | Tour camera placement                      | Optional override                                |
+| `cameraHeight`    | number    | Tour camera placement                      | Optional override                                |
+| `curatorialText`  | string    | Tour/detail readings                       | Optional rich text                               |
+| `formalReading`   | string    | Detail tabs                                | Optional                                         |
+| `symbolicReading` | string    | Detail tabs                                | Optional                                         |
+| `interactionHint` | string    | Proximity phrase/detail tab                | Optional                                         |
+| `themes`          | string[]  | Ambient/proximity logic, research taxonomy | Optional                                         |
+| `visualKeywords`  | string[]  | Modal chips                                | Optional                                         |
 
 ## Example Record
 
+The localized values in this example match the Spanish-language catalog.
+
 ```json
 {
-  "id": "velitas",
-  "title": "Velitas",
-  "artist": "Byron Gálvez",
-  "year": "2024",
-  "technique": "Técnica mixta",
-  "description": "Short curatorial description shown in labels and modals.",
-  "image": "./src/assets/images/Velitas - Byron.jpg",
-  "video": "https://res.cloudinary.com/.../Velitas_-_Byron.mp4",
-  "position": [0, 2.2, 13.7],
-  "rotation": [0, 3.1415926536, 0],
-  "size": [2.2, 1.8],
-  "room": "Mujeres, ritual y sensualidad",
-  "themes": ["ritual", "luz", "memoria"],
-  "visualKeywords": ["vela", "color", "materia"]
+    "id": "velitas",
+    "title": "Velitas",
+    "artist": "Byron Gálvez",
+    "year": "2024",
+    "technique": "Técnica mixta",
+    "description": "Short curatorial description shown in labels and modals.",
+    "image": "./src/assets/images/Velitas - Byron.jpg",
+    "video": "https://res.cloudinary.com/.../Velitas_-_Byron.mp4",
+    "position": [0, 2.2, 13.7],
+    "rotation": [0, 3.1415926536, 0],
+    "size": [2.2, 1.8],
+    "room": "Mujeres, ritual y sensualidad",
+    "themes": ["ritual", "luz", "memoria"],
+    "visualKeywords": ["vela", "color", "materia"]
 }
 ```
 
@@ -233,4 +235,3 @@ sequenceDiagram
     App->>Interaction: suppressSelection(800ms)
     App->>Controls: Restore pointer lock after short delay on desktop
 ```
-

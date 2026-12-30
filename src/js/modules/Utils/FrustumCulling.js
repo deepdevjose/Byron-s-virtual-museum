@@ -3,10 +3,6 @@ import * as THREE from 'three';
 /**
  * Manual frustum culling utility for diagnostics and experiments.
  *
- * Three.js already implements frustum culling automatically.
- * Use this class only when a feature needs explicit visibility control
- * or when validating custom culling math against Three.js.
- *
  * The implementation extracts six frustum planes from the view-projection
  * matrix and tests bounding spheres or boxes against those planes.
  *
@@ -36,6 +32,9 @@ import * as THREE from 'three';
  *    If d > radius  → Totally inside
  *    Else           → Intersects (could be visible)
  */
+
+
+
 export class FrustumCulling {
     /**
      * Creates reusable planes, matrices, and statistics containers.
@@ -285,8 +284,10 @@ export class FrustumCulling {
     }
 }
 
+
+
 /**
- * USAGE EXAMPLE:
+ * Usage example:
  *
  * const frustumCulling = new FrustumCulling();
  *

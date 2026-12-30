@@ -65,6 +65,17 @@ function identify(renderer: WebGLRenderer) {
     };
 }
 
+export function createVisitRenderer(mode: QualityMode) {
+    const antialias = mode === 'high' || (mode !== 'light' && matchMedia('(pointer: fine)').matches);
+    const renderer = new WebGLRenderer({ ...rendererOptions, antialias });
+    // Context attributes are fixed at creation. Choose the cheaper context before
+    // attaching the canvas or allocating any scene resources.
+    if (mode !== 'auto' || !antialias || !identify(renderer).softwareRenderer) return renderer;
+    renderer.dispose();
+    renderer.forceContextLoss();
+    return new WebGLRenderer({ ...rendererOptions, antialias: false });
+}
+
 interface Run {
     fps: number;
     p95Ms: number | null;
@@ -122,12 +133,15 @@ export class MuseumDiagnostics {
     constructor(renderer: WebGLRenderer, options: DiagnosticOptions = {}) {
         this.renderer = renderer;
         this.mode = options.mode ?? 'auto';
-        this.level = this.mode === 'auto' ? (this.mobile ? 'light' : 'balanced') : this.mode;
         this.onChange = options.onQualityChange;
         this.gpu = identify(renderer);
-        this.apply(this.level);
+        this.level = this.mode === 'auto' ? this.startingQuality() : this.mode;
+        this.apply(this.level, this.mode === 'auto' && this.gpu.softwareRenderer ? 0 : undefined);
         document.addEventListener('visibilitychange', this.visibility);
         renderer.domElement.addEventListener('webglcontextlost', this.lost);
+    }
+    private startingQuality(): Quality {
+        return this.mobile || this.gpu.softwareRenderer ? 'light' : 'balanced';
     }
     private apply(profile: Quality, step = defaultStep[profile]) {
         this.level = profile;
@@ -163,7 +177,7 @@ export class MuseumDiagnostics {
         this.priorRate = null;
         this.holdUntil = 0;
         this.reset();
-        this.apply(mode === 'auto' ? (this.mobile ? 'light' : 'balanced') : mode);
+        this.apply(mode === 'auto' ? this.startingQuality() : mode, mode === 'auto' && this.gpu.softwareRenderer ? 0 : undefined);
     }
     markReady() {
         this.readyAt ??= performance.now();

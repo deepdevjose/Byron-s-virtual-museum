@@ -1,7 +1,8 @@
+import { signatureUrl } from '../branding';
 import './editorial.css';
 
 export function MuseumMark() {
-  return <span aria-hidden="true" className="bg-mark"><span>B</span><span>G</span></span>;
+  return <img className="bg-mark" src={signatureUrl} alt="" width="100" height="39" />;
 }
 
 export function VisitLoading({ stage, progress }: { stage: string; progress?: number }) {

@@ -257,12 +257,72 @@ export const archiveEastView = archiveLookout(94 * degree);
 export type LiftFloor = 'gallery' | 'archive';
 export const liftWidth = 3.24;
 export const liftDepth = 2.68;
+export const liftDoorWidth = 1.48;
+export const liftDoorHeight = 2.28;
 export const liftHalfSpan = liftWidth / (2 * metresPerPlanUnit);
 export const liftX = -0.1 - liftHalfSpan;
 // Set the landing flush with the back of the new screen. The shaft projects
 // into the court behind the signature, leaving the entire promenade clear.
 export const liftFrontZ = courtZ - screenRadius(Math.PI) - screenHalfDepth;
 export const liftBackZ = liftFrontZ + liftDepth / metresPerPlanUnit;
+
+// The upper landing grows out of the inner wall. The curve starts flat at
+// each jamb, rounds the shaft, then narrows before flowing into the court.
+export const archiveLift = {
+    start: 168 * degree,
+    end: 198 * degree,
+    projection: 0.13,
+    flatHalfWidth: 1.34,
+    wallThickness: 0.2,
+};
+export const archiveLiftFaceZ = liftFrontZ - archiveLift.projection / metresPerPlanUnit;
+function liftShoulder(side: -1 | 1) {
+    const at = (out: number, back: number): Point => [
+        liftX + side * out / metresPerPlanUnit, 0, archiveLiftFaceZ + back / metresPerPlanUnit,
+    ];
+    const points = [at(liftDoorWidth / 2, 0), at(archiveLift.flatHalfWidth, 0)];
+    function curve(b: Point, c: Point, d: Point) {
+        const a = points.at(-1)!;
+        for (let i = 1; i <= 16; i++) {
+            const t = i / 16, s = 1 - t;
+            const axis = (k: 0 | 2) =>
+                s ** 3 * a[k] + 3 * s * t * (s * b[k] + t * c[k]) + t ** 3 * d[k];
+            points.push([axis(0), 0, axis(2)]);
+        }
+    }
+    const angle = side > 0 ? archiveLift.start : archiveLift.end;
+    const wall = (a: number) => polar(archiveInnerRadius(a) + archiveLift.wallThickness / metresPerPlanUnit, a);
+    const join = wall(angle), next = wall(angle - side * 2 * degree);
+    const dx = next[0] - join[0], dz = next[2] - join[2];
+    const tangent = 1.85 / (metresPerPlanUnit * Math.hypot(dx, dz));
+    curve(at(2.19, 0), at(2.74, 0.76), at(2.60, 1.55));
+    curve(at(2.46, 2.34), at(2.32, 2.51), at(2.46, 3.08));
+    // Lengthen the outgoing tangent so even the outermost floor inlay
+    // can turn around the concave neck without folding over itself.
+    curve(at(2.712, 4.106), [join[0] - dx * tangent, 0, join[2] - dz * tangent], join);
+    return points;
+}
+// West to east across the door. The closing arc is only needed for the
+// footprint, never across the opening through which the passenger steps.
+export const archiveLiftProfile = [...liftShoulder(-1).reverse(), ...liftShoulder(1)];
+export const archiveLiftFootprint = [
+    ...archiveLiftProfile, ...archiveAngles(archiveLift.start, archiveLift.end).map(archiveInside),
+];
+function nearArchiveLift(x: number, z: number, clearance: number) {
+    if (z < archiveLiftFaceZ - clearance || x < archiveLiftProfile[0][0] - clearance ||
+        x > archiveLiftProfile.at(-1)![0] + clearance) return false;
+    let inside = false;
+    let a = archiveLiftFootprint.at(-1)!;
+    for (const b of archiveLiftFootprint) {
+        const dx = b[0] - a[0], dz = b[2] - a[2];
+        if ((a[2] > z) !== (b[2] > z) && x < a[0] + (z - a[2]) * dx / dz) inside = !inside;
+        const ax = x - a[0], az = z - a[2];
+        const t = Math.max(0, Math.min(1, (ax * dx + az * dz) / (dx * dx + dz * dz)));
+        if ((ax - t * dx) ** 2 + (az - t * dz) ** 2 < clearance ** 2) return true;
+        a = b;
+    }
+    return inside;
+}
 // The roof below and the upper floor share one cutout, with a recessed joint
 // around the shaft and a lip under the landing sill.
 export const liftOpening: Point[] = [
@@ -419,8 +479,7 @@ export function floorAt(x: number, z: number, eyeY = 1.65): number | null {
         const angle = Math.PI + Math.atan2(-x, courtZ - z);
         if (z > courtZ - 0.26 || radius > archiveRoom.outer - 0.28 || radius < archiveInnerRadius(angle) + 0.28)
             return null;
-        if (Math.abs(x - liftX) < liftHalfSpan + margin && z > liftFrontZ - margin - 0.06 && z < liftBackZ + margin)
-            return null;
+        if (nearArchiveLift(x, z, margin + 0.05 / metresPerPlanUnit)) return null;
         for (const { center, yaw } of archiveBenches) {
             const dx = x - center[0], dz = z - center[2];
             if (

@@ -4,7 +4,7 @@ import {
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { canvasMap, seeded, timber } from './exteriorMaterials';
-import { archiveRoom, liftDepth, liftX, liftWidth, liftFrontZ, type LiftFloor } from './groundPlan';
+import { archiveLift, archiveRoom, liftDepth, liftDoorHeight, liftDoorWidth, liftX, liftWidth, liftFrontZ, type LiftFloor } from './groundPlan';
 import { metresPerPlanUnit } from './scale';
 
 type Box = [x: number, y: number, z: number, depth: number, height: number, width: number];
@@ -46,7 +46,7 @@ export function buildLift(stone: Texture, probe: Texture | null, targets: Mesh[]
     const light = new MeshBasicMaterial({ color: '#ffe5b3', toneMapped: false });
     const glass = new MeshStandardMaterial({ color: '#9db4ac', transparent: true, opacity: 0.19, depthWrite: false, roughness: 0.19 });
     const top = archiveRoom.floor;
-    const opening = 1.48, head = 2.28, half = liftWidth / 2;
+    const opening = liftDoorWidth, head = liftDoorHeight, half = liftWidth / 2;
     const pier = (liftWidth - opening) / 2;
     const cab = new Group();
     cab.name = 'Cabina del ascensor';
@@ -107,19 +107,26 @@ export function buildLift(stone: Texture, probe: Texture | null, targets: Mesh[]
         group.add(lobby);
         targets.push(fittings(lobby, limestone, [-1, 1].map((s): Box =>
             [0.015, head / 2, s * (opening + pier) / 2, 0.13, head, pier])));
+        // Extend the reveal and sill to the curved wall while keeping both
+        // pairs of sliding doors on their original tracks.
+        const extra = level === 'archive' ? archiveLift.projection - 0.05 : 0;
+        const frameX = -0.062 - extra / 2;
         fittings(lobby, trim, [
-            [-0.062, head / 2, -opening / 2 - 0.045, 0.095, head, 0.09],
-            [-0.062, head / 2, opening / 2 + 0.045, 0.095, head, 0.09],
-            [-0.062, head + 0.046, 0, 0.095, 0.092, opening + 0.18],
-            [0.025, 0.006, 0, 0.27, 0.012, opening],
+            [frameX, head / 2, -opening / 2 - 0.045, 0.095 + extra, head, 0.09],
+            [frameX, head / 2, opening / 2 + 0.045, 0.095 + extra, head, 0.09],
+            [frameX, head + 0.046, 0, 0.095 + extra, 0.092, opening + 0.18],
+            [0.025 - extra / 2, 0.006, 0, 0.27 + extra, 0.012, opening],
         ]);
-        sign(lobby, -0.049, 2.53);
+        sign(lobby, level === 'archive' ? -archiveLift.projection - 0.01 : -0.049, 2.53);
+        const controls = new Group();
+        controls.position.x = -extra;
+        lobby.add(controls);
         const z = opening / 2 + pier * 0.48;
-        const plate = fittings(lobby, trim, [[-0.071, 1.19, z, 0.036, 0.34, 0.19]]);
+        const plate = fittings(controls, trim, [[-0.071, 1.19, z, 0.036, 0.34, 0.19]]);
         const buttonMat = new MeshStandardMaterial({ color: '#d7bd91', metalness: 0.36, roughness: 0.31, emissive: '#ffb855', emissiveIntensity: 0.12 });
         const button = new Mesh(new CylinderGeometry(0.066, 0.066, 0.025, 28).rotateZ(Math.PI / 2), buttonMat);
         button.position.set(-0.101, 1.19, z);
-        lobby.add(button);
+        controls.add(button);
         for (const mesh of [button, plate]) {
             mesh.userData.liftCall = level;
             targets.push(mesh);
@@ -140,17 +147,6 @@ export function buildLift(stone: Texture, probe: Texture | null, targets: Mesh[]
         return { doors: doors(lobby, 0.115), button };
     }
     const lower = landing('gallery', 0), upper = landing('archive', top);
-    // Wrap the exposed upper shaft and bridge the recessed floor joint.
-    // The side courses stop at the rear course, leaving the sill unobstructed.
-    const skirtStart = -0.048, skirtEnd = liftDepth - 0.015;
-    fittings(group, trim, [
-        ...[-1, 1].map((side): Box => [
-            (skirtStart + skirtEnd) / 2, top + 0.0625, side * (half + 0.019),
-            skirtEnd - skirtStart, 0.125, 0.038,
-        ]),
-        [skirtEnd + 0.024, top + 0.0625, 0, 0.048, 0.125, liftWidth + 0.076],
-    ]);
-    fittings(group, bronze, [[-0.059, top + 3.03, 0, 0.038, 0.027, liftWidth - 0.4]]);
 
     const cabHeight = 2.63, innerHalf = half - 0.18, back = liftDepth - 0.2;
     const interiorWidth = innerHalf * 2, cabFront = 0.295;

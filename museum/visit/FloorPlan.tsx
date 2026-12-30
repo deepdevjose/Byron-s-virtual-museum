@@ -20,6 +20,8 @@ import {
     archiveBenches,
     archiveEastView,
     archiveGlazing,
+    archiveLiftFaceZ,
+    archiveLiftFootprint,
     archiveOutline,
     archivePhotoAngles,
     archivePhotoPoints,
@@ -28,6 +30,7 @@ import {
     sculptureStands,
     artistEasel,
     liftX,
+    liftDoorWidth,
     liftFrontZ,
     liftHalfSpan,
     liftBackZ,
@@ -183,13 +186,19 @@ export function FloorPlan({ camera, room, onGo, onGardenView, onLift, onEasel, o
                     onLift(floor);
                 }}
             >
-                <rect
+                {floor === 'archive' ? <>
+                    <polygon className="visit__shaft"
+                        points={archiveLiftFootprint.map(([x, , z]) => x + ',' + z).join(' ')} />
+                    <line x1={liftX - liftDoorWidth / (2 * metresPerPlanUnit)}
+                        x2={liftX + liftDoorWidth / (2 * metresPerPlanUnit)}
+                        y1={archiveLiftFaceZ} y2={archiveLiftFaceZ} stroke="#ffe1aa" strokeWidth=".22" />
+                </> : <rect
                     className="visit__shaft"
                     x={liftX - liftHalfSpan}
                     y={liftFrontZ}
                     width={2 * liftHalfSpan}
                     height={liftBackZ - liftFrontZ}
-                />
+                />}
                 <text x={liftX} y={floor === 'archive' ? liftBackZ + 2.1 : (liftFrontZ + liftBackZ) / 2 + 0.22}>
                     {floor === 'archive' ? 'Ascensor' : '↕'}
                 </text>

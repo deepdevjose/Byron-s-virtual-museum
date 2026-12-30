@@ -22,13 +22,16 @@ import { galleryFinishes } from './galleryFinishes';
 import {
     archiveAngles,
     archiveInnerRadius,
+    archiveLift,
+    archiveLiftFaceZ,
+    archiveLiftProfile,
     archiveOutline,
     archivePhotoAngles,
     archiveRoom as room,
     archiveTrackInset,
     archiveWindow,
     courtZ,
-    liftFrontZ,
+    liftDoorHeight,
     liftOpening,
     liftX,
     type Point,
@@ -41,6 +44,8 @@ const outer = room.outer * scale;
 const { start, end, height } = room;
 const { galleryStart, galleryEnd, sill, head } = archiveWindow;
 const wings = [[start, galleryStart], [galleryEnd, end]] as const;
+const courtWings = [[start, archiveLift.start], [archiveLift.end, end]] as const;
+const landingZ = (archiveLiftFaceZ - courtZ) * scale;
 const planPoint = ([x, , z]: Point) => new Vector2(x * scale, -(z - courtZ) * scale);
 const radial = (r: number, angle: number) => new Vector2(r * Math.sin(angle), -r * Math.cos(angle));
 
@@ -114,10 +119,14 @@ export function addArchiveArchitecture(
                     float a = atan(-p.x, -p.z);
                     float edge = ${outer.toFixed(4)} - r;
                     float rim = r - ${inner(Math.PI).toFixed(4)} - ${(inner(start) - inner(Math.PI)).toFixed(4)} * pow(abs(p.x / r), 2.0);
+                    // Carry the cove wash and floor contact around the landing.
+                    float fromLift = abs(p.x - (${(liftX * scale).toFixed(4)}));
+                    vec2 shoulder = vec2(fromLift - ${archiveLift.flatHalfWidth.toFixed(4)}, ${(landingZ + 1.26).toFixed(4)} - p.z);
+                    rim = min(rim, .2 + max(0., length(max(shoulder, vec2(0.))) - 1.26));
                     float solid = max(0., min(a - ${(galleryStart - Math.PI).toFixed(5)}, ${(galleryEnd - Math.PI).toFixed(5)} - a));
                     float windowDistance = min(length(vec2(edge, solid * r)), abs(p.z));
                     float skyView = 1.0 / (1.0 + .14 * windowDistance * windowDistance);
-                    skyView += .42 / (1.0 + .32 * (rim * rim + pow(max(0., 3.1 - p.y), 2.0)));
+                    skyView += .42 * smoothstep(2.6, 5.6, fromLift) / (1.0 + .32 * (rim * rim + pow(max(0., 3.1 - p.y), 2.0)));
                     float boundary = max(0., min(min(rim, edge), abs(p.z)));
                     float cove = exp(-1.7 * boundary) * smoothstep(2.1, 4.8, p.y);
                     vec3 bounce = vec3(1.06, .94, .82) + archiveSky * (.22 + 1.36 * skyView);
@@ -136,8 +145,8 @@ export function addArchiveArchitecture(
     }
 
     const batches = new Map<Material, BufferGeometry[]>();
-    function add(material: Material, geometry: BufferGeometry) {
-        if (material === limestone || material === paving || material === plaster) {
+    function add(material: Material, geometry: BufferGeometry, projectUV = true) {
+        if (projectUV && (material === limestone || material === paving || material === plaster)) {
             const p = geometry.getAttribute('position'), n = geometry.getAttribute('normal');
             const uv = geometry.getAttribute('uv');
             for (let i = 0; i < p.count; i++) {
@@ -182,13 +191,67 @@ export function addArchiveArchitecture(
     band(limestone, outside, -0.04, 0, sill, head, galleryStart, galleryEnd);
     band(plaster, outside, -0.2, -0.04, sill, head, galleryStart, galleryEnd);
     band(limestone, inner, 0, 0.2, 0, clerestory);
+    band(limestone, inner, 0, 0.2, clerestory, head, archiveLift.start, archiveLift.end);
     band(limestone, inner, 0, 0.2, head, height);
     band(bronze, outside, -0.23, -0.2, 0, 0.125);
-    band(bronze, inner, 0.2, 0.24, 0, 0.125);
-    band(brass, inner, 0.2, 0.232, 0.74, 0.765);
     band(brass, outside, -0.27, -0.2, sill - 0.045, sill);
     band(brass, outside, -0.88, -0.846, 0, 0.005);
-    band(brass, inner, 0.65, 0.684, 0, 0.005);
+
+    // Unroll the limestone along the two shoulders so its grain and shading
+    // flow around the bend, including the narrow neck at the original wall.
+    const profile = archiveLiftProfile.map(planPoint);
+    const last = profile.length - 1, jamb = profile.length / 2 - 1;
+    const distance = [0];
+    const normals = profile.map((p, i) => {
+        if (i) distance.push(distance[i - 1] + p.distanceTo(profile[i - 1]));
+        if (i === 0 || i === last) return p.clone().normalize();
+        if (Math.abs(p.y + landingZ) < 0.0001) return new Vector2(0, 1);
+        const tangent = p.clone().sub(profile[i - 1]).normalize()
+            .add(profile[i + 1].clone().sub(p).normalize()).normalize();
+        return new Vector2(-tangent.y, tangent.x);
+    });
+    // Match both ends to the existing wall's X-projected stone courses.
+    const span = profile[last].x - profile[0].x;
+    const extraTiles = Math.round((distance[last] - span) / 2.4);
+    const uvScale = (span / 2.4 + extraTiles) / distance[last];
+    function curvedWall(first: number, endIndex: number, bottom: number) {
+        const count = endIndex - first + 1;
+        const wall = new PlaneGeometry(1, 1, count - 1, 1);
+        const position = wall.getAttribute('position'), normal = wall.getAttribute('normal'), uv = wall.getAttribute('uv');
+        for (let i = first; i <= endIndex; i++) {
+            const p = profile[i], n = normals[i];
+            for (let row = 0; row < 2; row++) {
+                const index = row * count + i - first, y = row ? height : bottom;
+                position.setXYZ(index, p.x, y, -p.y);
+                normal.setXYZ(index, n.x, 0, -n.y);
+                uv.setXY(index, profile[0].x / 2.4 + distance[i] * uvScale, y / 2.4);
+            }
+        }
+        add(limestone, wall, false);
+    }
+    curvedWall(0, jamb, 0);
+    curvedWall(jamb, jamb + 1, liftDoorHeight);
+    curvedWall(jamb + 1, last, 0);
+
+    // Offset each course normal to the same surface, including the return
+    // into the circular wall. Only the low courses stop at the door reveal.
+    function courtBand(material: Material, lo: number, hi: number, bottom: number, top: number, split = false) {
+        for (const [from, to] of courtWings) band(material, inner, lo, hi, bottom, top, from, to);
+        function edge(offset: number) {
+            return profile.map((p, i) => {
+                const q = p.clone().addScaledVector(normals[i], offset - archiveLift.wallThickness);
+                if (split && (i === jamb || i === jamb + 1)) q.x += i === jamb ? -0.055 : 0.055;
+                return q;
+            });
+        }
+        const inside = edge(lo), outsideEdge = edge(hi);
+        for (const [a, b] of split ? [[0, jamb], [jamb + 1, last]] : [[0, last]]) {
+            solid(material, new Shape([...outsideEdge.slice(a, b + 1), ...inside.slice(a, b + 1).reverse()]), bottom, top);
+        }
+    }
+    courtBand(bronze, 0.2, 0.24, 0, 0.125, true);
+    courtBand(brass, 0.2, 0.232, 0.74, 0.765, true);
+    courtBand(brass, 0.65, 0.684, 0, 0.005);
 
     // Panes meet along shared chords. Uprights and transoms have different
     // reveal depths, so the bronze faces never occupy the same plane.
@@ -209,7 +272,7 @@ export function addArchiveArchitecture(
         if (bottom === sill) band(brass, radius, offset - 0.044, offset + 0.044, head - 0.56, head - 0.517, from, to);
     }
     for (const [from, to] of wings) windows(outside, -0.1, sill, from, to);
-    windows(inner, 0.1, clerestory, start, end);
+    for (const [from, to] of courtWings) windows(inner, 0.1, clerestory, from, to);
     for (const side of [-1, 1]) {
         const near = inner(start) + 0.2, far = outer - 0.2;
         const x = side * (near + far) / 2, width = far - near;
@@ -229,6 +292,7 @@ export function addArchiveArchitecture(
     // The ribs follow the side windows. Each oak pier turns into a narrow
     // ceiling beam, stopping at the perimeter cove.
     for (const a of archiveAngles(start, end).filter((_, i) => i % 3 === 0).slice(1, -1)) {
+        if (a >= archiveLift.start - 1e-6 && a <= archiveLift.end + 1e-6) continue;
         const base = inner(a) + 0.2;
         for (const t of [-0.135, 0, 0.135]) {
             const angle = a + t / base;
@@ -243,8 +307,8 @@ export function addArchiveArchitecture(
     band(bronze, inner, -0.16, 0, height - 0.08, height + 0.19);
     band(bronze, outside, -0.56, -0.38, height - 0.145, height);
     band(diffuser, outside, -0.515, -0.438, height - 0.165, height - 0.145);
-    band(bronze, inner, 0.42, 0.59, height - 0.16, height);
-    band(diffuser, inner, 0.46, 0.55, height - 0.18, height - 0.16);
+    courtBand(bronze, 0.42, 0.59, height - 0.16, height);
+    courtBand(diffuser, 0.46, 0.55, height - 0.18, height - 0.16);
 
     const rail = outer - archiveTrackInset;
     band(bronze, outside, -archiveTrackInset - 0.04, -archiveTrackInset + 0.04,
@@ -281,7 +345,7 @@ export function addArchiveArchitecture(
     });
     const lettering = new Mesh(new PlaneGeometry(2.63, 0.565),
         new MeshBasicMaterial({ map: title, transparent: true, depthWrite: false, toneMapped: false }));
-    lettering.position.set(liftX * scale, 3.46, (liftFrontZ - courtZ) * scale - 0.055);
+    lettering.position.set(liftX * scale, 3.46, landingZ - 0.012);
     lettering.rotation.y = Math.PI;
     group.add(lettering);
 }

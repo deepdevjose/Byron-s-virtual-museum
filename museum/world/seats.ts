@@ -1,5 +1,5 @@
 import { BoxGeometry, Group, Mesh, MeshBasicMaterial } from 'three';
-import { archiveBenchCenter, archiveRoom, artworkCenterHeight, facadeRadius, galleryBenchSize, polar, rooms, tree, type Point, type Pose } from './groundPlan';
+import { archiveBenches, artworkCenterHeight, facadeRadius, galleryBenchSize, polar, rooms, tree, type Point, type Pose } from './groundPlan';
 import { benchX, seatingBays } from './gardenPlan';
 import { metresPerPlanUnit as scale } from './scale';
 
@@ -14,8 +14,8 @@ for (const room of rooms) {
     seat(room.id, room.benchCenter, polar(facadeRadius(room.angle), room.angle, artworkCenterHeight),
         room.benchYaw, galleryBenchSize.width, galleryBenchSize.depth, galleryBenchSize.height);
 }
-seat('archive', archiveBenchCenter, [(archiveRoom.left + archiveRoom.right) / 2, archiveRoom.floor + 1.78, archiveRoom.back + 0.15],
-    0, galleryBenchSize.width, galleryBenchSize.depth, galleryBenchSize.height);
+archiveBenches.forEach(({ center, target, yaw }, i) =>
+    seat('archive-' + i, center, target, yaw, galleryBenchSize.width, galleryBenchSize.depth, galleryBenchSize.height));
 for (const side of [-1, 1]) {
     seat('foyer-' + side, [side * 4.52, 0, 4.69], [side * 0.7, 1.2, 10.6], 0, 2.38, 0.72, 0.57);
     seatingBays.forEach((z, i) =>

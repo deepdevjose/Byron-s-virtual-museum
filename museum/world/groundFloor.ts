@@ -4,6 +4,7 @@ import {
     BufferAttribute,
     BufferGeometry,
     CylinderGeometry,
+    ExtrudeGeometry,
     PlaneGeometry,
     Quaternion,
     DoubleSide,
@@ -38,7 +39,7 @@ import {
     trackInset,
     courtHeight,
     courtZ,
-    archiveBenchCenter,
+    archiveBenches,
     galleryBenchSize,
     gardens,
     artistEasel,
@@ -64,7 +65,7 @@ import {
     liftX,
     liftFrontZ,
     liftHalfSpan,
-    liftBackZ,
+    liftOpening,
     passageHeight,
     portalWidth,
     courtRadius,
@@ -219,20 +220,35 @@ export function buildGroundFloor(model: Object3D, shade: MeshBasicMaterial) {
             dz = b[2] - a[2];
         box(mat, [(a[0] + b[0]) / 2, y, (a[2] + b[2]) / 2], Math.hypot(dx, dz), h, d, -Math.atan2(dz, dx));
     }
+    // Each pair of adjacent bays shares a radial cut through the moulding.
+    // This keeps the upper and lower faces continuous even at tight corners.
+    function molding(mat: Material, points: Point[], y: number, h: number, d: number) {
+        const edge = (offset: number) => points.map(([x, , z]) => {
+            const k = offset / Math.hypot(x, z - courtZ);
+            return new Vector2(x + x * k, -z - (z - courtZ) * k);
+        });
+        const footprint = new Shape([...edge(d / 2), ...edge(-d / 2).reverse()]);
+        add(mat, new ExtrudeGeometry(footprint, { depth: h, bevelEnabled: false })
+            .rotateX(-Math.PI / 2).translate(0, y - h / 2, 0));
+    }
     const lift = (p: Point, y: number): Point => [p[0], y, p[2]];
-    function face(a: Point, b: Point, top: number, mat = wall, tile = sideWall, bottom = 0, u0 = 0, u1 = 1) {
+    function wallPanel(a: Point, b: Point, top: number, mat: Material, tile: number[], bottom = 0, u0 = 0, u1 = 1) {
         panel(mat, [lift(a, bottom), lift(b, bottom), lift(b, top), lift(a, top)], tile, u0, u1, bottom / top, 1);
+    }
+    function face(a: Point, b: Point, top: number, mat = wall, tile = sideWall, bottom = 0) {
+        wallPanel(a, b, top, mat, tile, bottom);
         if (!bottom) segment(bronze, a, b, (0.13 + galleryFloorY) / 2, 0.13 - galleryFloorY, 0.065);
     }
     function parapet(start: number, end: number, bottom = 0) {
         const points = arc(courtRadius, start, end, Math.max(1, Math.ceil((end - start) * 18)));
         points.slice(1).forEach((b, i) => {
             const a = points[i];
-            face(a, b, courtHeight, stone, courtWall, bottom, i / (points.length - 1), (i + 1) / (points.length - 1));
-            segment(bronze, a, b, courtHeight - 0.02, 0.08, 0.105);
-            segment(gold, a, b, courtHeight - 0.34, 0.035, 0.11);
-            if (bottom === height) segment(lens, a, b, height + 0.05, 0.035, 0.11);
+            wallPanel(a, b, courtHeight, stone, courtWall, bottom, i / (points.length - 1), (i + 1) / (points.length - 1));
         });
+        molding(bronze, points, courtHeight - 0.02, 0.08, 0.105);
+        molding(gold, points, courtHeight - 0.34, 0.035, 0.11);
+        if (bottom === height) molding(lens, points, height + 0.05, 0.035, 0.11);
+        if (!bottom) molding(bronze, points, (0.13 + galleryFloorY) / 2, 0.13 - galleryFloorY, 0.065);
     }
 
     // A finished, two-sided screen stops well below the gallery soffit. Keep
@@ -268,18 +284,19 @@ export function buildGroundFloor(model: Object3D, shade: MeshBasicMaterial) {
         const outside = screenArc(start, end, screenHalfDepth);
         for (let i = 1; i < inside.length; i++) {
             const a = inside[i - 1], b = inside[i], c = outside[i], d = outside[i - 1];
-            face(a, b, screenHeight, courtFinish, courtWall);
-            segment(strip, a, b, screenHeight - 0.136, 0.021, 0.019);
+            wallPanel(a, b, screenHeight, courtFinish, courtWall);
             // screenArc includes every boundary, so no facet straddles two chapters.
             const azimuth = Math.atan2(c[0] + d[0], c[2] + d[2] - 2 * courtZ);
             const angle = azimuth < 0 ? azimuth + 2 * Math.PI : azimuth;
             const finish = screenFinishes.find((part) => angle < part.end)!;
-            face(c, d, screenHeight, finish.material, courtWall);
+            wallPanel(c, d, screenHeight, finish.material, courtWall);
             panel(stone, [a, b, c, d].map(p => lift(p, screenHeight)), courtWall);
-            for (const [p, q] of [[a, b], [c, d]]) {
-                segment(gold, p, q, screenHeight - 0.07, 0.085, 0.025);
-                segment(bronze, p, q, 0.78, 0.016, 0.017);
-            }
+        }
+        molding(strip, inside, screenHeight - 0.136, 0.021, 0.019);
+        for (const points of [inside, outside]) {
+            molding(gold, points, screenHeight - 0.07, 0.085, 0.025);
+            molding(bronze, points, 0.78, 0.016, 0.017);
+            molding(bronze, points, (0.13 + galleryFloorY) / 2, 0.13 - galleryFloorY, 0.065);
         }
         for (const i of [0, inside.length - 1]) face(inside[i], outside[i], screenHeight, stone, courtWall);
     }
@@ -299,7 +316,8 @@ export function buildGroundFloor(model: Object3D, shade: MeshBasicMaterial) {
         const edge = liftX + side * liftHalfSpan;
         const shaftAngle = screenAtX(edge);
         const joint = polar(screenRadius(shaftAngle) + screenHalfDepth, shaftAngle);
-        face([edge, 0, liftFrontZ], joint, screenHeight, stone, courtWall);
+        // Bevel the return clear of the flat side of the shaft.
+        face([edge + side * 0.014, 0, liftFrontZ + 0.014], joint, screenHeight, stone, courtWall);
         panel(stone, [[x, screenHeight, signatureZ], [edge, screenHeight, signatureZ],
             [edge, screenHeight, liftFrontZ + 0.12], [x, screenHeight, z]], courtWall);
     }
@@ -402,16 +420,15 @@ export function buildGroundFloor(model: Object3D, shade: MeshBasicMaterial) {
         }
         const { bays, angles, benchCenter, benchYaw } = room;
         const count = bays.length - 1;
+        molding(coping, bays, height + 0.14, 0.28, 0.13);
+        molding(bronze, bays, height + 0.29, 0.035, 0.155);
         if (room.id === 'gallery') {
             const outline = [
                 ...arc(courtRadius - 0.04, room.start, room.end, count * 5),
                 ...bays.slice().reverse(),
             ];
             const shape = new Shape(outline.map(([x, , z]) => new Vector2(x, -z)));
-            shape.holes.push(new Path([
-                new Vector2(liftX - liftHalfSpan, -liftFrontZ), new Vector2(liftX + liftHalfSpan, -liftFrontZ),
-                new Vector2(liftX + liftHalfSpan, -liftBackZ), new Vector2(liftX - liftHalfSpan, -liftBackZ),
-            ]));
+            shape.holes.push(new Path(liftOpening.map(([x, , z]) => new Vector2(x, -z))));
             const ceiling = new ShapeGeometry(shape);
             ceiling.rotateX(-Math.PI / 2).translate(0, height, 0);
             const pos = ceiling.getAttribute('position'), uv = ceiling.getAttribute('uv');
@@ -457,8 +474,6 @@ export function buildGroundFloor(model: Object3D, shade: MeshBasicMaterial) {
             );
             const leftWall = bays[i],
                 rightWall = bays[i + 1];
-            segment(coping, leftWall, rightWall, height + 0.14, 0.28, 0.13);
-            segment(bronze, leftWall, rightWall, height + 0.29, 0.035, 0.155);
             const dx = rightWall[0] - leftWall[0],
                 dz = rightWall[2] - leftWall[2];
             const length = Math.hypot(dx, dz);
@@ -491,14 +506,25 @@ export function buildGroundFloor(model: Object3D, shade: MeshBasicMaterial) {
                 spotlight(onTrack(t), work.position, diffuser);
             }
         }
-        // Brass in the paving carries the eye through the open transitions.
-        const line = screenArc(room.start, room.end).map(([x, , z]) =>
-            lanePoint(Math.atan2(x, z - courtZ), 0, 0.45));
-        for (let j = 1; j < line.length; j++)
-            segment(gold, line[j - 1], line[j], galleryFloorY + 0.001, 0.004, 0.034);
+        // Join the two edges of the inlay into one ribbon. Separate boxes
+        // overlap at every bend and shimmer at shallow viewing angles.
+        const line = screenArc(room.start, room.end).map(([x, , z]) => Math.atan2(x, z - courtZ));
+        const ribbon = new PlaneGeometry(1, 1, line.length - 1, 1).rotateX(-Math.PI / 2);
+        const ribbonPoints = ribbon.getAttribute('position');
+        const inlayY = galleryFloorY + 0.005;
+        function inlayEdge(angle: number, offset: number): Point {
+            const [x, , z] = lanePoint(angle, 0, 0.45);
+            return [x + Math.sin(angle) * offset, inlayY, z + Math.cos(angle) * offset];
+        }
+        line.forEach((angle, i) => {
+            ribbonPoints.setXYZ(i, ...inlayEdge(angle, -0.017));
+            ribbonPoints.setXYZ(line.length + i, ...inlayEdge(angle, 0.017));
+        });
+        add(gold, ribbon);
         if (room !== first) {
             const ends = [room.pier, room.bays[0]];
-            segment(rail, ends[0], ends[1], galleryFloorY + 0.001, 0.003, 0.038);
+            segment(rail, ends[0], inlayEdge(room.start, -0.024), inlayY - 0.002, 0.004, 0.038);
+            segment(rail, inlayEdge(room.start, 0.024), ends[1], inlayY - 0.002, 0.004, 0.038);
             // A pair of half-round piers marks each chapter without a door.
             for (const [i, end] of ends.entries()) {
                 const h = i ? height : screenHeight;
@@ -533,7 +559,9 @@ export function buildGroundFloor(model: Object3D, shade: MeshBasicMaterial) {
         }
         furnishBench(benchCenter, benchYaw, galleryFloorY);
         // The archive and Mujeres share the same upholstered seat and timber supports.
-        if (room.id === 'gallery') furnishBench(archiveBenchCenter, 0, 0);
+        if (room.id === 'gallery') {
+            for (const bench of archiveBenches) furnishBench(bench.center, bench.yaw, 0);
+        }
     }
     const pedestal = new MeshStandardMaterial({ color: '#c9bdac', map: stone.map, roughness: 0.72 });
     for (const stand of sculptureStands) {

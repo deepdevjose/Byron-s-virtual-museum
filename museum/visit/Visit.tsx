@@ -5,7 +5,7 @@ import { buildWorld, poses, roomAt, type MuseumWorld } from '../world';
 import { ArchivePhotos } from '../editorial/ArchivePhotos';
 import { artistBio } from '../editorial/artistArchive';
 import { visitArchivePhotos } from '../world/visitArchivePhotos';
-import { archiveWindowView, artistEasel, courtHeight, courtZ, easelApproach, gardenViews, lanePoint, mounts, liftAt, liftLobbyPose, oliveCourtView, portraitMount, portraitPose, rooms, type HallId, type LiftFloor, type Pose } from '../world/groundPlan';
+import { archiveEastView, archiveWindowView, artistEasel, courtHeight, courtZ, easelApproach, gardenViews, lanePoint, mounts, liftAt, liftLobbyPose, oliveCourtView, portraitMount, portraitPose, rooms, type HallId, type LiftFloor, type Pose } from '../world/groundPlan';
 import { metresPerPlanUnit } from '../world/scale';
 import { seats, seatWithinReach } from '../world/seats';
 import { MuseumMark, VisitLoading } from '../editorial/VisitLoading';
@@ -39,7 +39,9 @@ type Drawer = 'map' | 'help' | 'settings' | 'artist' | 'room' | 'court' | 'diagn
 type SceneAction = { id: string; point: Vector3; object: Object3D };
 const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const timePreference = 'byron.visit.time';
-const timeLabels: Record<TimeMode, string> = { auto: 'Ciclo automático', day: 'Día', evening: 'Tarde', night: 'Noche' };
+const timeLabels: Record<TimeMode, string> = {
+    adaptive: 'Adaptativo', auto: 'Ciclo automático', day: 'Día', evening: 'Tarde', night: 'Noche',
+};
 function preferredTime(): TimeMode {
     try {
         const value = localStorage.getItem(timePreference);
@@ -47,7 +49,17 @@ function preferredTime(): TimeMode {
     } catch {
         /* Storage is optional in a private browsing session. */
     }
-    return 'auto';
+    return 'adaptive';
+}
+function LocalTimeNote() {
+    const [now, setNow] = useState(() => new Date());
+    useEffect(() => {
+        const timer = window.setInterval(() => setNow(new Date()), 10000);
+        return () => window.clearInterval(timer);
+    }, []);
+    return <p className="visit__setting-note">
+        El cielo y las luces siguen la hora de tu dispositivo · {now.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })}
+    </p>;
 }
 function formatTime(seconds: number) {
     const whole = Math.max(0, Math.floor(seconds));
@@ -798,7 +810,10 @@ export default function Visit(props: Props) {
             };
             if (!r.reach || reducedMotion()) launch();
             else r.reach.begin({ gesture: visor ? 'visor' : 'pilot', target, prop: item,
-                contact: () => { item.visible = false; }, finish: launch });
+                contact: () => {
+                    item.visible = false;
+                    r.drone.takeEquipment();
+                }, finish: launch });
             return;
         }
         if (id === 'lift-call') { callLift(); return; }
@@ -905,7 +920,7 @@ export default function Visit(props: Props) {
         r.controls.reset(!free);
         if (r.reach) {
             const button = r.world.lift.callButton(floor);
-            r.reach.begin({ gesture: 'press', target: button.localToWorld(new Vector3(-0.014, 0, 0)),
+            r.reach.begin({ gesture: 'press', target: button.localToWorld(new Vector3(-0.017, 0, 0)),
                 contact: () => r.world.lift.press(floor), finish: () => r.lift.call(floor, reducedMotion()) });
         } else r.lift.call(floor, reducedMotion());
     }
@@ -1132,9 +1147,10 @@ export default function Visit(props: Props) {
                     )}
                     {props.mode === 'guided' && room === 'archive' && !liftStatus && !station && (
                         <div className="visit__tour visit__archive-tour" role="group" aria-label="Recorrido por el archivo">
-                            <button onClick={() => go('archive', byLift ? archiveWindowView : poses.archive)}>
-                                {byLift ? 'Mirar por el ventanal' : 'Volver a las fotografías'}
-                            </button>
+                            {byLift ? <>
+                                <button onClick={() => go('archive', archiveWindowView)}>Mirador poniente</button>
+                                <button onClick={() => go('archive', archiveEastView)}>Mirador oriente</button>
+                            </> : <button onClick={() => go('archive', poses.archive)}>Volver a las fotografías</button>}
                             <button onClick={() => go('gallery')}>Volver al recorrido</button>
                         </div>
                     )}
@@ -1266,6 +1282,7 @@ export default function Visit(props: Props) {
                                 ))}
                             </select>
                         </label>
+                        {timeMode === 'adaptive' && <LocalTimeNote />}
                         {timeMode === 'auto' && (
                             <p className="visit__setting-note">Un día completo dura {daylightCycleMinutes} minutos de visita.</p>
                         )}

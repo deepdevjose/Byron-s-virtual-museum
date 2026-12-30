@@ -18,7 +18,7 @@ import {
     type Scene,
 } from 'three';
 
-export type TimeMode = 'auto' | 'day' | 'evening' | 'night';
+export type TimeMode = 'adaptive' | 'auto' | 'day' | 'evening' | 'night';
 export const daylightCycleMinutes = 18;
 const cycleSeconds = daylightCycleMinutes * 60;
 const phase = { day: 0.09, evening: 0.227, night: 0.54 };
@@ -242,10 +242,18 @@ export function createDaylight(scene: Scene) {
         shadowElapsed = 0;
         shadowFocusChanged = false;
     }
-    let mode: TimeMode = 'auto',
+    let mode: TimeMode = 'adaptive',
+        lastLocalSecond = -1,
         autoPhase = phase.day;
+    function localPhase() {
+        const now = new Date();
+        lastLocalSecond = Math.floor(now.getTime() / 1000);
+        // The solar orbit peaks at phase zero. Civil noon belongs there,
+        // irrespective of the server's clock or the visitor's UTC offset.
+        return ((now.getHours() + 12) % 24 + now.getMinutes() / 60 + now.getSeconds() / 3600) / 24;
+    }
     function illuminate() {
-        const a = (mode === 'auto' ? autoPhase : phase[mode]) * 2 * Math.PI;
+        const a = (mode === 'adaptive' ? localPhase() : mode === 'auto' ? autoPhase : phase[mode]) * 2 * Math.PI;
         const direction = uniforms.sunDirection.value;
         direction.set(
             -Math.sin(a) * Math.cos(declination),
@@ -316,6 +324,10 @@ export function createDaylight(scene: Scene) {
                 autoPhase = (autoPhase + dt / cycleSeconds) % 1;
                 shadowElapsed += dt;
                 illuminate();
+            } else if (mode === 'adaptive' && Math.floor(Date.now() / 1000) !== lastLocalSecond) {
+                // Resync after sleeping, changing time zone or returning to the tab.
+                illuminate();
+                shadowFocusChanged = true;
             }
             if (sun.intensity > 0 && (shadowFocusChanged || shadowElapsed >= shadowInterval)) refreshSunShadow();
         },

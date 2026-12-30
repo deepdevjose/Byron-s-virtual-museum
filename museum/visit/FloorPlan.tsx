@@ -17,9 +17,13 @@ import {
     walkEndZ,
 } from '../world/gardenPlan';
 import {
-    archiveBenchCenter,
-    archiveRoom,
-    archiveWindow,
+    archiveBenches,
+    archiveEastView,
+    archiveGlazing,
+    archiveOutline,
+    archivePhotoAngles,
+    archivePhotoPoints,
+    archivePhotoViews,
     archiveWindowView,
     sculptureStands,
     artistEasel,
@@ -50,6 +54,7 @@ import {
     portalWidth,
     type LiftFloor,
     type Place,
+    type Point,
     type Pose,
 } from '../world/groundPlan';
 import { observationMounts } from '../world/observations';
@@ -88,45 +93,43 @@ export function FloorPlan({ camera, room, onGo, onGardenView, onLift, onEasel, o
         </div>
     );
     if (view === 'archive') {
-        const r = archiveRoom;
-        const windowEdge = `M${r.left} ${archiveWindow.westStartZ} V${r.front} H${archiveWindow.southEndX}`;
-        const goToWindow = () => onGo('archive', archiveWindowView);
+        const path = (points: Point[]) => 'M' + points.map(([x, , z]) => x + ' ' + z).join(' L');
+        const lookouts = [
+            { title: 'Mirador oriente', x: 13.2, pose: archiveEastView },
+            { title: 'Mirador poniente', x: -13.2, pose: archiveWindowView },
+        ];
         return (
             <>
                 {floors}
                 <h3>Archivo fotográfico</h3>
-                <svg className="visit__plan visit__archive-plan" viewBox="-12 -30 14 9" aria-label="Plano de planta alta">
-                    <rect x={r.left} y={r.back} width={r.right - r.left} height={r.front - r.back} />
-                    {[1, 2, 3].map((i) => (
-                        <line
-                            key={i}
-                            className="works"
-                            x1={r.left + 2.03 + (i - 1) * 3.35 - 1.33 / metresPerPlanUnit}
-                            x2={r.left + 2.03 + (i - 1) * 3.35 + 1.33 / metresPerPlanUnit}
-                            y1={r.back + 0.16}
-                            y2={r.back + 0.16}
-                        />
+                <svg className="visit__plan visit__archive-plan" viewBox="-18 -29 36 19.5" aria-label="Plano de planta alta">
+                    <path d={path(archiveOutline) + ' Z'} />
+                    {archivePhotoPoints.map(([x, , z], i) => link('archive', 'la fotografía ' + (i + 1),
+                        <g transform={`translate(${x} ${z}) rotate(${-archivePhotoAngles[i] * 180 / Math.PI})`}>
+                            <rect x="-1" y="-.7" width="2" height="1.4" fill="transparent" stroke="none" />
+                            <line className="works" x1={-1.33 / metresPerPlanUnit} x2={1.33 / metresPerPlanUnit} />
+                        </g>,
+                        () => onGo('archive', archivePhotoViews[i]),
                     ))}
-                    <rect
-                        className="bench"
-                        x={archiveBenchCenter[0] - galleryBenchSize.width / (2 * metresPerPlanUnit)}
-                        y={archiveBenchCenter[2] - galleryBenchSize.depth / (2 * metresPerPlanUnit)}
-                        width={galleryBenchSize.width / metresPerPlanUnit}
-                        height={galleryBenchSize.depth / metresPerPlanUnit}
-                        rx=".08"
-                    >
-                        <title>Banca del archivo</title>
-                    </rect>
-                    {link('archive', 'la vista del ventanal', <>
-                        <path className="visit__glazing" d={windowEdge} />
-                        <path className="visit__glazing-line" d={windowEdge} />
-                        <text x={(r.left + archiveWindow.southEndX) / 2} y={r.front + 0.88}>Ventanal</text>
-                    </>, goToWindow)}
+                    {archiveBenches.map(({ center: [x, , z], yaw }) => (
+                        <rect key={yaw} className="bench" transform={`rotate(${-yaw * 180 / Math.PI} ${x} ${z})`}
+                            x={x - galleryBenchSize.width / (2 * metresPerPlanUnit)}
+                            y={z - galleryBenchSize.depth / (2 * metresPerPlanUnit)}
+                            width={galleryBenchSize.width / metresPerPlanUnit}
+                            height={galleryBenchSize.depth / metresPerPlanUnit} rx=".08">
+                            <title>Banca del archivo</title>
+                        </rect>
+                    ))}
+                    {lookouts.map(({ title, x, pose }, i) => link('archive', title, <>
+                        <path className="visit__glazing" d={path(archiveGlazing[i])} />
+                        <path className="visit__glazing-line" d={path(archiveGlazing[i])} />
+                        <text x={x} y={courtZ + 1.44}>{title}</text>
+                    </>, () => onGo('archive', pose)))}
                     {liftMarker('archive')}
                     {room === 'archive' && camera && (
                         <circle
                             className="you"
-                            r=".18"
+                            r=".33"
                             cx={camera.position.x / metresPerPlanUnit}
                             cy={camera.position.z / metresPerPlanUnit}
                         />
@@ -134,7 +137,9 @@ export function FloorPlan({ camera, room, onGo, onGardenView, onLift, onEasel, o
                 </svg>
                 <div className="visit__list">
                     <button onClick={() => onGo('archive')}>Ir al archivo fotográfico</button>
-                    <button onClick={goToWindow}>Ver desde el ventanal</button>
+                    {lookouts.map(({ title, pose }) => (
+                        <button key={title} onClick={() => onGo('archive', pose)}>{title}</button>
+                    ))}
                     <button onClick={() => onLift('archive')}>Ir al ascensor</button>
                 </div>
             </>
@@ -185,7 +190,7 @@ export function FloorPlan({ camera, room, onGo, onGardenView, onLift, onEasel, o
                     width={2 * liftHalfSpan}
                     height={liftBackZ - liftFrontZ}
                 />
-                <text x={floor === 'archive' ? -2.45 : liftX} y={(liftFrontZ + liftBackZ) / 2 + 0.22}>
+                <text x={liftX} y={floor === 'archive' ? liftBackZ + 2.1 : (liftFrontZ + liftBackZ) / 2 + 0.22}>
                     {floor === 'archive' ? 'Ascensor' : '↕'}
                 </text>
             </a>

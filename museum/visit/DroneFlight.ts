@@ -3,10 +3,12 @@ import { home, plazaY, type DroneStation } from '../world/droneStation';
 import { backArcadeZ, poolZ, sculptureX } from '../world/gardenPlan';
 import { metresPerPlanUnit as unit } from '../world/scale';
 
-type Stage = 'parked' | 'launch' | 'fly' | 'return' | 'landing';
+type Stage = 'parked' | 'arming' | 'launch' | 'fly' | 'return' | 'landing';
 export type FlightInfo = {
     stage: Stage; visor: boolean; framingPilot: boolean; height: number; speed: number; distance: number; heading: number; limit: boolean;
+    countdown: number;
 };
+const rotorIntroSeconds = 9;
 const up = new Vector3(0, 1, 0);
 const startYaw = 0.18;
 const ceiling = 52;
@@ -28,6 +30,7 @@ export class DroneFlight {
     private visor = false;
     private watching = false;
     private elapsed = 0;
+    private flightNumber = 0;
     private lastInfo = -1;
     private yaw = startYaw;
     private pitch = -0.19;
@@ -58,7 +61,7 @@ export class DroneFlight {
             if (!this.active || this.blocked() || e.ctrlKey || e.altKey || e.metaKey) return;
             if (keys.includes(e.code)) {
                 e.preventDefault();
-                this.pressed.add(e.code);
+                if (this.stage === 'fly') this.pressed.add(e.code);
             } else if (!e.repeat) {
                 if (e.code === 'KeyV') this.switchCamera();
                 if (e.code === 'KeyF') this.switchSubject();
@@ -88,6 +91,9 @@ export class DroneFlight {
 
     get active() { return this.watching; }
     get parked() { return this.stage === 'parked'; }
+    get session() { return this.flightNumber; }
+    get arming() { return this.stage === 'arming'; }
+    get audioOffset() { return this.arming ? this.elapsed : rotorIntroSeconds; }
     get position() { return this.station.aircraft.position; }
     get motor() { return this.power * (0.72 + 0.28 * Math.min(1, this.velocity.length() / 9)); }
 
@@ -108,9 +114,19 @@ export class DroneFlight {
         this.elapsed = 0;
         this.lastInfo = -1;
     }
-    launch(visor: boolean, eye: Vector3) {
+    // Start the recording at hand contact, including the time spent lifting
+    // the controls. The camera transfers to the drone when the gesture ends.
+    takeEquipment() {
         if (!this.parked) return;
+        this.flightNumber++;
         this.resetInputs();
+        this.position.copy(home);
+        this.power = this.bank = this.tilt = 0;
+        this.change('arming');
+    }
+    launch(visor: boolean, eye: Vector3) {
+        if (this.parked) this.takeEquipment();
+        if (!this.arming || this.active) return;
         this.watching = true;
         this.visor = visor;
         this.pilot.copy(eye);
@@ -121,7 +137,6 @@ export class DroneFlight {
         this.limit = false;
         this.station.items['drone-remote'].visible = false;
         this.station.items['drone-visor'].visible = !visor;
-        this.change('launch');
         this.publish();
     }
     switchCamera() {
@@ -130,7 +145,7 @@ export class DroneFlight {
         this.publish();
     }
     switchSubject() {
-        if (!this.active || (this.stage !== 'fly' && this.stage !== 'launch')) return;
+        if (!this.active || (!this.arming && this.stage !== 'fly' && this.stage !== 'launch')) return;
         this.framing = this.framing === 'pilot' ? 'museum' : 'pilot';
         this.publish();
     }
@@ -148,6 +163,7 @@ export class DroneFlight {
         this.pitch = MathUtils.lerp(this.pitch, MathUtils.clamp(pitch, -1.54, 0.48), weight);
     }
     returnHome() {
+        if (this.arming) { this.leave(); return; }
         if (this.stage !== 'fly' && this.stage !== 'launch') return;
         this.resetInputs();
         this.framing = null;
@@ -158,7 +174,13 @@ export class DroneFlight {
     }
     leave() {
         if (!this.active) return;
-        this.returnHome();
+        if (this.arming) {
+            this.change('parked');
+            this.power = 0;
+            this.yaw = startYaw;
+            this.station.aircraft.rotation.set(0, startYaw + Math.PI, 0, 'YXZ');
+            this.station.gimbal?.quaternion.identity();
+        } else this.returnHome();
         this.watching = false;
         this.station.aircraft.visible = true;
         this.station.items['drone-remote'].visible = this.station.items['drone-visor'].visible = true;
@@ -170,6 +192,7 @@ export class DroneFlight {
         this.lastInfo = this.elapsed;
         this.report({
             visor: this.visor, framingPilot: this.framing === 'pilot', stage: this.stage, height: this.position.y - plazaY,
+            countdown: this.arming ? Math.ceil(Math.max(0, rotorIntroSeconds - this.elapsed)) : 0,
             speed: this.velocity.length(), distance: this.position.distanceTo(home),
             heading: (Math.round(-this.yaw * 180 / Math.PI) % 360 + 360) % 360, limit: this.limit,
         });
@@ -208,9 +231,9 @@ export class DroneFlight {
         this.bank = MathUtils.damp(this.bank, 0, 6, dt);
         this.tilt = MathUtils.damp(this.tilt, 0, 6, dt);
         if (this.stage === 'launch') {
-            p.y = MathUtils.lerp(home.y, 3.75, MathUtils.smootherstep(this.elapsed, 0.42, 2.7));
-            p.x = MathUtils.lerp(home.x, 11.3, MathUtils.smootherstep(this.elapsed, 1.52, 3.55));
-            if (this.elapsed >= 3.55) this.change('fly');
+            p.y = MathUtils.lerp(home.y, 3.75, MathUtils.smootherstep(this.elapsed, 0, 2.28));
+            p.x = MathUtils.lerp(home.x, 11.3, MathUtils.smootherstep(this.elapsed, 1.10, 3.13));
+            if (this.elapsed >= 3.13) this.change('fly');
         } else if (this.stage === 'return') {
             this.destination.copy(this.climbing ? p : home);
             this.destination.y = this.cruise;
@@ -246,16 +269,27 @@ export class DroneFlight {
     update(elapsed: number, aspect: number) {
         if (this.parked) return;
         const dt = Math.min(0.075, elapsed);
-        this.elapsed += dt;
+        // The intro follows active visit time even on slow frames. Only flight
+        // physics use the capped step. Hidden tabs pause the visit clock.
+        this.elapsed += this.arming ? elapsed : dt;
+        if (this.arming && this.active && this.elapsed >= rotorIntroSeconds) {
+            const overshoot = this.elapsed - rotorIntroSeconds;
+            this.change('launch');
+            this.elapsed = Math.min(overshoot, dt);
+        }
         if (this.stage === 'fly') this.manual(dt);
         else this.automatic(dt);
         if (this.active) this.aimCamera(1 - Math.exp(-dt * 9));
         const { aircraft, rotors, gimbal } = this.station;
         const onPad = this.stage === 'landing' && this.position.y <= home.y + 0.005;
         if (!this.parked) this.power = MathUtils.damp(this.power, onPad ? 0 : 1, 5, dt);
+        const spin = this.motor * (this.arming ? MathUtils.smootherstep(this.elapsed, 0, rotorIntroSeconds) : 1);
         for (let i = 0; i < rotors.length; i++)
-            rotors[i].rotation.y += (i % 2 ? -1 : 1) * dt * (38 + i * 0.42) * this.motor;
-        aircraft.rotation.set(-this.tilt, this.yaw + Math.PI, -this.bank, 'YXZ');
+            rotors[i].rotation.y += (i % 2 ? -1 : 1) * dt * (38 + i * 0.42) * spin;
+        const turn = this.arming ? 0 : this.stage === 'launch' ? MathUtils.smootherstep(this.elapsed, 0, 1.15) : 1;
+        const delta = this.yaw - startYaw;
+        const bearing = startYaw + Math.atan2(Math.sin(delta), Math.cos(delta)) * turn;
+        aircraft.rotation.set(-this.tilt, bearing + Math.PI, -this.bank, 'YXZ');
         if (gimbal) {
             this.stabilized.setFromEuler(this.lensRotation.set(-this.pitch, this.yaw + Math.PI, 0, 'YXZ'));
             gimbal.quaternion.copy(aircraft.quaternion).invert().multiply(this.stabilized);

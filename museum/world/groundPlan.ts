@@ -199,37 +199,78 @@ const chapters = [
 export type HallId = (typeof chapters)[number]['id'];
 export type Place = HallId | 'outside' | 'entry' | 'sculpture' | 'archive';
 export const archiveRoom = {
-    left: -10.8,
-    right: 0,
-    back: -28,
-    front: -22.9,
+    start: 90 * degree,
+    end: 270 * degree,
+    outer: 15.55,
     floor: galleryHeight + 0.42,
     height: 4.8,
 };
 export const galleryBenchSize = { width: 2.32, depth: 0.6, height: 0.49 };
-export const archiveBenchCenter: Point = [archiveRoom.left + 4.7, archiveRoom.floor, archiveRoom.front - 1.06];
 export const archiveWindow = {
-    westStartZ: archiveRoom.back + 0.83,
-    southEndX: archiveRoom.left + 3.35,
-    bays: 3,
-    sill: 0.72,
-    head: 3.94,
+    galleryStart: 156 * degree,
+    galleryEnd: 216 * degree,
+    sill: 0.68,
+    head: 4.05,
 };
-export const archiveWindowView: Pose = {
-    position: [archiveRoom.left + 1.65, archiveRoom.floor + 1.65, archiveRoom.front - 1.38],
-    // Look along the lower roof, past the curve of the central court into the gardens.
-    target: [-13, archiveRoom.floor + 0.28, -2.5],
-};
+// The inner edge recedes at the lift and tapers towards both lookouts.
+export function archiveInnerRadius(angle: number) {
+    return courtRadius + 0.62 + 1.75 * Math.sin(angle) ** 2;
+}
+export function archiveAngles(start: number, end: number) {
+    const steps = Math.max(1, Math.round((end - start) / (2 * degree)));
+    return Array.from({ length: steps + 1 }, (_, i) => start + (end - start) * i / steps);
+}
+const archiveArc = archiveAngles(archiveRoom.start, archiveRoom.end);
+const archiveOutside = (a: number) => polar(archiveRoom.outer, a);
+const archiveInside = (a: number) => polar(archiveInnerRadius(a), a);
+export const archiveOutline = [...archiveArc.map(archiveOutside), ...archiveArc.map(archiveInside).reverse()];
+export const archiveGlazing = [
+    [archiveInside(archiveRoom.start), ...archiveAngles(archiveRoom.start, archiveWindow.galleryStart).map(archiveOutside)],
+    [...archiveAngles(archiveWindow.galleryEnd, archiveRoom.end).map(archiveOutside), archiveInside(archiveRoom.end)],
+];
+export const archiveTrackInset = 2.65;
+export const archivePhotoAngles = [166, 184, 202].map(a => a * degree);
+export const archivePhotoPoints = archivePhotoAngles.map(a =>
+    polar(archiveRoom.outer - 0.42 / metresPerPlanUnit, a, archiveRoom.floor + 1.78));
+// Leave enough viewing distance for the entire print when the lift opens.
+export const archivePhotoViews: Pose[] = archivePhotoPoints.map((target, i) => ({
+    position: polar(archiveRoom.outer - 3.58 / metresPerPlanUnit, archivePhotoAngles[i], archiveRoom.floor + 1.65),
+    target,
+}));
+export const archiveBenches = [112, 166, 202, 248].map(degrees => {
+    const yaw = degrees * degree;
+    return {
+        center: polar(archiveInnerRadius(yaw) + 0.76, yaw, archiveRoom.floor),
+        target: polar(archiveRoom.outer - 0.2, yaw, archiveRoom.floor + 1.78),
+        yaw,
+    };
+});
+function archiveLookout(angle: number): Pose {
+    return {
+        position: polar((archiveInnerRadius(angle) + archiveRoom.outer) / 2, angle, archiveRoom.floor + 1.65),
+        target: [Math.sign(Math.sin(angle)) * 11, archiveRoom.floor + 0.2, 20],
+    };
+}
+export const archiveWindowView = archiveLookout(266 * degree);
+export const archiveEastView = archiveLookout(94 * degree);
 // The doors face the paintings in the north arc. The shaft backs onto the court.
 export type LiftFloor = 'gallery' | 'archive';
 export const liftWidth = 3.24;
 export const liftDepth = 2.68;
 export const liftHalfSpan = liftWidth / (2 * metresPerPlanUnit);
-export const liftX = archiveRoom.right - 0.1 - liftHalfSpan;
+export const liftX = -0.1 - liftHalfSpan;
 // Set the landing flush with the back of the new screen. The shaft projects
 // into the court behind the signature, leaving the entire promenade clear.
 export const liftFrontZ = courtZ - screenRadius(Math.PI) - screenHalfDepth;
 export const liftBackZ = liftFrontZ + liftDepth / metresPerPlanUnit;
+// The roof below and the upper floor share one cutout, with a recessed joint
+// around the shaft and a lip under the landing sill.
+export const liftOpening: Point[] = [
+    [liftX - liftHalfSpan - 0.009, 0, liftFrontZ - 0.016],
+    [liftX + liftHalfSpan + 0.009, 0, liftFrontZ - 0.016],
+    [liftX + liftHalfSpan + 0.009, 0, liftBackZ + 0.008],
+    [liftX - liftHalfSpan - 0.009, 0, liftBackZ + 0.008],
+];
 export const signatureZ = liftBackZ + 0.12;
 export const signatureHalfWidth = 1.93;
 export function screenAtX(x: number) {
@@ -306,10 +347,7 @@ export const rooms = chapters.map((chapter, index) => {
 export const poses = {
     ...(Object.fromEntries(rooms.map((r) => [r.id, r.pose])) as Record<HallId, Pose>),
     sculpture: { position: [1.78, 1.65, courtZ + 4.45], target: [2.54, 1.56, courtZ - 0.65] },
-    archive: {
-        position: liftLobbyPose('archive').position,
-        target: [archiveRoom.left + 8.73, archiveRoom.floor + 1.78, archiveRoom.back + 0.15],
-    },
+    archive: archivePhotoViews[1],
     outside: arrival,
     entry: { position: [0, 1.65, 7.65], target: [0, 1.95, courtZ + 2] },
 } satisfies Record<Place, Pose>;
@@ -377,14 +415,20 @@ export function floorAt(x: number, z: number, eyeY = 1.65): number | null {
     z /= metresPerPlanUnit;
     const margin = 0.28 / metresPerPlanUnit;
     if (eyeY > archiveRoom.floor) {
-        if (Math.abs(x - liftX) < liftHalfSpan + margin && z > liftFrontZ - margin && z < liftBackZ + margin)
+        const radius = Math.hypot(x, z - courtZ);
+        const angle = Math.PI + Math.atan2(-x, courtZ - z);
+        if (z > courtZ - 0.26 || radius > archiveRoom.outer - 0.28 || radius < archiveInnerRadius(angle) + 0.28)
             return null;
-        if (
-            Math.abs(x - archiveBenchCenter[0]) < galleryBenchSize.width / (2 * metresPerPlanUnit) + margin &&
-            Math.abs(z - archiveBenchCenter[2]) < galleryBenchSize.depth / (2 * metresPerPlanUnit) + margin
-        ) return null;
-        const r = archiveRoom;
-        return x > r.left + 0.35 && x < r.right - 0.35 && z > r.back + 0.35 && z < r.front - 0.35 ? r.floor : null;
+        if (Math.abs(x - liftX) < liftHalfSpan + margin && z > liftFrontZ - margin - 0.06 && z < liftBackZ + margin)
+            return null;
+        for (const { center, yaw } of archiveBenches) {
+            const dx = x - center[0], dz = z - center[2];
+            if (
+                Math.abs(dx * Math.cos(yaw) - dz * Math.sin(yaw)) < galleryBenchSize.width / (2 * metresPerPlanUnit) + margin &&
+                Math.abs(dx * Math.sin(yaw) + dz * Math.cos(yaw)) < galleryBenchSize.depth / (2 * metresPerPlanUnit) + margin
+            ) return null;
+        }
+        return archiveRoom.floor;
     }
     if (
         Math.abs(x - artistEasel.x) < (0.49 * artistEasel.scale + 0.28) / metresPerPlanUnit &&

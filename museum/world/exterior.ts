@@ -531,9 +531,13 @@ function forecourt(bank: Masonry, stone: CanvasTexture) {
         );
     }
     for (const side of [-1, 1]) bank.box(pave, side * 12.4, -0.812, 19.5, 5.2, 0.124, 5);
-    // The landing ends at the ramp and stair joint, flush with their first edge.
-    const landingBack = 6.445;
-    bank.box(pave, 0, -0.085, (landingBack + 11) / 2, 15.7, 0.17, 11 - landingBack);
+    // End the exterior paving on the same chords as the foyer. A rectangular
+    // landing continued under the indoor finish with only 1 mm of clearance.
+    bank.add(pave, wedge([
+        [-7.85, 6.445],
+        ...entranceBays.map((x): Point => [x, entranceGlassZ(x)]),
+        [7.85, 6.445], [7.85, 11], [-7.85, 11],
+    ], -0.17, 0));
     // Reversed PlaneGeometry UVs would make the running bond appear to slide on the incline.
     const ramp = new PlaneGeometry(4.5, Math.hypot(6, 0.75));
     ramp.rotateX(-Math.PI / 2 + Math.atan2(0.75, 6)).translate(0, -0.375, 14);

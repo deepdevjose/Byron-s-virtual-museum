@@ -17,7 +17,9 @@ export function FlightPanel({ flight, info, muted, onSound }: {
         pad.style.setProperty('--push', y / length * 30 + 'px');
     }
     const auto = info.stage === 'return' || info.stage === 'landing';
-    const status = info.stage === 'launch' ? 'Despegando' : info.stage === 'return' ? 'Volviendo a la base'
+    const arming = info.stage === 'arming';
+    const status = arming ? `Despegue en ${info.countdown} s` :
+        info.stage === 'launch' ? 'Despegando' : info.stage === 'return' ? 'Volviendo a la base'
         : info.stage === 'landing' ? 'Aterrizando' : info.limit ? 'Límite de vuelo' : 'En vuelo';
     return <section className="flight" data-visor={info.visor} aria-label="Pilotar el dron">
         <div className="flight__header">
@@ -27,8 +29,8 @@ export function FlightPanel({ flight, info, muted, onSound }: {
                 <button onClick={onSound} aria-pressed={!muted}>{muted ? 'Activar sonido' : 'Silenciar'}</button>
                 <button onClick={() => flight.switchCamera()}>{info.visor ? 'Ver dron' : 'Usar visor'}</button>
                 {!auto && <button onClick={() => flight.switchSubject()}>{info.framingPilot ? 'Ver museo' : 'Verme'}</button>}
-                {!auto && <button onClick={() => flight.returnHome()}>Aterrizar</button>}
-                <button onClick={() => flight.leave()}>Volver a pie</button>
+                {!auto && !arming && <button onClick={() => flight.returnHome()}>Aterrizar</button>}
+                <button onClick={() => flight.leave()}>{arming ? 'Cancelar despegue' : 'Volver a pie'}</button>
             </nav>
         </div>
         <div className="flight__heading" aria-label="Rumbo">{String(info.heading).padStart(3, '0')}°</div>
@@ -39,10 +41,11 @@ export function FlightPanel({ flight, info, muted, onSound }: {
                 <span>Velocidad<b>{info.speed.toFixed(1)} m/s</b></span>
                 <span>Base<b>{Math.round(info.distance)} m</b></span>
             </div>
-            <div className="flight__help">{info.limit ? 'Sube para despejar obstáculos o cambia de dirección' :
+            <div className="flight__help">{arming ? 'Encendiendo motores · Esc para cancelar' :
+                info.limit ? 'Sube para despejar obstáculos o cambia de dirección' :
                 auto ? 'Regreso automático' : <>WASD · Volar &nbsp; Q / E · Altura &nbsp; Arrastra para mirar &nbsp; V · Cámara &nbsp; F · Encuadre &nbsp; R · Aterrizar &nbsp; Esc · Volver</>}</div>
         </div>
-        {!auto && <>
+        {info.stage === 'fly' && <>
             <div className="flight__stick" aria-label="Desplazar dron" role="group"
                 onPointerDown={e => { e.currentTarget.setPointerCapture(e.pointerId); move(e); }}
                 onPointerMove={move} onLostPointerCapture={e => {

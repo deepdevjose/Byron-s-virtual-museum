@@ -100,7 +100,7 @@ class SoundField {
     private priorDoorDistance = 0;
     private motorTail = 0;
     private nextMix = 0;
-    private aircraft?: { player: HTMLAudioElement; level: GainNode; panner: PannerNode; started: boolean };
+    private aircraft?: { player: HTMLAudioElement; level: GainNode; panner: PannerNode; started: boolean; session: number };
 
     constructor(ctx: AudioContext, media: HTMLAudioElement) {
         this.ctx = ctx;
@@ -254,19 +254,24 @@ class SoundField {
 
     private mixDrone(drone: DroneFlight | undefined, time: number) {
         // Stream the long rotor recording on demand rather than decoding it on arrival.
-        if (!this.aircraft && drone && drone.motor > 0) {
+        if (!this.aircraft && drone && !drone.parked) {
             const player = new Audio(assetUrl('./src/assets/audio/klemenflerin-drone-fly-397287.mp3'));
             player.loop = true;
             player.preservesPitch = false;
             const level = this.gain();
             const panner = this.panner(0, 0, 0, 3);
             this.ctx.createMediaElementSource(player).connect(level).connect(panner).connect(this.master);
-            this.aircraft = { player, level, panner, started: false };
+            this.aircraft = { player, level, panner, started: false, session: -1 };
         }
         const source = this.aircraft;
         if (!source) return;
         const { player, level, panner } = source;
-        if (!drone || drone.parked) {
+        if (!drone) {
+            player.pause();
+            source.started = false;
+            return;
+        }
+        if (drone.parked) {
             if (source.started) {
                 approach(level.gain, 0, time, 0.09);
                 if (level.gain.value < 0.002) {
@@ -276,13 +281,22 @@ class SoundField {
             }
             return;
         }
-        if (!source.started) {
+        // Match the recording's nine-second lead-in to the pad clock. A new
+        // pickup always restarts it, even during the previous landing fade.
+        player.playbackRate = drone.arming ? 1 : 0.84 + drone.motor * 0.23;
+        if (!source.started || source.session !== drone.session) {
+            const session = drone.session;
+            if (source.session !== session || drone.arming) player.currentTime = drone.audioOffset;
+            source.session = session;
             source.started = true;
-            void player.play().catch(() => { /* Continue the flight without audio. */ });
+            void player.play().then(() => {
+                // Compensate for a cold network request without delaying takeoff.
+                if (source.started && source.session === session && !drone.parked &&
+                    player.currentTime < drone.audioOffset - 0.12) player.currentTime = drone.audioOffset;
+            }).catch(() => { /* Continue the flight without audio. */ });
         }
         const { x, y, z } = drone.position;
         position(panner, x, y + 0.33, z);
-        player.playbackRate = 0.84 + drone.motor * 0.23;
         approach(level.gain, drone.motor * 0.31, time, 0.14);
     }
 
@@ -301,7 +315,7 @@ class SoundField {
         ] as const;
         for (const [param, value] of axes) approach(param, value, time, 0.028);
 
-        if (elapsed === 0 || time >= this.nextMix) {
+        if (elapsed === 0 || time >= this.nextMix || (drone?.arming && this.aircraft?.session !== drone.session)) {
             this.mix(x, y, z, room, doorOpening, night, time);
             this.mixDrone(elapsed ? drone : undefined, time);
             this.nextMix = time + 0.065;

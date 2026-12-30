@@ -15,7 +15,10 @@ export const speakerPositions: readonly Speaker[] = [
         const angle = from + (to - from) * fraction;
         return speaker(polar(screenRadius(angle) + screenHalfDepth + 0.13, angle, screenHeight - 0.55), screenYaw(angle), id);
     })),
-    speaker([-7.6, archiveRoom.floor + 3.7, archiveRoom.back + 0.20], 0, 'archive'),
+    ...[158, 176, 194, 210].map(degrees => {
+        const a = degrees * Math.PI / 180;
+        return speaker(polar(archiveRoom.outer - 0.23, a, archiveRoom.floor + 3.72), a + Math.PI, 'archive');
+    }),
 ];
 
 

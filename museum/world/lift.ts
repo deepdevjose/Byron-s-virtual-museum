@@ -81,7 +81,7 @@ export function buildLift(stone: Texture, probe: Texture | null, targets: Mesh[]
         parent.add(mesh);
     }
 
-    const shaftHeight = top + 2.86;
+    const shaftHeight = top + archiveRoom.height;
     // Join the side walls behind the jambs. Their outer faces used to overlap
     // across the full height of each landing, especially visible upstairs.
     const returnStart = 0.08;
@@ -90,7 +90,7 @@ export function buildLift(stone: Texture, probe: Texture | null, targets: Mesh[]
         [returnStart + returnDepth / 2, shaftHeight / 2, -half + 0.07, returnDepth, shaftHeight, 0.14],
         [returnStart + returnDepth / 2, shaftHeight / 2, half - 0.07, returnDepth, shaftHeight, 0.14],
         [0.02, (top + head) / 2, 0, 0.12, top - head, liftWidth],
-        [0.02, top + (head + 2.86) / 2, 0, 0.12, 2.86 - head, liftWidth],
+        [0.02, top + (head + archiveRoom.height) / 2, 0, 0.12, archiveRoom.height - head, liftWidth],
     ]));
     const guideMarks: Box[] = [];
     for (let y = head + 0.35; y < top; y += 0.55) {
@@ -98,6 +98,7 @@ export function buildLift(stone: Texture, probe: Texture | null, targets: Mesh[]
     }
     // End inside the partition and between the returns so the shaft has one face at each joint.
     fittings(group, trim, [[liftDepth - 0.06, shaftHeight / 2, 0, 0.09, shaftHeight, liftWidth - 0.28], ...guideMarks]);
+    fittings(group, dark, [[liftDepth / 2, top + 2.9, 0, liftDepth - 0.18, 0.1, liftWidth - 0.28]]);
 
     function landing(level: LiftFloor, elevation: number) {
         const lobby = new Group();
@@ -112,7 +113,7 @@ export function buildLift(stone: Texture, probe: Texture | null, targets: Mesh[]
             [-0.062, head + 0.046, 0, 0.095, 0.092, opening + 0.18],
             [0.025, 0.006, 0, 0.27, 0.012, opening],
         ]);
-        sign(lobby, -0.045, 2.53);
+        sign(lobby, -0.049, 2.53);
         const z = opening / 2 + pier * 0.48;
         const plate = fittings(lobby, trim, [[-0.071, 1.19, z, 0.036, 0.34, 0.19]]);
         const buttonMat = new MeshStandardMaterial({ color: '#d7bd91', metalness: 0.36, roughness: 0.31, emissive: '#ffb855', emissiveIntensity: 0.12 });
@@ -134,11 +135,22 @@ export function buildLift(stone: Texture, probe: Texture | null, targets: Mesh[]
         });
         const face = new Mesh(new PlaneGeometry(0.096, 0.096), new MeshBasicMaterial({ map: arrow, transparent: true, depthWrite: false }));
         face.rotation.y = -Math.PI / 2;
-        face.position.x = -0.014;
+        face.position.x = -0.017;
         button.add(face);
         return { doors: doors(lobby, 0.115), button };
     }
     const lower = landing('gallery', 0), upper = landing('archive', top);
+    // Wrap the exposed upper shaft and bridge the recessed floor joint.
+    // The side courses stop at the rear course, leaving the sill unobstructed.
+    const skirtStart = -0.048, skirtEnd = liftDepth - 0.015;
+    fittings(group, trim, [
+        ...[-1, 1].map((side): Box => [
+            (skirtStart + skirtEnd) / 2, top + 0.0625, side * (half + 0.019),
+            skirtEnd - skirtStart, 0.125, 0.038,
+        ]),
+        [skirtEnd + 0.024, top + 0.0625, 0, 0.048, 0.125, liftWidth + 0.076],
+    ]);
+    fittings(group, bronze, [[-0.059, top + 3.03, 0, 0.038, 0.027, liftWidth - 0.4]]);
 
     const cabHeight = 2.63, innerHalf = half - 0.18, back = liftDepth - 0.2;
     const interiorWidth = innerHalf * 2, cabFront = 0.295;
@@ -154,7 +166,7 @@ export function buildLift(stone: Texture, probe: Texture | null, targets: Mesh[]
     ]);
     // The landing sill ends at 0.16 m. Keep the moving deck on the cabin side
     // of that joint instead of rendering two almost coincident floor surfaces.
-    const deckStart = 0.165;
+    const deckStart = 0.16;
     fittings(cab, limestone, [[(back + deckStart) / 2, -0.026, 0, back - deckStart, 0.078, interiorWidth]]);
     fittings(cab, bronze, [
         [back - 0.17, 0.93, 0, 0.045, 0.052, interiorWidth - 0.34],
@@ -167,8 +179,9 @@ export function buildLift(stone: Texture, probe: Texture | null, targets: Mesh[]
     const ceilingLight = new PointLight(0xffe8ca, 7, 4);
     ceilingLight.position.set(back / 2, cabHeight - 0.12, 0);
     cab.add(ceilingLight);
-    sign(cab, cabFront + 0.036, 2.435, true);
-    const innerDoors = doors(cab, 0.24);
+    sign(cab, cabFront + 0.041, 2.435, true);
+    // Even the raised edge of each sliding leaf must clear the cabin jamb.
+    const innerDoors = doors(cab, 0.224);
     let lastReading = '';
     const callButton = (floor: LiftFloor) => (floor === 'gallery' ? lower : upper).button;
     function press(floor: LiftFloor) {

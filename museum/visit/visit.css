@@ -318,7 +318,7 @@
     padding: 0.3rem 0.6rem;
     font-size: 0.8rem;
 }
-.visit__archive-tour { display: flex; gap: .5rem; }
+.visit__archive-tour { display: flex; flex-wrap: wrap; gap: .5rem; max-width: calc(100% - 2rem); }
 @media (max-width: 580px) {
     .visit__tour.visit__archive-tour { bottom: 160px; }
 }
@@ -790,7 +790,8 @@
 .visit__lift small { color: #deccb1; }
 .visit__lift-status { pointer-events: none; }
 .visit__plan .visit__shaft { fill: #675442; stroke: #e4c48c; stroke-width: .11; }
-.visit__archive-plan text { font-size: .64px; }
+.visit__archive-plan text { font-size: 1.02px; }
+.visit__archive-plan a:is(:hover, :focus-visible) .works { stroke: #fff3cd; }
 .visit__archive-plan .visit__glazing,
 .visit__archive-plan .visit__glazing-line { fill: none; stroke-linejoin: miter; }
 .visit__archive-plan .visit__glazing { stroke: #b0cece; stroke-width: .28; }

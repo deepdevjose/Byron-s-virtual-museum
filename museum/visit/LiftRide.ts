@@ -1,7 +1,7 @@
 import { Euler, MathUtils, PerspectiveCamera, Quaternion, Vector3 } from 'three';
-import { archiveRoom, lanePoint, liftFrontZ, liftX, type LiftFloor } from '../world/groundPlan';
+import { archiveRoom, lanePoint, liftFrontZ, liftX, poses, type LiftFloor } from '../world/groundPlan';
 import type { LiftModel } from '../world/lift';
-import { metresPerPlanUnit } from '../world/scale';
+import { metresPerPlanUnit, worldPoint } from '../world/scale';
 
 const stages = [
     ['calling', 1.05], ['opening', 1.05], ['boarding', 2.75], ['closing', 1.05],
@@ -24,15 +24,15 @@ export function liftMessage({stage, to}: LiftStatus) {
 }
 const level = (floor: LiftFloor) => floor === 'archive' ? archiveRoom.floor : 0;
 const entranceZ = liftFrontZ * metresPerPlanUnit, centerX = liftX * metresPerPlanUnit;
-const waitZ = entranceZ - 2.22, insideZ = entranceZ + 1.8, exitZ = entranceZ - 2.04;
-const exitX = centerX - 0.83;
+const waitZ = entranceZ - 2.22, insideZ = entranceZ + 1.8;
 const look = (yaw: number, pitch: number) => new Quaternion().setFromEuler(new Euler(pitch, yaw, 0, 'YXZ'));
 const facingCab = look(-Math.PI, 0.015), facingHall = look(0, 0.085);
-const toward = (x: number, z: number) => look(Math.atan2(exitX - x * metresPerPlanUnit, exitZ - z * metresPerPlanUnit), 0);
-const [galleryX, , galleryZ] = lanePoint(Math.PI + 0.34);
-const facingDestination = {
-    gallery: toward(galleryX, galleryZ),
-    archive: toward(archiveRoom.left, (archiveRoom.front + archiveRoom.back) / 2),
+function exitView([x, y, z]: number[], [tx, ty, tz]: number[]) {
+    return { x, z, facing: look(Math.atan2(x - tx, z - tz), Math.atan2(ty - y, Math.hypot(x - tx, z - tz))) };
+}
+const exits = {
+    gallery: exitView([centerX - 0.83, 1.65, entranceZ - 2.04], worldPoint(lanePoint(Math.PI + 0.34, 1.65))),
+    archive: exitView(worldPoint(poses.archive.position), worldPoint(poses.archive.target)),
 };
 
 // One clock owns the car, both landing doors and the passenger. It only advances
@@ -142,8 +142,9 @@ export class LiftRide {
                 const walk = this.reduced ? Number(t >= 0.5) : MathUtils.smootherstep(t, 0, 0.72);
                 const aside = this.reduced ? walk : MathUtils.smootherstep(t, 0.4, 0.88);
                 const turn = this.reduced ? walk : MathUtils.smootherstep(t, 0.42, 1);
-                camera.position.set(MathUtils.lerp(centerX, exitX, aside), dest + 1.65, MathUtils.lerp(insideZ, exitZ, walk));
-                camera.quaternion.slerpQuaternions(facingHall, facingDestination[this.to], turn);
+                const exit = exits[this.to];
+                camera.position.set(MathUtils.lerp(centerX, exit.x, aside), dest + 1.65, MathUtils.lerp(insideZ, exit.z, walk));
+                camera.quaternion.slerpQuaternions(facingHall, exit.facing, turn);
                 break;
             }
             case 'sealing':

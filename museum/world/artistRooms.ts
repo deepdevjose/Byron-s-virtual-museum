@@ -3,29 +3,29 @@ import { archiveImage } from '../editorial/artistArchive';
 import { visitArchivePhotos } from './visitArchivePhotos';
 import { addArchiveArchitecture } from './archiveArchitecture';
 import { canvasMap } from './exteriorMaterials';
-import { archiveRoom as room, liftFrontZ, liftX } from './groundPlan';
-import { metresPerPlanUnit } from './scale';
-import { paintingFinish } from './painting';
+import {
+    archivePhotoAngles, archivePhotoPoints, archiveRoom as room, archiveTrackInset, courtZ, liftFrontZ, liftX, polar,
+} from './groundPlan';
+import { metresPerPlanUnit, worldPoint } from './scale';
+import { frameRim, paintingFinish } from './painting';
 
 export function buildArtistRooms(stone: Texture, floor: Texture, targets: Mesh[], skylight: Color, night: { value: number }) {
     const group = new Group();
     group.name = 'Archivo fotográfico';
-    group.position.set(room.left, room.floor, room.back);
+    group.position.set(0, room.floor, courtZ);
     group.scale.set(1 / metresPerPlanUnit, 1, 1 / metresPerPlanUnit);
 
-    // The portrait hangs downstairs. The other three photographs line the north wall.
-    const photoCenters = visitArchivePhotos.slice(1).map((_, i) => (2.03 + i * 3.35) * metresPerPlanUnit);
-    const railZ = 2.65;
-    addArchiveArchitecture(group, stone, floor, targets, photoCenters, railZ, skylight);
+    addArchiveArchitecture(group, stone, floor, targets, skylight);
     const width = 2.66,
         height = 2.5;
     const pw = 900,
         ph = Math.round((pw * height) / width),
         margin = 45,
         foot = 108;
-    const frameGeometry = new BoxGeometry(width + 0.07, height + 0.06, 0.1);
+    const frameGeometry = frameRim(width, height, 0.11).translate(0, 0, -0.018);
+    const backing = new BoxGeometry(width + 0.06, height + 0.06, 0.21).translate(0, 0, -0.125);
     const printGeometry = new PlaneGeometry(width, height);
-    const panels = photoCenters.map((x, i) => {
+    const panels = archivePhotoPoints.map((position, i) => {
         const item = visitArchivePhotos[i + 1];
         const map = canvasMap(pw, ph, (ctx) => {
             ctx.fillStyle = '#eee5d4';
@@ -34,18 +34,20 @@ export function buildArtistRooms(stone: Texture, floor: Texture, targets: Mesh[]
             ctx.font = '49px Georgia';
             ctx.fillText(item.title, margin + 12, ph - 46, pw - 2 * margin);
         });
-        const worldX = room.left * metresPerPlanUnit + x;
+        const angle = archivePhotoAngles[i], yaw = angle + Math.PI;
+        const lamp = polar(room.outer - archiveTrackInset / metresPerPlanUnit, angle, room.floor + room.height - 0.35);
         const finish = paintingFinish(
-            { position: [worldX / metresPerPlanUnit, room.floor + 1.78, room.back + 0.352 / metresPerPlanUnit], yaw: 0 },
-            { source: new Vector3(worldX, room.floor + room.height - 0.35, room.back * metresPerPlanUnit + railZ) },
+            { position, yaw }, { source: new Vector3().fromArray(worldPoint(lamp)) },
             map, null, width, height, night,
         );
+        const mount = new Group();
+        mount.position.set(position[0] * metresPerPlanUnit, position[1] - room.floor, (position[2] - courtZ) * metresPerPlanUnit);
+        mount.rotation.y = yaw;
         const frame = new Mesh(frameGeometry, finish.rim);
-        frame.position.set(x, 1.78, 0.3);
         const surface = new Mesh(printGeometry, finish.canvas);
         surface.userData.artworkId = 'archive-photo-' + (i + 1);
-        surface.position.set(x, 1.78, 0.352);
-        group.add(frame, surface);
+        mount.add(new Mesh(backing, finish.rim), frame, surface);
+        group.add(mount);
         targets.push(frame, surface);
         return { map, item };
     });

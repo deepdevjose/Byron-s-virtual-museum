@@ -1,0 +1,97 @@
+{
+  "timestamp": "2026-12-01T16:54:43.706Z",
+  "gpu": {
+    "engine": "WebGLRenderer",
+    "threeRevision": "183",
+    "backend": "webgl2",
+    "requestedPowerPreference": "high-performance",
+    "contextPowerPreference": "high-performance",
+    "renderer": "ANGLE (Intel, Mesa Intel(R) Graphics (MTL), OpenGL ES 3.2)",
+    "vendor": "Google Inc. (Intel)",
+    "source": "WEBGL_debug_renderer_info",
+    "softwareRenderer": null,
+    "compressionExtensions": [
+      "WEBGL_compressed_texture_astc",
+      "WEBGL_compressed_texture_etc",
+      "WEBGL_compressed_texture_etc1",
+      "WEBGL_compressed_texture_s3tc",
+      "WEBGL_compressed_texture_s3tc_srgb"
+    ],
+    "maxTextureSize": 16384
+  },
+  "browser": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/151.0.0.0 Safari/537.36",
+  "mode": "high",
+  "profile": "high",
+  "targetFrameMs": 16.7,
+  "recentFrameTimes": {
+    "fps": 0,
+    "p95Ms": null,
+    "p99Ms": null,
+    "frames": 0
+  },
+  "contextLosses": 0,
+  "devicePixelRatio": 1,
+  "pixelRatio": 1,
+  "canvasCSS": [
+    1440,
+    900
+  ],
+  "drawingBuffer": [
+    1440,
+    900
+  ],
+  "readyAtMs": 2449.800000000745,
+  "clickToReadyMs": 1569,
+  "completedRoute": null,
+  "qualityChanges": [
+    {
+      "atMs": 1207.5999999996275,
+      "quality": "high",
+      "ratio": 1
+    }
+  ],
+  "drawCalls": 24,
+  "triangles": 8818,
+  "resources": {
+    "geometries": 51,
+    "textures": 23
+  },
+  "materialTextureStorage": {
+    "textureCount": 18,
+    "estimatedBytes": 24782256,
+    "unknownCount": 0,
+    "lightmaps": [
+      {
+        "width": 640,
+        "height": 640,
+        "halfFloat": true,
+        "estimatedBytes": 3276800
+      }
+    ],
+    "scope": "Texturas referenciadas en materiales. Estimación de almacenamiento, excluye targets, profundidad, réplicas del driver y formatos desconocidos."
+  },
+  "openingTransfer": {
+    "budgetBytes": {
+      "javascript": 550000,
+      "geometryGLB": 1300000,
+      "texturesKTX2": 450000,
+      "lightmapsEXR": 1200000,
+      "decoders": 600000,
+      "other": 900000
+    },
+    "transferredBytes": {
+      "javascript": 280685,
+      "geometryGLB": 1636944,
+      "texturesKTX2": 197954,
+      "lightmapsEXR": 1191962,
+      "decoders": 551046,
+      "other": 1054802
+    },
+    "totalReportedBytes": 4913393,
+    "requestCount": 20,
+    "cachedOrOpaqueCount": 0,
+    "opaqueExternalCount": 0,
+    "withinFirstViewTotal": true,
+    "scope": "Solicitudes de la navegación hasta la primera vista. Un GLB cuenta entero como geometría. Los decodificadores embebidos en un bundle se contabilizan con ese bundle. Medir el presupuesto con build de producción y caché fría."
+  }
+}

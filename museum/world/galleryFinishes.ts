@@ -222,11 +222,8 @@ export function exhibitFloor(base: MeshStandardMaterial, finish: GalleryFinish, 
                 vec2 lane = (vec2(vLightMapUv.x, 1.0 - vLightMapUv.y) - floorTile.xy) / (floorTile.zw - floorTile.xy);
                 float radial = lane.y;
                 float aa = max(fwidth(radial), 0.0002);
-                float edge = min(radial, 1.0 - radial);
-                float occlusion = 1.0 - smoothstep(0.0, 0.07, edge);
                 float inlay = smoothstep(.900 - aa, .900 + aa, radial) - smoothstep(.906 - aa, .906 + aa, radial);
-                diffuseColor.rgb = mix(diffuseColor.rgb, floorInlay, inlay * 0.74);
-                diffuseColor.rgb *= 1.0 - 0.36 * occlusion;`,
+                diffuseColor.rgb = mix(diffuseColor.rgb, floorInlay, inlay * 0.74);`,
                 )
                 .replace(
                     '#include <lights_fragment_end>',

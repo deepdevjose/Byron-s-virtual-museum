@@ -1,0 +1,59 @@
+:root {
+  --ease-gallery:cubic-bezier(.22,.65,.3,1);
+  --ease-dissolve:cubic-bezier(.42,0,.32,1);
+  --ease-leave:cubic-bezier(.4,0,.7,.5);
+  --visit-half:calc(var(--motion-visit) / 2);
+}
+
+/* Shared controls in the editorial pages, the plaza and the galleries. */
+:is(.ed-shell,.ed-dialog,.ed-recovery,.visit) :is(button,a,summary,select) {
+  --response:var(--motion-button);
+  transition-property:background-color,border-color,color,text-decoration-color,filter;
+  transition-duration:var(--response);
+  transition-timing-function:var(--ease-gallery);
+}
+:is(.ed-shell,.ed-dialog,.visit) :is(a,.ed-text-link,summary) { --response:var(--motion-link); }
+:is(.ed-shell,.ed-dialog,.ed-recovery,.visit) :is(button,a,summary):active {
+  --response:var(--motion-press);
+  filter:brightness(.9);
+}
+.visit button:enabled:is(:hover,:focus-visible) { border-color:var(--ed-paper); }
+.visit button:enabled:hover:not(:active) { filter:brightness(1.12); }
+
+@keyframes museum-fade-in { from { opacity:0; } to { opacity:1; } }
+@keyframes museum-fade-out { from { opacity:1; } to { opacity:0; } }
+@keyframes museum-rise { from { opacity:0; translate:0 16px; } to { opacity:1; translate:0 0; } }
+@keyframes museum-dialog-in {
+  from { opacity:0; translate:0 12px; scale:.98; }
+  to { opacity:1; translate:0 0; scale:1; }
+}
+@keyframes museum-dialog-out {
+  to { opacity:0; translate:0 12px; scale:.98; }
+}
+@keyframes museum-menu-in { from { opacity:0; translate:0 6px; } to { opacity:1; translate:0 0; } }
+
+@media (prefers-reduced-motion:no-preference) {
+  :is(.ed-dialog,.visit__dialog)[open],.visit__intro-panel {
+    animation:museum-dialog-in var(--motion-modal) var(--ease-gallery);
+  }
+  :is(.ed-dialog,.visit__dialog)[open]::backdrop {
+    animation:museum-fade-in var(--motion-modal) var(--ease-dissolve);
+  }
+  :is(.ed-dialog,.visit__dialog)[open][data-closing] {
+    animation:museum-dialog-out var(--motion-close) var(--ease-leave) forwards;
+    pointer-events:none;
+  }
+  :is(.ed-dialog,.visit__dialog)[open][data-closing]::backdrop {
+    animation:museum-fade-out var(--motion-close) var(--ease-leave) forwards;
+  }
+  :is(.ed-dialog,.ed-shell,.visit) details[open] > :not(summary) {
+    animation:museum-menu-in var(--motion-menu) var(--ease-gallery);
+  }
+  .ed-loading__inner { animation:museum-fade-in var(--motion-menu) var(--ease-gallery) var(--motion-press) backwards; }
+}
+@media (prefers-reduced-motion:reduce) {
+  :is(.ed-shell,.ed-dialog,.ed-loading,.ed-recovery,.visit) *,
+  :is(.ed-shell,.ed-dialog,.visit) *::after {
+    transition:none!important; scroll-behavior:auto!important;
+  }
+}

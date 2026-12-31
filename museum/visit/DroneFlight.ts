@@ -1,7 +1,7 @@
 import { Euler, MathUtils, PerspectiveCamera, Quaternion, Vector2, Vector3 } from 'three';
 import { home, plazaY, type DroneStation } from '../world/droneStation';
 import { backArcadeZ, poolZ, sculptureX } from '../world/gardenPlan';
-import { metresPerPlanUnit as unit } from '../world/scale';
+import { landscapeFar, metresPerPlanUnit as unit } from '../world/scale';
 
 type Stage = 'parked' | 'arming' | 'launch' | 'fly' | 'return' | 'landing';
 export type FlightInfo = {
@@ -25,7 +25,7 @@ function clearance(x: number, z: number) {
 }
 
 export class DroneFlight {
-    readonly camera = new PerspectiveCamera(70, 1, 0.06, 420);
+    readonly camera = new PerspectiveCamera(70, 1, 0.06, landscapeFar);
     private stage: Stage = 'parked';
     private visor = false;
     private watching = false;

@@ -27,9 +27,10 @@ import { canvasMap, seeded } from '../world/exteriorMaterials';
 import { Footfalls, runningBlend, walkSpeed } from './gait';
 import { disposeCharacter, loadCharacter, visitorModels, type VisitorAvatar } from '../world/characterAssets';
 import { ImportedVisitor } from './ImportedVisitor';
+import { subsurface } from '../world/subsurface';
 
 export type VisitorAction = 'press' | 'page' | 'drink' | 'read' | 'pet' | 'visor' | 'pilot';
-type HeldProp = 'water' | 'tea' | 'book' | Group;
+type HeldProp = 'water' | 'book' | Group;
 type Pose = { speed: number; footfall?: number; phase?: number; floor?: number; seated?: boolean };
 type Band = [y: number, xRadius: number, zRadius: number, centerZ?: number];
 type Build = { shoulder: number; hip: number; jacket: string; shirt: string; pants: string; skin: string; shoes: string };
@@ -41,7 +42,7 @@ type Rig = {
     arms: [Arm, Arm];
     legs: [Joint, Joint];
     shape: Build;
-    props: Record<'water' | 'tea' | 'book', Group>;
+    props: Record<'water' | 'book', Group>;
     dispose: () => void;
 };
 
@@ -122,6 +123,7 @@ function buildRig(avatar: VisitorAvatar): Rig {
     const seam = new MeshStandardMaterial({ color: new Color(shape.pants).multiplyScalar(0.75), roughness: 0.94 });
     const button = new MeshStandardMaterial({ color: '#6c5543', roughness: 0.52 });
     const skin = new MeshPhysicalMaterial({ color: shape.skin, roughness: 0.66, sheen: 0.25, sheenColor: new Color('#c88776') });
+    subsurface(skin, 'skin');
     const nail = new MeshPhysicalMaterial({ color: new Color(shape.skin).lerp(new Color('#ecc1af'), 0.45), roughness: 0.44 });
     const leather = new MeshStandardMaterial({ color: shape.shoes, map: maps[0], bumpMap: maps[0], bumpScale: 0.0006, roughness: 0.63 });
     const sole = new MeshStandardMaterial({ color: '#342f29', roughness: 0.92 });
@@ -281,22 +283,16 @@ function buildRig(avatar: VisitorAvatar): Rig {
         return { upper, lower, end, firstLength: 0.286, secondLength: 0.264, fingers, thumb };
     }) as [Arm, Arm];
 
-    const ceramic = new MeshStandardMaterial({ color: '#d4c6ab', roughness: 0.28 });
     const glass = new MeshPhysicalMaterial({ color: '#c7e4e1', transparent: true, opacity: 0.56, roughness: 0.22, metalness: 0.13, side: DoubleSide });
     const water = new MeshStandardMaterial({ color: '#8ebabe', roughness: 0.16, transparent: true, opacity: 0.66 });
-    const tea = new MeshStandardMaterial({ color: '#8b5630', roughness: 0.24 });
     const bookCover = new MeshStandardMaterial({ color: '#415752', roughness: 0.78, map: maps[0] });
     const bookPage = new MeshStandardMaterial({ color: '#e6d8bc', roughness: 0.91 });
     const textColor = new MeshStandardMaterial({ color: '#575048', roughness: 0.96 });
-    function cup(container: Material, drink: Material, handle: boolean) {
-        const group = new Group();
-        const size = handle ? 0.048 : 0.040, top = handle ? 0.088 : 0.112;
-        mesh(group, new CylinderGeometry(size, size * 0.78, top, 26, 1, true), container).position.y = top / 2;
-        mesh(group, new CylinderGeometry(size * 0.89, size * 0.75, top * 0.72, 26), drink).position.y = top * 0.36;
-        mesh(group, new TorusGeometry(size, 0.0028, 8, 28).rotateX(Math.PI / 2), container).position.y = top;
-        if (handle) mesh(group, new TorusGeometry(0.024, 0.0055, 8, 21), container).position.set(size - 0.002, top * 0.55, 0);
-        return group;
-    }
+    const waterGlass = new Group();
+    const glassRadius = 0.040, glassHeight = 0.112;
+    mesh(waterGlass, new CylinderGeometry(glassRadius, glassRadius * 0.78, glassHeight, 26, 1, true), glass).position.y = glassHeight / 2;
+    mesh(waterGlass, new CylinderGeometry(glassRadius * 0.89, glassRadius * 0.75, glassHeight * 0.72, 26), water).position.y = glassHeight * 0.36;
+    mesh(waterGlass, new TorusGeometry(glassRadius, 0.0028, 8, 28).rotateX(Math.PI / 2), glass).position.y = glassHeight;
     const book = new Group();
     mesh(book, new BoxGeometry(0.38, 0.015, 0.245), bookCover);
     for (const side of leftAndRight) {
@@ -310,7 +306,7 @@ function buildRig(avatar: VisitorAvatar): Rig {
                 .position.set(side * 0.092, 0.0203, -0.077 + row * 0.014);
         }
     }
-    const props = { water: cup(glass, water, false), tea: cup(ceramic, tea, true), book };
+    const props = { water: waterGlass, book };
     // Clothes and details sharing the same joint and material render as one mesh.
     function mergeDetails(root: Group) {
         const batches = new Map<Material, Mesh<BufferGeometry, Material>[]>();
@@ -378,13 +374,13 @@ export class VisitorBody {
         aircraft: Vector3; yaw: number;
     };
 
-    constructor(private camera: PerspectiveCamera, avatar: VisitorAvatar = 'woman') {
+    constructor(private camera: PerspectiveCamera, avatar: VisitorAvatar = 'woman', deferAvatar = false) {
         this.id = avatar;
         this.rig = buildRig(avatar);
         this.group.name = 'Cuerpo del visitante';
         this.attachRig();
         this.update(0);
-        this.loadAvatar();
+        if (!deferAvatar) this.loadAvatar();
     }
 
     private attachRig() {
@@ -396,7 +392,11 @@ export class VisitorBody {
     get busy() { return this.action !== null; }
 
     setAvatar(id: VisitorAvatar) {
-        if (this.busy || id === this.id) return;
+        if (this.busy) return;
+        if (id === this.id) {
+            if (!this.request) this.loadAvatar();
+            return;
+        }
         this.rig.dispose();
         this.imported?.dispose();
         this.pending?.dispose();
@@ -426,6 +426,7 @@ export class VisitorBody {
     startPiloting(remote: Group, visor: Group, aircraft: Vector3) {
         // Share the station's meshes and textures. Only the transforms belong to the pilot.
         this.stopPiloting();
+        if (!this.request) this.loadAvatar();
         this.pilot = {
             remote: remote.clone(), visor: visor.clone(),
             aircraft, yaw: this.euler.setFromQuaternion(this.camera.quaternion, 'YXZ').y,
@@ -550,8 +551,7 @@ export class VisitorBody {
             this.poseArm(i, phase, moving, run, torsoDrop, forwardLean, sway, current, planted);
         }
         this.imported?.update(elapsed, step, reduced ? 0 : this.blendSpeed,
-            Math.max(crouch, sit, loweredEye), this.rig.arms, this.rig.legs, planted,
-            current?.id === 'read' || current?.id === 'visor' || current?.id === 'pilot');
+            Math.max(crouch, sit, loweredEye), this.rig.arms, this.rig.legs, planted, current?.id);
         if (this.imported && current?.attached && this.held.visible) {
             const wrist = this.group.worldToLocal(this.imported.handPosition(this.scratch.a));
             this.held.position.add(wrist.sub(this.rig.arms[1].end.position));

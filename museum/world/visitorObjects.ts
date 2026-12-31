@@ -1,5 +1,4 @@
 import {
-    CircleGeometry,
     CylinderGeometry,
     DoubleSide,
     Group,
@@ -8,7 +7,6 @@ import {
     MeshBasicMaterial,
     MeshStandardMaterial,
     PlaneGeometry,
-    TorusGeometry,
     Vector2,
     Vector3,
     type BufferGeometry,
@@ -17,16 +15,15 @@ import {
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { artistBio } from '../editorial/artistArchive';
 import { canvasMap, seeded, timber } from './exteriorMaterials';
-import { benchX, mosaicNearZ, seatingBays } from './gardenPlan';
+import { mosaicNearZ } from './gardenPlan';
 import { floorAt } from './groundPlan';
 import { metresPerPlanUnit as scale } from './scale';
 
-type Kind = 'water' | 'tea' | 'book';
+type Kind = 'water' | 'book';
 type Station = { kind: Kind; position: [number, number]; yaw: number };
 
 const labels = {
     water: { title: 'Agua', hint: 'Beber agua' },
-    tea: { title: 'Té', hint: 'Tomar té' },
     book: { title: 'Byron Gálvez', hint: 'Leer la biografía' },
 } satisfies Record<Kind, { title: string; hint: string }>;
 
@@ -34,11 +31,8 @@ function stations(): Station[] {
     const random = seeded(19412009);
     const side = random() < 0.5 ? -1 : 1;
     const nearSide = side * (2.20 + random() * 0.44);
-    const farSide = -side * (benchX - 1.29);
-    const farZ = seatingBays[2 + Math.floor(random() * 4)] - 0.38;
     return [
         { kind: 'water', position: [nearSide, mosaicNearZ - 1.5], yaw: -side * 0.58 },
-        { kind: 'tea', position: [farSide, farZ], yaw: side * 1.48 },
         { kind: 'water', position: [2.19, 6.27], yaw: -0.52 },
         { kind: 'book', position: [-2.66, -6.02], yaw: 0.40 },
     ];
@@ -49,38 +43,6 @@ function part(parent: Group, geometry: BufferGeometry, material: Material, x = 0
     object.position.set(x, y, z);
     parent.add(object);
     return object;
-}
-
-function porcelain() {
-    const random = seeded(23391);
-    const glaze = canvasMap(256, 256, (context) => {
-        context.fillStyle = '#e4d6bb';
-        context.fillRect(0, 0, 256, 256);
-        for (let i = 0; i < 3700; i++) {
-            context.fillStyle = random() < 0.6 ? 'rgba(91,49,31,.10)' : 'rgba(255,251,220,.32)';
-            context.fillRect(random() * 256, random() * 256, 0.5 + random() * 2, 0.5 + random() * 2);
-        }
-        context.fillStyle = '#697254';
-        context.fillRect(0, 212, 256, 4);
-        context.fillRect(0, 226, 256, 29);
-    });
-    return new MeshStandardMaterial({ map: glaze, bumpMap: glaze, bumpScale: 0.00015, roughness: 0.27 });
-}
-
-function ceramicTea(glaze: Material) {
-    const cup = new Group();
-    cup.name = 'Taza de té';
-    const profile = [
-        [0, 0.005], [0.047, 0.005], [0.053, 0.008], [0.059, 0.014], [0.063, 0.032],
-        [0.069, 0.059], [0.071, 0.083], [0.070, 0.088], [0.066, 0.089], [0.063, 0.085],
-        [0.061, 0.060], [0.056, 0.027], [0.049, 0.018], [0, 0.018],
-    ];
-    part(cup, new LatheGeometry(profile.map(([r, y]) => new Vector2(r, y)), 36), glaze);
-    const handle = part(cup, new TorusGeometry(0.032, 0.008, 12, 28), glaze, 0.079, 0.052);
-    handle.scale.set(0.88, 1, 0.68);
-    const liquid = new MeshStandardMaterial({ color: '#975323', roughness: 0.24, metalness: 0.08 });
-    part(cup, new CircleGeometry(0.063, 36), liquid, 0, 0.076).rotation.x = -Math.PI / 2;
-    return cup;
 }
 
 function waterGlass() {
@@ -177,8 +139,7 @@ export function createVisitorObjects(targets: Mesh[], shade: MeshBasicMaterial) 
     const brass = new MeshStandardMaterial({ color: '#a68755', metalness: 0.56, roughness: 0.37 });
     const coaster = new MeshStandardMaterial({ color: '#665344', roughness: 0.92 });
     const hidden = new MeshBasicMaterial({ visible: false, side: DoubleSide });
-    const glaze = porcelain();
-    const cupMaterials = { water: waterGlass(), tea: ceramicTea(glaze) };
+    const glass = waterGlass();
     const signWidth = 0.25, signHeight = 0.068;
     const labels3d = Object.fromEntries(Object.entries(labels).map(([kind, { title }]) => [kind, new MeshBasicMaterial({
         map: canvasMap(512, 140, (context) => {
@@ -228,13 +189,9 @@ export function createVisitorObjects(targets: Mesh[], shade: MeshBasicMaterial) 
         const top = part(trays, new RoundedBoxGeometry(width, 0.052, depth, 2, 0.011), wood);
         top.castShadow = top.receiveShadow = true;
         if (isBook) part(trays, new RoundedBoxGeometry(0.62, 0.028, 0.024, 1, 0.003), brass, 0, 0.039, 0.188);
-        else {
-            const saucer = kind === 'tea' ? glaze : coaster;
-            part(trays, new CylinderGeometry(0.106, 0.090, 0.012, 32), saucer, 0, 0.031);
-        }
-        const handProp = isBook ? biography() : cupMaterials[kind].clone(true);
+        else part(trays, new CylinderGeometry(0.106, 0.090, 0.012, 32), coaster, 0, 0.031);
+        const handProp = isBook ? biography() : glass.clone(true);
         handProp.position.y = isBook ? 0.031 : 0.037;
-        if (kind === 'tea') handProp.rotation.y = -0.25;
         trays.add(handProp);
 
         const sign = part(stand, new PlaneGeometry(signWidth, signHeight), labels3d[kind], 0,

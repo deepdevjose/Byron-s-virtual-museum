@@ -8,7 +8,7 @@ type Action = {
     contact?: () => void;
     finish?: () => void;
     release?: () => void;
-    prop?: 'water' | 'tea' | 'book' | Group;
+    prop?: 'water' | 'book' | Group;
     objectBusy?: () => boolean;
 };
 export class ReachAction {

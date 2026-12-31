@@ -93,6 +93,9 @@ export function paintingFinish(mount: Pick<PictureMount, 'position' | 'yaw'> & {
                     float peak = max(outgoingLight.r, max(outgoingLight.g, outgoingLight.b));
                     if (peak > 0.82) outgoingLight *= (1.0 - 0.18 * exp((0.82 - peak) / 0.18)) / peak;
                     #include <opaque_fragment>
+                    // Opaque RGB has its own exposure. Reserve zero alpha for
+                    // stills, photographic prints and the film on this canvas.
+                    gl_FragColor.a = 0.;
                 `);
             }
             // Evaluate just the track head aimed at this work with Three's

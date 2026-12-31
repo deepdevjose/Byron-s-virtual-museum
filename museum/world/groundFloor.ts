@@ -30,6 +30,7 @@ import { canvasMap, timber } from './exteriorMaterials';
 import { architecturalWash } from './courtLighting';
 import { exhibitCeiling, exhibitFloor, exhibitWall, galleryFinishes } from './galleryFinishes';
 import { createChapterLights } from './chapterLights';
+import type { GroundOcclusion } from './ambientOcclusion';
 import type { ExhibitBeam } from './painting';
 import { observationMounts } from './observations';
 import { planterFinishes, planterLeaves } from './interiorPlanter';
@@ -152,7 +153,7 @@ function isolateCourt(model: Object3D) {
     return surfaces;
 }
 
-export function buildGroundFloor(model: Object3D, shade: MeshBasicMaterial) {
+export function buildGroundFloor(model: Object3D, shade: MeshBasicMaterial, ao: GroundOcclusion) {
     const materials = isolateCourt(model);
     const group = new Group();
     group.name = 'Planta baja';
@@ -160,6 +161,7 @@ export function buildGroundFloor(model: Object3D, shade: MeshBasicMaterial) {
         floor = materials.get('PavimentoSala')!,
         lid = materials.get('CieloSala')!;
     const stone = materials.get('Pietra')!;
+    const floorFinishes = new Set<Material>([floor]);
     for (const mat of [wall, floor, lid, stone]) mat.side = DoubleSide;
     const bronze = materials.get('Bronzo')!,
         wood = materials.get('Legno')!,
@@ -172,9 +174,14 @@ export function buildGroundFloor(model: Object3D, shade: MeshBasicMaterial) {
         if (g.index) g.dispose();
         parts.set(mat, bucket);
     }
-    // Short-range ambient occlusion stays attached to the actual supports,
-    // including when the sun is down or real-time shadows are disabled.
+    // The archive benches sit above a different room. Keep their existing
+    // contact planes separate from the ground-level visibility map.
     function contact([x, y, z]: Point, w: number, d: number, yaw = 0) {
+        if (y < 1) {
+            const spread = Math.min(w, d) / metresPerPlanUnit;
+            ao.box(x, z, w * .61 / metresPerPlanUnit, d * .52 / metresPerPlanUnit, spread * .63, w > 1 ? .35 : .56, yaw);
+            return;
+        }
         add(shade, new PlaneGeometry(w / metresPerPlanUnit, d / metresPerPlanUnit)
             .rotateX(-Math.PI / 2).rotateY(yaw).translate(x, y + 0.007, z));
     }
@@ -233,6 +240,7 @@ export function buildGroundFloor(model: Object3D, shade: MeshBasicMaterial) {
     }
     const lift = (p: Point, y: number): Point => [p[0], y, p[2]];
     function wallPanel(a: Point, b: Point, top: number, mat: Material, tile: number[], bottom = 0, u0 = 0, u1 = 1) {
+        if (bottom <= 0) ao.wall(a, b);
         panel(mat, [lift(a, bottom), lift(b, bottom), lift(b, top), lift(a, top)], tile, u0, u1, bottom / top, 1);
     }
     function face(a: Point, b: Point, top: number, mat = wall, tile = sideWall, bottom = 0) {
@@ -343,6 +351,7 @@ export function buildGroundFloor(model: Object3D, shade: MeshBasicMaterial) {
     for (let i = 0; i < vertices.count; i++)
         uv.setXY(i, vertices.getX(i) * metresPerPlanUnit / 2.4, (vertices.getZ(i) - courtZ) * metresPerPlanUnit / 2.4);
     const pavement = new Mesh(slab, materials.get('Pavimento')!);
+    ao.receive(slab, pavement.material);
     pavement.receiveShadow = true;
     group.add(pavement);
     const cloth = canvasMap(128, 128, (ctx) => {
@@ -409,6 +418,7 @@ export function buildGroundFloor(model: Object3D, shade: MeshBasicMaterial) {
         const featureWall = finish.feature && exhibitWall(wall, finish, displayTile, targets, 'feature');
         const soffitMaterial = exhibitCeiling(lid, finish, ceilingTile);
         const displayFloor = exhibitFloor(floor, finish, floorTile, [...targets, ...screenFinishes[room.number - 1].targets]);
+        floorFinishes.add(displayFloor);
         const diffuser = new MeshStandardMaterial({ color: '#fff7ee', emissive: finish.key, roughness: 0.44 });
         diffuser.name = 'Luz de galería · ' + room.title;
         diffuser.userData.dayGlow = 1.8;
@@ -527,6 +537,7 @@ export function buildGroundFloor(model: Object3D, shade: MeshBasicMaterial) {
             segment(rail, inlayEdge(room.start, 0.024), ends[1], inlayY - 0.002, 0.004, 0.038);
             // A pair of half-round piers marks each chapter without a door.
             for (const [i, end] of ends.entries()) {
+                ao.disc(end[0], end[2], .17, .36, .49);
                 const h = i ? height : screenHeight;
                 add(rail, new CylinderGeometry(0.17, 0.17, h, 24).translate(end[0], h / 2, end[2]));
                 add(gold, new CylinderGeometry(0.178, 0.178, 0.075, 24).translate(end[0], h - 0.07, end[2]));
@@ -566,8 +577,7 @@ export function buildGroundFloor(model: Object3D, shade: MeshBasicMaterial) {
     const pedestal = new MeshStandardMaterial({ color: '#c9bdac', map: stone.map, roughness: 0.72 });
     for (const stand of sculptureStands) {
         const [x, , z] = stand.position;
-        contact(stand.position, 2.15, 2.0, stand.angle);
-        contact(stand.position, 1.61, 1.53, stand.angle);
+        ao.box(x, z, 1.05 / metresPerPlanUnit, .98 / metresPerPlanUnit, .49, .62, stand.angle);
         furniture(wood, [x, 0.055, z], 1.05, 0.11, 0.98, stand.angle);
         furniture(pedestal, [x, 0.46, z], 1.13, 0.7, 1.04, stand.angle);
         furniture(bronze, [x, 0.83, z], 1.05, 0.04, 0.98, stand.angle);
@@ -734,6 +744,9 @@ export function buildGroundFloor(model: Object3D, shade: MeshBasicMaterial) {
             mesh.material.onBeforeCompile = material.onBeforeCompile;
             mesh.material.customProgramCacheKey = material.customProgramCacheKey;
             chapterLights.bindCourt(mesh.material);
+        }
+        if (floorFinishes.has(material) && mesh.material instanceof MeshStandardMaterial) {
+            ao.receive(mesh.geometry, mesh.material);
         }
         mesh.castShadow = material === pedestal || material === wood ||
             ['Gesso', 'Pietra', 'CieloSala'].includes(material.name);

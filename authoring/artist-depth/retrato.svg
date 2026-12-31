@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1020" height="1500" viewBox="0 0 1020 1500">
+  <!-- Nearness for img-auto-parallax. The face is a single plane at 176/255. -->
+  <defs>
+    <linearGradient id="wall" x1="0" x2="1" y1=".6" y2=".3">
+      <stop stop-color="#383838"/><stop offset="1" stop-color="#0b0b0b"/>
+    </linearGradient>
+    <linearGradient id="knit" x1=".28" x2=".54" y1="0" y2="1">
+      <stop stop-color="#7e7e7e"/><stop offset=".36" stop-color="#999"/>
+      <stop offset=".87" stop-color="#bcbcbc"/><stop offset="1" stop-color="#aaa"/>
+    </linearGradient>
+    <linearGradient id="sleeve" x1=".5" x2=".5" y1="0" y2="1">
+      <stop stop-color="#888"/><stop offset=".42" stop-color="#aaa"/>
+      <stop offset=".7" stop-color="#ccc"/><stop offset="1" stop-color="#ececec"/>
+    </linearGradient>
+    <linearGradient id="lap" x1=".5" x2=".5" y1="0" y2="1">
+      <stop stop-color="#aaa"/><stop offset="1" stop-color="#d7d7d7"/>
+    </linearGradient>
+  </defs>
+  <rect width="1020" height="1500" fill="url(#wall)"/>
+  <path d="M0 0H44L203 588 120 932 0 1200Z" fill="#444"/>
+  <path d="M1020 1055Q920 1090 809 1320L780 1500H1020Z" fill="#686868"/>
+  <path d="M0 1378Q33 1277 132 1305L794 1322 918 1500H0Z" fill="url(#lap)"/>
+  <path d="M28 1320Q15 1290 70 1270L177 875 197 617Q222 545 277 530
+    C352 520 443 530 509 513L787 562Q819 616 843 625L975 716 915 1070
+    768 1359Q657 1419 376 1372L109 1310Z" fill="url(#knit)"/>
+  <path d="M283 531C186 551 136 714 48 897Q23 910 27 931Q8 934 0 950V1177
+    Q89 1302 190 1395Q234 1288 316 1291L212 1107Q239 1050 232 1011
+    Q251 953 245 919L261 851Q291 722 283 531Z" fill="url(#sleeve)"/>
+  <path d="M975 719Q1010 750 1034 795V1055Q971 1118 972 1167Q985 1190 970 1220
+    Q978 1288 933 1345Q915 1370 905 1423L734 1510H689Q677 1422 578 1393L720 1295
+    Q719 1273 750 1251Q741 1150 782 1125L805 1116Q858 1007 908 861Z" fill="url(#sleeve)"/>
+  <path d="M191 1381Q215 1284 306 1289Q384 1402 456 1399Q549 1384 577 1416
+    Q647 1411 665 1510H363Z" fill="#fafafa"/>
+  <path d="M480 542Q490 491 562 492L763 488Q819 558 791 587Q832 655 754 697
+    Q682 728 545 656Q478 613 480 542Z" fill="#aaa"/>
+  <path d="M510 514Q480 490 484 463Q440 410 453 363L445 296Q435 246 480 201
+    Q498 150 560 119Q578 105 601 106Q630 83 715 79Q762 76 800 124
+    Q856 148 872 224Q897 295 870 371Q891 448 824 506L792 536
+    Q757 613 679 635Q603 654 548 587Z" fill="#b0b0b0"/>
+</svg>

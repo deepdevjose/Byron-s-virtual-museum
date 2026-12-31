@@ -1,6 +1,6 @@
-import { CircleGeometry, Matrix4, MeshBasicMaterial, ShaderMaterial, type Group } from 'three';
+import { MeshBasicMaterial, Shape, ShapeGeometry } from 'three';
 import { canvasMap } from './exteriorMaterials';
-import { courtZ, courtRadius } from './groundPlan';
+import { courtZ, courtRadius, entranceBays, foyerBackZ, portalWidth } from './groundPlan';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 
 export type FloorQuality = 'high' | 'balanced' | 'light';
@@ -18,103 +18,79 @@ export function contactShade() {
     return new MeshBasicMaterial({ map, transparent: true, depthWrite: false, toneMapped: false });
 }
 
-// A restrained sheen under the skylight. Blend out before the edge so the
-// projected reflection never draws a dark circle around the polished stone.
+// A single optical plane connects the court, passage and portico. The
+// vestibule marble is a little more polished than the courtyard stone.
+const halfDoorway = portalWidth / 2, halfFoyer = entranceBays.at(-1)!;
+const landingZ = 11;
 const stoneShader = {
     name: 'Pulido de piedra',
-    uniforms: { tDiffuse: { value: null }, color: { value: null }, textureMatrix: { value: null } },
+    uniforms: { strength: { value: 0 }, tDiffuse: { value: null }, color: { value: null }, textureMatrix: { value: null } },
     vertexShader: `
         uniform mat4 textureMatrix;
         varying vec4 projected;
         varying vec3 worldPoint;
-        varying vec2 floorUv;
+        varying vec2 plan;
         void main() {
-            floorUv = uv;
+            plan = vec2(position.x, -position.y);
             projected = textureMatrix * vec4(position, 1.0);
             worldPoint = (modelMatrix * vec4(position, 1.0)).xyz;
             gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
         }`,
     fragmentShader: `
         uniform sampler2D tDiffuse;
+        uniform float strength;
         varying vec4 projected;
         varying vec3 worldPoint;
-        varying vec2 floorUv;
+        varying vec2 plan;
         void main() {
+            if (strength <= 0. || projected.w <= 0.) discard;
             vec2 uv = projected.xy / projected.w;
             vec3 eye = normalize(cameraPosition - worldPoint);
             float grazing = 1.0 - clamp(eye.y, 0.0, 1.0);
-            vec2 spread = vec2(0.009, 0.016) * (1.3 - 0.55 * grazing);
+            float polished = smoothstep(-2., 4., plan.y);
+            vec2 spread = vec2(.008, .014) * (1.3 - .55 * grazing) * (1. - .4 * polished);
             vec3 sheen = texture2D(tDiffuse, uv).rgb * 0.24;
             sheen += (texture2D(tDiffuse, uv+spread).rgb + texture2D(tDiffuse, uv-spread).rgb) * 0.19;
             sheen += (texture2D(tDiffuse, uv+vec2(spread.x,-spread.y)).rgb +
                       texture2D(tDiffuse, uv+vec2(-spread.x,spread.y)).rgb) * 0.19;
             vec2 edge = min(uv, 1.0-uv);
             float coverage = smoothstep(0.0, 0.025, min(edge.x,edge.y));
-            coverage *= 1.0 - smoothstep(.34, .50, length(floorUv - .5));
+            float court = ${courtRadius.toFixed(2)} - length(plan - vec2(0., ${courtZ.toFixed(2)}));
+            float passage = min(${halfDoorway.toFixed(2)} - abs(plan.x), plan.y + 4.);
+            float foyer = min(${halfFoyer.toFixed(2)} - abs(plan.x), plan.y - ${foyerBackZ.toFixed(2)});
+            float border = min(max(court, max(passage, foyer)), ${landingZ.toFixed(2)} - plan.y);
+            coverage *= smoothstep(.0, .65, border);
             sheen /= 1.0 + max(0.0, max(sheen.r, max(sheen.g, sheen.b)) - 1.0) * 0.35;
-            gl_FragColor = vec4(sheen, coverage * (0.026 + 0.095 * grazing*grazing));
+            float fresnel = .035 + .14 * pow(grazing, 2.5);
+            gl_FragColor = vec4(sheen, strength * coverage * fresnel * (1. + .26 * polished));
             #include <tonemapping_fragment>
             #include <colorspace_fragment>
         }`,
 };
 
-export function polishedFloor(root: Group, hdrTargets: boolean) {
-    let reflector: Reflector | null = null;
-    let dirty = true;
-    const drop = () => {
-        if (!reflector) return;
-        root.remove(reflector);
-        reflector.dispose();
-        reflector.geometry.dispose();
-        reflector = null;
-    };
-    const setQuality = (quality: FloorQuality) => {
-        if (quality !== 'high' || !hdrTargets) {
-            drop();
-            return;
-        }
-        if (reflector) return;
-        const plane = new Reflector(new CircleGeometry(courtRadius - 0.28, 80), {
-            shader: stoneShader,
-            textureWidth: 320,
-            textureHeight: 192,
-            multisample: 0,
-            clipBias: 0.001,
-        });
-        plane.name = 'Reflejo del pavimento';
-        plane.rotation.x = -Math.PI / 2;
-        plane.position.set(0, 0.004, courtZ);
-        const mat = plane.material as ShaderMaterial;
-        mat.transparent = true;
-        mat.depthWrite = false;
-        const reflect = plane.onBeforeRender.bind(plane);
-        const lastView = new Matrix4(),
-            lastProjection = new Matrix4();
-        let lastTime = -Infinity;
-        plane.onBeforeRender = (...args) => {
-            if (args[0].getRenderTarget()) return;
-            const camera = args[2];
-            if (performance.now() - lastTime < 65) return;
-            if (!dirty && lastView.equals(camera.matrixWorld) && lastProjection.equals(camera.projectionMatrix)) return;
-            dirty = false;
-            lastView.copy(camera.matrixWorld);
-            lastProjection.copy(camera.projectionMatrix);
-            lastTime = performance.now();
-            reflect(...args);
-        };
-        reflector = plane;
-        root.add(plane);
-    };
-    return {
-        setQuality,
-        setVisible(visible: boolean) {
-            if (!reflector || reflector.visible === visible) return;
-            reflector.visible = visible;
-            dirty = true;
-        },
-        invalidate: () => {
-            dirty = true;
-        },
-        dispose: drop,
-    };
+export function polishedFloor() {
+    const outline = new Shape();
+    const opening = Math.asin(halfDoorway / courtRadius);
+    for (let i = 0; i <= 96; i++) {
+        const angle = opening + (Math.PI * 2 - 2 * opening) * i / 96;
+        const x = Math.sin(angle) * courtRadius, z = courtZ + Math.cos(angle) * courtRadius;
+        if (i === 0) outline.moveTo(x, -z);
+        else outline.lineTo(x, -z);
+    }
+    outline.lineTo(-halfDoorway, -foyerBackZ);
+    outline.lineTo(-halfFoyer, -foyerBackZ);
+    outline.lineTo(-halfFoyer, -landingZ);
+    outline.lineTo(halfFoyer, -landingZ);
+    outline.lineTo(halfFoyer, -foyerBackZ);
+    outline.lineTo(halfDoorway, -foyerBackZ);
+    outline.closePath();
+    const plane = new Reflector(new ShapeGeometry(outline), {
+        shader: stoneShader,
+        multisample: 0,
+        clipBias: .001,
+    });
+    plane.name = 'Reflejo continuo del atrio y el vestíbulo';
+    plane.rotation.x = -Math.PI / 2;
+    plane.position.y = .005;
+    return plane;
 }

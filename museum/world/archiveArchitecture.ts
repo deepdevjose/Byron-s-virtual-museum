@@ -130,10 +130,16 @@ export function addArchiveArchitecture(
                     float boundary = max(0., min(min(rim, edge), abs(p.z)));
                     float cove = exp(-1.7 * boundary) * smoothstep(2.1, 4.8, p.y);
                     vec3 bounce = vec3(1.06, .94, .82) + archiveSky * (.22 + 1.36 * skyView);
+                    float horizontal = abs((geometryNormal * mat3(viewMatrix)).y);
+                    // The wall sees less of the room close to the floor and soffit.
+                    // The track heads and the illuminated cove keep their own output.
+                    float floorOrCeiling = min(p.y, ${height.toFixed(3)} - p.y);
+                    float wallVisibility = mix(.68, 1., smoothstep(.04, .54, floorOrCeiling));
+                    float slabVisibility = mix(.66, 1., smoothstep(.12, .7, boundary));
+                    bounce *= mix(wallVisibility, slabVisibility, horizontal);
                     bounce += vec3(1., .73, .48) * cove * 2.15;
                     ${material === plaster ? 'bounce += vec3(3.7, 3.12, 2.55) * (' + pools + ');' : ''}
-                    float horizontal = abs((geometryNormal * mat3(viewMatrix)).y);
-                    irradiance = bounce * mix(1., mix(.66, 1., smoothstep(.12, .7, boundary)), horizontal);
+                    irradiance = bounce;
                     #ifndef USE_SHADOWMAP
                         reflectedLight.directDiffuse = vec3(0.);
                         reflectedLight.directSpecular = vec3(0.);

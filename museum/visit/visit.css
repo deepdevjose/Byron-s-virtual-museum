@@ -1,7 +1,7 @@
 .visit {
     position: fixed;
     inset: 0;
-    background: #251e19;
+    background: var(--ed-dark);
     color: #f7efdf;
     font-family: Arial, sans-serif;
     isolation: isolate;
@@ -15,6 +15,20 @@
     outline: 0;
 }
 .visit > .ed-loading { position: absolute; inset: 0; min-height: 0; }
+.visit__canvas { opacity: 0; transition: opacity var(--visit-half) var(--ease-dissolve); }
+.visit[data-ready="true"] .visit__canvas { opacity: .4; }
+.visit[data-arrived="true"] .visit__canvas { opacity: 1; }
+@media (prefers-reduced-motion: no-preference) {
+    .visit__top, .visit__walk, .visit__audio, .visit__tutorial {
+        animation: museum-fade-in var(--motion-modal) var(--ease-gallery) var(--motion-press) backwards;
+    }
+    .visit[data-mode="guided"] .visit__tour {
+        animation: museum-rise var(--visit-half) var(--ease-gallery) backwards;
+    }
+    .visit[data-mode="guided"] .visit__tour > div {
+        animation: museum-fade-in var(--motion-menu) var(--ease-gallery) var(--motion-button) backwards;
+    }
+}
 .visit button,
 .visit select {
     font: inherit;
@@ -450,7 +464,7 @@
     pointer-events: none;
     background: #261e18;
     opacity: 0;
-    transition: opacity 160ms;
+    transition: opacity calc(var(--motion-section) / 2) var(--ease-dissolve);
 }
 .visit__fade.active {
     opacity: 1;
@@ -886,7 +900,7 @@
     pointer-events: none;
 }
 .visit :is(.visit__top, .visit__keys, .visit__audio, .visit__tour, .visit__aim) {
-    transition: opacity .28s ease;
+    transition: opacity var(--motion-menu) var(--ease-gallery), filter var(--response, var(--motion-button)), border-color var(--response, var(--motion-button));
 }
 .visit:is([data-film="loading"], [data-film="playing"]) :is(
     .visit__aim, .visit__keys, .visit__chapter-arrival, .visit__location, .visit__tutorial,

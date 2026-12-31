@@ -6,9 +6,10 @@ import { ArchivePhotos } from '../editorial/ArchivePhotos';
 import { artistBio } from '../editorial/artistArchive';
 import { visitArchivePhotos } from '../world/visitArchivePhotos';
 import { archiveEastView, archiveWindowView, artistEasel, courtHeight, courtZ, easelApproach, gardenViews, lanePoint, mounts, liftAt, liftLobbyPose, oliveCourtView, portraitMount, portraitPose, rooms, type HallId, type LiftFloor, type Pose } from '../world/groundPlan';
-import { metresPerPlanUnit } from '../world/scale';
+import { landscapeFar, metresPerPlanUnit } from '../world/scale';
 import { seats, seatWithinReach } from '../world/seats';
 import { MuseumMark, VisitLoading } from '../editorial/VisitLoading';
+import { dismissDialog, motion, reducedMotion } from '../motion';
 import { artworkById, assetUrl } from '../editorial/collection';
 import { PictureView, pictureFor, type Picture } from './PictureView';
 import { ArtworkFilms, type FilmState } from './ArtworkFilms';
@@ -34,10 +35,9 @@ import { FloorPlan, stopForRoom } from './FloorPlan';
 import { placeCamera, sampleRoute, stops, tourDuration, type Place } from './navigation';
 import './visit.css';
 
-type Props = { mode: 'free' | 'guided'; paused: boolean; onExit: () => void };
+type Props = { mode: 'free' | 'guided'; paused: boolean; onExit: () => void; returnLabel: string };
 type Drawer = 'map' | 'help' | 'settings' | 'artist' | 'room' | 'court' | 'diagnostics' | null;
 type SceneAction = { id: string; point: Vector3; object: Object3D };
-const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const timePreference = 'byron.visit.time';
 const timeLabels: Record<TimeMode, string> = {
     adaptive: 'Adaptativo', auto: 'Ciclo automático', day: 'Día', evening: 'Tarde', night: 'Noche',
@@ -114,7 +114,7 @@ export default function Visit(props: Props) {
     const [current, setCurrent] = useState(0);
     const [seconds, setSeconds] = useState(0);
     const [playing, setPlaying] = useState(
-        () => props.mode === 'guided' && !matchMedia('(prefers-reduced-motion:reduce)').matches,
+        () => props.mode === 'guided' && !reducedMotion(),
     );
     const [photoIndex, setPhotoIndex] = useState(0);
     const [station, setStation] = useState<'easel' | 'seat' | null>(null);
@@ -202,7 +202,7 @@ export default function Visit(props: Props) {
         let resize: ResizeObserver | undefined;
         const events = new AbortController();
         const scene = new Scene();
-        const camera = new PerspectiveCamera(56, 1, 0.15, 300);
+        const camera = new PerspectiveCamera(56, 1, 0.15, landscapeFar);
         const raycaster = new Raycaster();
         const pointer = new Vector2();
         const actions: Object3D[] = [], barriers: Object3D[] = [];
@@ -355,7 +355,7 @@ export default function Visit(props: Props) {
             world.setQuality(activeQuality);
             world.setTimeMode(state.current.timeMode);
             if (params.get('benchmark') !== '1') {
-                body = new VisitorBody(camera, state.current.visitor);
+                body = new VisitorBody(camera, state.current.visitor, !free || state.current.choosingVisitor);
                 body.setVisible(free);
                 if (free) reach = new ReachAction(camera, body, world.surfaceAt);
                 scene.add(body.group);
@@ -478,7 +478,7 @@ export default function Visit(props: Props) {
                 previewTime(value) {
                     world!.setTimeMode(value);
                     sampleSound(0);
-                    renderer!.render(scene, camera);
+                    world!.render(drone.active ? drone.camera : camera);
                 },
             };
             world.updateView(camera.position.x, camera.position.z, camera.position.y);
@@ -508,7 +508,7 @@ export default function Visit(props: Props) {
                 arrival.lookAt(entrance);
                 return arrival;
             }
-            renderer.render(scene, openingView());
+            world.render(openingView());
             if (contextLost) return;
             device.markReady();
             setReady(true);
@@ -635,7 +635,8 @@ export default function Visit(props: Props) {
                          target === 'lift-call' ? 'Presionar botón' : hitTarget?.object.userData.label ?? actionTitle(target)) : '');
                     lastHover = time;
                 }
-                renderer!.render(scene, drone.active ? drone.camera : openingView());
+                world!.render(drone.active ? drone.camera : openingView(), elapsed,
+                    Boolean(focus.current || gaze.current.active || lift.controlsPassenger || !armed()));
                 device.frame(time);
             };
             raf = requestAnimationFrame(draw);
@@ -712,11 +713,13 @@ export default function Visit(props: Props) {
         }
     }
     function closeDrawer() {
-        setDrawer(null);
-        requestAnimationFrame(() => {
-            const target = returnFocus.current;
-            if (target?.isConnected) target.focus({ preventScroll: true });
-            else mount.current?.querySelector('canvas')?.focus({ preventScroll: true });
+        dismissDialog(dialog.current, () => {
+            setDrawer(null);
+            requestAnimationFrame(() => {
+                const target = returnFocus.current;
+                if (target?.isConnected) target.focus({ preventScroll: true });
+                else mount.current?.querySelector('canvas')?.focus({ preventScroll: true });
+            });
         });
     }
     function openDrawer(which: Drawer) {
@@ -828,7 +831,7 @@ export default function Visit(props: Props) {
                 const target = data.touchAnchor?.getWorldPosition(new Vector3()) ?? hit.point;
                 if (!r.reach.begin({ gesture: 'pet', target, ...pet })) pet.release();
             } else {
-                const prop = id === 'visitor-book' ? 'book' : id === 'visitor-tea' ? 'tea' : 'water';
+                const prop = id === 'visitor-book' ? 'book' : 'water';
                 const contact = data.contactObject ?? hit.object;
                 const target = contact.userData.contact?.isVector3 ? contact.localToWorld(contact.userData.contact.clone()) : hit.point;
                 const display = data.handProp instanceof Group ? data.handProp : null;
@@ -953,10 +956,10 @@ export default function Visit(props: Props) {
             setWorldHint('');
             setCut(false);
         };
-        if (drawer === 'map' || matchMedia('(prefers-reduced-motion:reduce)').matches) change();
+        if (drawer === 'map' || reducedMotion()) change();
         else {
             setCut(true);
-            cutTimer.current = setTimeout(change, 165);
+            cutTimer.current = setTimeout(change, motion.section / 2);
         }
     }
     function chooseVideo(allowed: boolean, audioAllowed: boolean) {
@@ -1001,7 +1004,8 @@ export default function Visit(props: Props) {
     }
 
     return (
-        <main className={'visit' + (picture ? ' visit--picture' : '')} data-film={filmState} aria-label="Visita al museo">
+        <main className={'visit' + (picture ? ' visit--picture' : '')} data-film={filmState} aria-label="Visita al museo"
+            data-mode={props.mode} data-ready={ready && !error} data-arrived={ready && !error && !soundChoice && !choosingVisitor}>
             <div className="visit__canvas" ref={mount} inert={soundChoice || choosingVisitor} />
             <audio ref={audio} src={assetUrl('./src/assets/audio/ambient_sound.mp3')} preload="none" loop />
             {!error && (soundChoice || choosingVisitor) && (
@@ -1009,7 +1013,7 @@ export default function Visit(props: Props) {
                     {soundChoice ? <MediaChoice onConfirm={confirmMedia} /> :
                         <VisitorPicker choice={visitor} onChoice={setVisitor} onConfirm={confirmVisitor} />}
                     <button className="visit__intro-exit" type="button" onClick={exitVisit}>
-                        {free ? 'Volver a la portada' : 'Volver al recorrido'}
+                        {props.returnLabel}
                     </button>
                 </div>
             )}
@@ -1027,7 +1031,7 @@ export default function Visit(props: Props) {
             )}
             {!ready && !error && !soundChoice && !choosingVisitor && (
                 <button className="visit__cancel" onClick={exitVisit}>
-                    {props.mode === 'guided' ? 'Volver al recorrido' : 'Volver a la portada'}
+                    {props.returnLabel}
                 </button>
             )}
             {error && (
@@ -1039,9 +1043,7 @@ export default function Visit(props: Props) {
                         retry((n) => n + 1);
                         if (!state.current.soundChoice && savedMedia('sound') === 'on') void enableSound(false);
                     }}>Reintentar</button>
-                        <button onClick={exitVisit}>
-                        {props.mode === 'guided' ? 'Volver al recorrido' : 'Volver a la portada'}
-                    </button>
+                    <button onClick={exitVisit}>{props.returnLabel}</button>
                 </section>
             )}
             {ready && !error && picture && <section className="visit__picture-tools" aria-label="Detalle de la obra">

@@ -68,6 +68,10 @@ export function buildArtistEasel(targets: Mesh[], signature: HTMLImageElement) {
         const verts = surface.getAttribute('position');
         if (verts instanceof BufferAttribute) verts.setUsage(DynamicDrawUsage);
         const front = new Mesh(surface, new MeshBasicMaterial({ color: '#f2e6d2', toneMapped: false }));
+        front.material.onBeforeCompile = (shader) => {
+            shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>',
+                '#include <opaque_fragment>\n gl_FragColor.a = 0.;');
+        };
         front.name = photo.title;
         front.castShadow = true;
         front.userData.action = 'easel';

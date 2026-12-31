@@ -8,6 +8,7 @@ This index distinguishes current application documentation from reports retained
 | -------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
 | [Engineering decisions](18-engineering-decisions.md)     | Architecture, technical decisions, performance, and validation status for the current visit. |
 | [Maintenance](17-maintenance-guide.md)                   | Structure, data, assets, rights, and common maintenance tasks.                               |
+| [Motion design](motion-design.md)                        | Shared timing, transitions, and reduced motion in the museum interface.                      |
 | [Testing and validation](12-testing-and-validation.md)   | Available commands, automated coverage, and testing limitations.                             |
 | [Curatorial vision](curatorial-vision.md)                | Museum concept and interpretive organization of the visit.                                   |
 | [Code documentation](code-documentation.md)              | Conventions for documenting modules and data.                                                |

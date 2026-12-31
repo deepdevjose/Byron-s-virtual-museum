@@ -2,7 +2,6 @@ import {
     BoxGeometry,
     BufferGeometry,
     CanvasTexture,
-    Color,
     CylinderGeometry,
     DoubleSide,
     ExtrudeGeometry,
@@ -12,7 +11,6 @@ import {
     Material,
     Matrix4,
     Mesh,
-    MeshBasicMaterial,
     MeshStandardMaterial,
     MeshPhysicalMaterial,
     SpotLight,
@@ -20,15 +18,20 @@ import {
     Quaternion,
     RepeatWrapping,
     Shape,
-    ShaderMaterial,
+    type Texture,
     Vector3,
 } from 'three';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-import { bark, canvasMap, limestone, seeded, timber } from './exteriorMaterials';
+import { canvasMap, limestone, seeded, timber } from './exteriorMaterials';
 import { gardenExtension, rearWalkStart, sideArcadeStart, walkEndZ } from './gardenPlan';
 import { metresPerPlanUnit } from './scale';
+import { meadowShader, type createMeadow } from './meadow';
+import { detailNormals, heightNormals } from './surfaceNormals';
+import type { PlanarReflections } from './planarReflections';
+import { softGroundShadows } from './softShadows';
+import type { GroundOcclusion } from './ambientOcclusion';
 import { entranceBays, entranceGlassZ, entranceHalfDoor, foyerHeight, galleryHeight } from './groundPlan';
 
 type Point = [number, number];
@@ -158,20 +161,50 @@ function mineral(name: string, color: string, map?: CanvasTexture) {
     return mat;
 }
 
-function curvedEntrance(bank: Masonry, group: Group, stone: CanvasTexture, signature: HTMLImageElement) {
+const pavingSize = 512, slabPixels = pavingSize / 4;
+const slabOffset = (course: number) => (course % 2) * slabPixels / 2;
+
+// Generate the reusable finishes while the world assets are downloading.
+// Separate tasks leave the loading screen and avatar selector responsive.
+export async function prepareExteriorFinishes(anisotropy: number) {
+    const nextTask = () => new Promise<void>(resolve => setTimeout(resolve, 0));
+    await nextTask();
+    const stone = limestone();
+    const stoneNormal = detailNormals(stone, 'Caliza de la fachada', 3.2, anisotropy);
+    await nextTask();
+    const wood = timber();
+    const woodNormal = detailNormals(wood, 'Veta del roble', 1.65, anisotropy);
+    await nextTask();
+    // Recessed joints and rounded lips are independent of painted highlights.
+    const random = seeded(4429);
+    const bevel = Float32Array.from({ length: slabPixels }, (_, i) =>
+        MathUtils.smoothstep(Math.min(i + .5, slabPixels - .5 - i), .6, 3.2));
+    const heights = new Uint8Array(pavingSize * pavingSize);
+    for (let y = 0; y < pavingSize; y++) {
+        // Canvas colour starts at the top, DataTexture starts at the bottom.
+        const offset = slabOffset(Math.floor((pavingSize - 1 - y) / slabPixels));
+        for (let x = 0; x < pavingSize; x++) {
+            const lip = Math.min(bevel[(x + slabPixels - offset) % slabPixels], bevel[y % slabPixels]);
+            heights[y * pavingSize + x] = 8 + lip * (207 + random() * 36);
+        }
+    }
+    const pavingNormal = heightNormals('Juntas de las losas', heights, pavingSize, pavingSize, .82, anisotropy);
+    return { stone, stoneNormal, wood, woodNormal, pavingNormal };
+}
+type ExteriorFinishes = Awaited<ReturnType<typeof prepareExteriorFinishes>>;
+
+function curvedEntrance(bank: Masonry, group: Group, finish: ExteriorFinishes, signature: HTMLImageElement,
+    ao: GroundOcclusion, reflections: PlanarReflections) {
+    const { stone, stoneNormal, wood, woodNormal } = finish;
     const warm = mineral('Caliza cortada', '#faf4e8', stone);
-    warm.bumpMap = stone;
-    warm.bumpScale = 0.014;
     const light = mineral('Canto de cantera', '#fff4db', stone);
     const ash = mineral('Tambor de travertino', '#f6ebdc', stone);
-    ash.bumpMap = stone;
-    ash.bumpScale = 0.012;
-    const oak = mineral('Lamas de roble del porche', '#f9ead6', timber());
+    warm.normalMap = ash.normalMap = light.normalMap = stoneNormal;
+    ash.normalScale.setScalar(.86);
+    light.normalScale.setScalar(.62);
+    const oak = mineral('Lamas de roble del porche', '#f9ead6', wood);
     oak.roughness = 0.55;
-    oak.bumpMap = oak.map;
-    oak.bumpScale = 0.004;
-    light.bumpMap = stone;
-    light.bumpScale = 0.008;
+    oak.normalMap = woodNormal;
     const downlight = lamp('Focos empotrados', '#ffd9a1', 0.85, 4);
     const dark = mineral('Juntas rehundidas', '#aaa191', stone);
     // The narrow joints sit against the masonry. Their shadows alias on the wall at a distance.
@@ -229,6 +262,7 @@ function curvedEntrance(bank: Masonry, group: Group, stone: CanvasTexture, signa
         [8.02, 4.82, 0.46],
     ]) {
         bank.bar(ash, new Vector3(x, -0.78, z), new Vector3(x, foyerHeight + 0.06, z), r, r, 32);
+        ao.disc(x, z, r, 1.12, .57);
         for (let y = 1.74; y < foyerHeight - 0.1; y += 1.81) {
             bank.bar(dark, new Vector3(x, y - 0.007, z), new Vector3(x, y + 0.007, z), r + 0.005, r + 0.005, 32);
         }
@@ -284,7 +318,7 @@ function curvedEntrance(bank: Masonry, group: Group, stone: CanvasTexture, signa
     }
     const glazing = mergeGeometries(panes)!;
     panes.forEach((p) => p.dispose());
-    group.add(gardenReflection(glazing));
+    group.add(reflections.register('glass', gardenReflection(glazing)));
     for (const x of entranceBays) {
         const bottom = x === 0 ? doorHead : -0.04;
         bank.box(
@@ -413,8 +447,6 @@ function curvedEntrance(bank: Masonry, group: Group, stone: CanvasTexture, signa
 // normals shift the reflection across each mullion; the doorway stays open.
 function gardenReflection(glazing: BufferGeometry) {
     const mirror = new Reflector(glazing, {
-        textureWidth: 288,
-        textureHeight: 180,
         multisample: 0,
         clipBias: 0.001,
         shader: {
@@ -423,7 +455,7 @@ function gardenReflection(glazing: BufferGeometry) {
                 tDiffuse: { value: null },
                 color: { value: null },
                 textureMatrix: { value: null },
-                amount: { value: 0 },
+                strength: { value: 0 },
             },
             vertexShader: `uniform mat4 textureMatrix; varying vec4 projected; varying vec3 point, facing;
                 void main() {
@@ -432,49 +464,60 @@ function gardenReflection(glazing: BufferGeometry) {
                     facing = mat3(modelMatrix) * normal;
                     gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
                 }`,
-            fragmentShader: `uniform sampler2D tDiffuse; uniform float amount; varying vec4 projected; varying vec3 point, facing;
+            fragmentShader: `uniform sampler2D tDiffuse; uniform float strength; varying vec4 projected; varying vec3 point, facing;
                 void main() {
-                    if (amount <= 0.) discard;
+                    if (strength <= 0. || projected.w <= 0.) discard;
                     vec2 uv = projected.xy / projected.w;
                     vec3 n = normalize(facing);
                     uv.x -= n.x * .17;
                     vec2 edge = min(uv, 1. - uv);
                     float coverage = smoothstep(0., .03, min(edge.x, edge.y));
                     float grazing = 1. - clamp(dot(n,normalize(cameraPosition-point)), 0., 1.);
-                    gl_FragColor = vec4(texture2D(tDiffuse, clamp(uv,.001,.999)).rgb, amount * coverage * (.08+.68*pow(grazing,3.)));
+                    gl_FragColor = vec4(texture2D(tDiffuse, clamp(uv,.001,.999)).rgb, strength * coverage * (.095+.72*pow(grazing,3.5)));
                     #include <tonemapping_fragment>
                     #include <colorspace_fragment>
                 }`,
         },
     });
     mirror.position.z = entranceGlassZ(0) + 0.003;
-    const mat = mirror.material as ShaderMaterial;
-    mat.transparent = true;
-    mat.depthWrite = false;
+    mirror.name = 'Reflejo planar del acceso';
     mirror.renderOrder = 1;
-    const capture = mirror.onBeforeRender.bind(mirror);
-    let last = -Infinity;
-    mirror.onBeforeRender = (...args) => {
-        const [renderer, , camera] = args;
-        if (renderer.getRenderTarget()) return;
-        const visible =
-            renderer.shadowMap.enabled &&
-            camera.position.z > mirror.position.z * metresPerPlanUnit &&
-            renderer.extensions.has('EXT_color_buffer_float');
-        mat.uniforms.amount.value = visible ? 1 : 0;
-        if (!visible || performance.now() - last < 320) return;
-        last = performance.now();
-        capture(...args);
-    };
-    mat.addEventListener('dispose', () => mirror.getRenderTarget().dispose());
     return mirror;
 }
 
-function forecourt(bank: Masonry, stone: CanvasTexture) {
+function forecourt(bank: Masonry, finish: ExteriorFinishes, weather: Texture, meadow: ReturnType<typeof createMeadow>) {
+    const { stone, stoneNormal, pavingNormal } = finish;
     const fill = mineral('Terreno ajardinado', '#777258', stone);
-    const terrain = fill.clone();
+    const terrain = new MeshStandardMaterial({ roughness: 1 });
+    terrain.name = 'Pradera del jardín';
     terrain.userData.castShadow = false;
+    terrain.normalMap = fill.normalMap = meadow.normalMap;
+    fill.normalScale.setScalar(.78);
+    fill.onBeforeCompile = terrain.onBeforeCompile = shader => {
+        shader.uniforms.weather = { value: weather };
+        shader.uniforms.growthMap = { value: meadow.map };
+        shader.vertexShader = 'varying vec2 meadowPoint;\n' + shader.vertexShader.replace(
+            '#include <begin_vertex>', '#include <begin_vertex>\n meadowPoint = (modelMatrix * vec4(position,1.)).xz;',
+        );
+        shader.fragmentShader = 'varying vec2 meadowPoint;\n' + meadowShader + shader.fragmentShader.replace(
+            '#include <map_fragment>', `
+                #include <map_fragment>
+                float meadowGrain;
+                vec2 meadowSlope;
+                vec3 meadowColor = meadow(meadowPoint, texture2D(weather,meadowPoint * .0043).r,
+                    texture2D(weather,meadowPoint * .00046 + vec2(.3,.1)).r, normalMap, meadowGrain, meadowSlope);
+                #ifdef USE_MAP
+                    diffuseColor.rgb = mix(diffuseColor.rgb, meadowColor, .62);
+                #else
+                    diffuseColor.rgb = meadowColor;
+                #endif
+            `,
+        ).replace('#include <normal_fragment_maps>', `
+            normal = normalize(tbn * vec3(meadowSlope * normalScale, 1.));
+        `);
+    };
     const edge = mineral('Cantos de escalinata', '#efe4d1', stone);
+    edge.normalMap = stoneNormal;
     const treadLight = lamp('Líneas de luz bajo huella', '#ffcf83', 0.36, 2.7);
     const brass = mineral('Bisel de las balizas', '#5e4933');
     const deep = mineral('Lecho de juntas', '#716a58', stone);
@@ -482,36 +525,43 @@ function forecourt(bank: Masonry, stone: CanvasTexture) {
     pave.roughness = 0.46;
     const random = seeded(1509);
     // The paving pattern remains in world coordinates across the ramp and landings.
-    const pavers = canvasMap(512, 512, (ctx) => {
+    const pavers = canvasMap(pavingSize, pavingSize, (ctx) => {
         ctx.fillStyle = '#928b78';
-        ctx.fillRect(0, 0, 512, 512);
+        ctx.fillRect(0, 0, pavingSize, pavingSize);
         for (let j = 0; j < 4; j++)
             for (let i = -1; i < 4; i++) {
-                const x = i * 128 + (j % 2) * 64,
-                    y = j * 128;
+                const x = i * slabPixels + slabOffset(j),
+                    y = j * slabPixels;
                 const tone = Math.round(random() * 14);
                 ctx.fillStyle = `rgb(${210 + tone},${200 + tone},${181 + tone})`;
-                ctx.fillRect(x + 1.1, y + 1.1, 126.1, 126.1);
+                ctx.fillRect(x + 1.1, y + 1.1, slabPixels - 1.9, slabPixels - 1.9);
                 ctx.fillStyle = 'rgba(255,250,219,.52)';
-                ctx.fillRect(x + 1.1, y + 1.1, 126.1, 1.1);
+                ctx.fillRect(x + 1.1, y + 1.1, slabPixels - 1.9, 1.1);
             }
         for (let i = 0; i < 26000; i++) {
             ctx.fillStyle = i % 3 ? 'rgba(97,86,64,.072)' : 'rgba(255,251,232,.23)';
-            ctx.fillRect(random() * 512, random() * 512, 1 + random() * 2, 1);
+            ctx.fillRect(random() * pavingSize, random() * pavingSize, 1 + random() * 2, 1);
         }
     });
     pavers.wrapS = pavers.wrapT = RepeatWrapping;
     pavers.repeat.set(1 / 5.6, 1 / 3.3);
     pave.map = pavers;
-    pave.bumpMap = stone;
-    pave.bumpScale = 0.013;
+    pave.normalMap = pavingNormal;
+    pave.normalMap.repeat.copy(pavers.repeat);
     pave.onBeforeCompile = (shader) => {
-        shader.fragmentShader = shader.fragmentShader.replace(
+        shader.fragmentShader = softGroundShadows(shader.fragmentShader);
+        shader.uniforms.limestoneMap = { value: stone };
+        shader.uniforms.limestoneRepeat = { value: stone.repeat.clone().divide(pavers.repeat) };
+        shader.fragmentShader = 'uniform sampler2D limestoneMap;\nuniform vec2 limestoneRepeat;\n' + shader.fragmentShader.replace(
             '#include <map_fragment>',
             `#include <map_fragment>
-            vec3 limestone = texture2D(bumpMap, vBumpMapUv).rgb;
+            vec3 limestone = texture2D(limestoneMap, vMapUv * limestoneRepeat).rgb;
             diffuseColor.rgb *= mix(vec3(1.), limestone / vec3(.74,.65,.53), .72);`,
-        );
+        ).replace('#include <aomap_fragment>', `
+            #include <aomap_fragment>
+            float jointHeight = texture2D(normalMap, vNormalMapUv).a;
+            reflectedLight.indirectDiffuse *= mix(.71, 1., smoothstep(.04, .77, jointHeight));
+        `);
     };
     const pavingStart = 17,
         pavingEnd = rearWalkStart;
@@ -588,461 +638,20 @@ function forecourt(bank: Masonry, stone: CanvasTexture) {
         ]);
         bank.add(fill, wedge(lawn, -0.5, -0.477));
     }
-}
-
-function bayLeaves() {
-    const random = seeded(741);
-    const map = canvasMap(256, 256, (ctx) => {
-        // An ash spray with paired leaflets, visible midribs and an irregular edge.
-        const leaflet = (x: number, y: number, length: number, width: number, angle: number) => {
-            ctx.save();
-            ctx.translate(x, y);
-            ctx.rotate(angle);
-            const c = random();
-            const light = ctx.createLinearGradient(0, -width / 2, 0, width / 2);
-            light.addColorStop(0, c > 0.6 ? '#a3ae60' : '#83974e');
-            light.addColorStop(0.48, c > 0.5 ? '#778e43' : '#5c793d');
-            light.addColorStop(0.51, c > 0.5 ? '#66803c' : '#426538');
-            light.addColorStop(1, c > 0.65 ? '#6d8142' : '#3d5b34');
-            ctx.fillStyle = light;
-            ctx.beginPath();
-            ctx.moveTo(0, 0);
-            ctx.quadraticCurveTo(length * 0.44, -width, length, 0);
-            ctx.quadraticCurveTo(length * 0.52, width * 0.8, 0, 0);
-            ctx.fill();
-            ctx.strokeStyle = 'rgba(207,205,133,.52)';
-            ctx.lineWidth = 0.67;
-            ctx.beginPath();
-            ctx.moveTo(0, 0);
-            ctx.lineTo(length * 0.9, -0.2);
-            ctx.stroke();
-            ctx.restore();
-        };
-        ctx.strokeStyle = '#6e7045';
-        ctx.lineWidth = 2.7;
-        ctx.beginPath();
-        ctx.moveTo(26, 226);
-        ctx.quadraticCurveTo(112, 135, 206, 30);
-        ctx.stroke();
-        for (let i = 0; i < 7; i++) {
-            const t = i / 7,
-                x = 37 + 156 * t,
-                y = 210 - 162 * t;
-            for (const side of [-1, 1]) {
-                const angle = -0.9 + side * (0.72 + random() * 0.19),
-                    length = 78 - 37 * t;
-                const dx = Math.cos(angle),
-                    dy = Math.sin(angle);
-                ctx.strokeStyle = '#747b4a';
-                ctx.lineWidth = 1.3;
-                ctx.beginPath();
-                ctx.moveTo(x, y);
-                ctx.lineTo(x + dx * length, y + dy * length);
-                ctx.stroke();
-                for (let j = 1; j < 4; j++)
-                    for (const pair of [-1, 1]) {
-                        const u = j * 0.23;
-                        leaflet(
-                            x + dx * length * u,
-                            y + dy * length * u,
-                            16 + random() * 13,
-                            5 + random() * 4,
-                            angle + pair * (0.53 + random() * 0.35),
-                        );
-                    }
-                leaflet(x + dx * length * 0.86, y + dy * length * 0.86, 20, 6, angle);
-            }
-        }
-    });
-    const mat = new MeshStandardMaterial({
-        map,
-        vertexColors: true,
-        side: DoubleSide,
-        alphaTest: 0.39,
-        roughness: 0.81,
-    });
-    mat.name = 'Follaje de los fresnos';
-    return mat;
-}
-
-function leafCard(center: Vector3, width: number, angle: number, pitch: number, tone: number) {
-    const card = new PlaneGeometry(width, width * 0.86);
-    card.rotateX(pitch)
-        .rotateZ(angle * 0.16)
-        .rotateY(angle)
-        .translate(center.x, center.y, center.z);
-    const color = new Float32Array(12);
-    for (let i = 0; i < 4; i++) {
-        const t = tone * (i < 2 ? 1.1 : 0.86);
-        color.set([t * 0.98, t, t * 0.91], i * 3);
-    }
-    card.setAttribute('color', new Float32BufferAttribute(color, 3));
-    return card;
-}
-
-function grove(group: Group, earth: MeshStandardMaterial, leaves: MeshStandardMaterial) {
-    const bank = new Masonry();
-    const random = seeded(24194);
-    const source = new Vector3(),
-        toLamp = new Vector3(),
-        normal = new Vector3();
-    const housing = mineral('Aro del proyector de jardín', '#5a4733'),
-        lens = lamp('Proyector de jardín', '#ffbd78', 0.12, 3.2);
-    // Static uplighting is evaluated at the real fixture position once per vertex.
-    // The daylight controller dims it alongside the lanterns.
-    function lightTree(geometry: BufferGeometry) {
-        const positions = geometry.getAttribute('position'),
-            normals = geometry.getAttribute('normal');
-        const power = new Float32Array(positions.count);
-        for (let i = 0; i < power.length; i++) {
-            toLamp.set(
-                (source.x - positions.getX(i)) * metresPerPlanUnit,
-                source.y - positions.getY(i),
-                (source.z - positions.getZ(i)) * metresPerPlanUnit,
-            );
-            normal
-                .set(normals.getX(i) / metresPerPlanUnit, normals.getY(i), normals.getZ(i) / metresPerPlanUnit)
-                .normalize();
-            const falloff = 20 / (4 + toLamp.lengthSq());
-            power[i] = falloff * (0.18 + 0.82 * Math.max(0, normal.dot(toLamp.normalize())));
-        }
-        geometry.setAttribute('gardenUplight', new Float32BufferAttribute(power, 1));
-        return geometry;
-    }
-    for (const material of [earth, leaves]) {
-        material.emissive.set('#ffbf7a');
-        material.userData.dayGlow = 0;
-        material.userData.nightGlow = material === leaves ? 3.4 : 2.6;
-        material.onBeforeCompile = (shader) => {
-            shader.vertexShader =
-                'attribute float gardenUplight; varying float wash;\n' +
-                shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n wash=gardenUplight;');
-            shader.fragmentShader =
-                'varying float wash;\n' +
-                shader.fragmentShader.replace(
-                    '#include <emissivemap_fragment>',
-                    '#include <emissivemap_fragment>\n totalEmissiveRadiance*=diffuseColor.rgb*wash;',
-                );
-        };
-    }
-    function limb(a: Vector3, mid: Vector3, b: Vector3, r0: number, r1: number) {
-        const rings = 5,
-            sides = r0 > 0.17 ? 12 : 7;
-        const positions: number[] = [],
-            uv: number[] = [],
-            indices: number[] = [];
-        const length = a.distanceTo(mid) + mid.distanceTo(b),
-            ref = new Vector3(0, 0, 1);
-        for (let j = 0; j <= rings; j++) {
-            const t = j / rings,
-                mt = 1 - t;
-            const center = a
-                .clone()
-                .multiplyScalar(mt * mt)
-                .addScaledVector(mid, 2 * t * mt)
-                .addScaledVector(b, t * t);
-            const direction = mid.clone().sub(a).multiplyScalar(mt).addScaledVector(b.clone().sub(mid), t).normalize();
-            const u = direction.clone().cross(ref).normalize(),
-                v = direction.clone().cross(u);
-            const radius = r0 * mt + r1 * t;
-            for (let k = 0; k <= sides; k++) {
-                const theta = (k * 2 * Math.PI) / sides,
-                    ridged = radius * (1 + 0.055 * Math.sin(theta * 3 + t * 0.8) + 0.04 * Math.cos(theta * 5));
-                const point = center
-                    .clone()
-                    .addScaledVector(u, ridged * Math.cos(theta))
-                    .addScaledVector(v, ridged * Math.sin(theta));
-                positions.push(point.x, point.y, point.z);
-                uv.push((k / sides) * Math.max(1, r0 * 6), length * t * 0.58);
-                if (k < sides && j < rings) {
-                    const i = j * (sides + 1) + k;
-                    indices.push(i, i + 1, i + sides + 1, i + 1, i + sides + 2, i + sides + 1);
-                }
-            }
-        }
-        const g = new BufferGeometry();
-        g.setAttribute('position', new Float32BufferAttribute(positions, 3));
-        g.setAttribute('uv', new Float32BufferAttribute(uv, 2));
-        g.setIndex(indices);
-        g.computeVertexNormals();
-        bank.add(earth, lightTree(g), false);
-    }
-    const trunk = (x: number, y: number, z: number, height: number, spread: number) => {
-        height *= 1.38;
-        const origin = new Vector3(x, y, z);
-        source.set(x - Math.sign(x) * 0.95, y + 0.035, z + 0.5);
-        bank.box(housing, source.x, source.y, source.z, 0.14, 0.06, 0.11);
-        bank.box(lens, source.x, source.y + 0.033, source.z, 0.1, 0.012, 0.075);
-        const crotch = origin
-            .clone()
-            .add(new Vector3((random() - 0.5) * 1.2, height * (0.31 + 0.09 * random()), (random() - 0.5) * 0.8));
-        const bend = origin
-            .clone()
-            .lerp(crotch, 0.51)
-            .add(new Vector3(0.42, 0, -0.15));
-        limb(origin, bend, crotch, height * 0.049, height * 0.03);
-        const phase = random() * Math.PI * 2;
-        for (let branch = 0; branch < 8; branch++) {
-            const azimuth = phase + branch * 2.4 + random() * 0.34;
-            const reach = spread * (0.53 + random() * 0.38);
-            const joint = crotch
-                .clone()
-                .add(
-                    new Vector3(
-                        Math.cos(azimuth) * reach * 0.55,
-                        height * (0.14 + random() * 0.16),
-                        Math.sin(azimuth) * reach * 0.55,
-                    ),
-                );
-            const source = origin.clone().lerp(crotch, 0.86 + random() * 0.16);
-            limb(
-                source,
-                source
-                    .clone()
-                    .lerp(joint, 0.5)
-                    .add(new Vector3(-0.25, 0.28, 0.12)),
-                joint,
-                height * 0.026,
-                height * 0.012,
-            );
-            for (let fork = 0; fork < 4; fork++) {
-                const a = azimuth + (fork - 1.5) * 0.47;
-                const crown = joint
-                    .clone()
-                    .add(
-                        new Vector3(
-                            Math.cos(a) * reach * (0.44 + random() * 0.32),
-                            height * (0.13 + random() * 0.27),
-                            Math.sin(a) * reach * (0.44 + random() * 0.32),
-                        ),
-                    );
-                limb(
-                    joint,
-                    joint
-                        .clone()
-                        .lerp(crown, 0.54)
-                        .add(new Vector3(0.25, -0.31, -0.1)),
-                    crown,
-                    height * 0.013,
-                    height * 0.002,
-                );
-                for (let b = 0; b < 15; b++) {
-                    const dx = (random() - 0.5) * spread * 0.85,
-                        dz = (random() - 0.5) * spread * 0.85;
-                    const dy = (random() - 0.5) * height * 0.15;
-                    const p = crown.clone().add(new Vector3(dx, dy, dz));
-                    const tone = 0.6 + (0.55 * (crown.y - y + dy)) / height - 0.05 * dx + 0.16 * random();
-                    bank.add(
-                        leaves,
-                        lightTree(
-                            leafCard(
-                                p,
-                                spread * (0.31 + 0.21 * random()),
-                                random() * Math.PI * 2,
-                                -0.51 - random() * 0.62,
-                                tone,
-                            ),
-                        ),
-                        false,
-                    );
-                }
-            }
-        }
-        bank.finish(group);
-    };
-    trunk(-10.2, -0.24, 16, 7.7, 4.6);
-    trunk(11.8, -0.47, 21.8, 8.7, 5.3);
-    trunk(-11.5, -0.48, 25.9, 8.8, 5.7);
-    trunk(16.1, -0.24, 10.7, 5.6, 3.0);
-    trunk(-18.3, -0.25, 9.1, 5.2, 2.9);
-    // Distant crowns terminate sightlines past both wings without enclosing the court.
-    trunk(-23, -0.75, 1.7, 6.8, 4.3);
-    trunk(24, -0.75, 1.8, 7.0, 4.2);
-}
-
-function plantedBorders(bank: Masonry) {
-    const random = seeded(180144);
-    const foliage = new MeshStandardMaterial({ vertexColors: true, side: DoubleSide, roughness: 0.86 });
-    foliage.name = 'Agaves, salvias y herbáceas';
-    const positions: number[] = [],
-        colors: number[] = [];
-    type Vertex = [number, number, number];
-    const tri = (a: Vertex, b: Vertex, c: Vertex, tint: Color, shade: number) => {
-        positions.push(...a, ...b, ...c);
-        for (let i = 0; i < 3; i++) colors.push(tint.r * shade, tint.g * shade, tint.b * shade);
-    };
-    // A folded leaf has two reflecting planes, a raised spine and a bent tip.
-    function blade(
-        x: number,
-        y: number,
-        z: number,
-        a: number,
-        reach: number,
-        height: number,
-        width: number,
-        tint: Color,
-        arching: boolean,
-    ) {
-        const dx = Math.cos(a),
-            dz = Math.sin(a);
-        const row = (t: number) => {
-            const along = reach * (0.11 + t * t);
-            const h = height * (arching ? Math.sin(t * 1.97) : t * (1.19 - 0.19 * t));
-            const w = width * (t === 1 ? 0.015 : (0.52 + 0.48 * Math.sin(Math.PI * t)) * (1 - t * 0.62));
-            const cx = x + dx * along,
-                cz = z + dz * along;
-            return [
-                [cx - dz * w, y + h, cz + dx * w],
-                [cx, y + h + w * 0.46, cz],
-                [cx + dz * w, y + h, cz - dx * w],
-            ] as Vertex[];
-        };
-        let bottom = row(0);
-        const segments = arching ? 2 : 3;
-        for (let j = 1; j <= segments; j++) {
-            const top = row(j / segments),
-                light = 0.68 + (0.32 * j) / segments;
-            if (arching) {
-                tri(bottom[0], bottom[2], top[0], tint, light);
-                tri(bottom[2], top[2], top[0], tint, light);
-                bottom = top;
-                continue;
-            }
-            tri(bottom[0], bottom[1], top[0], tint, light);
-            tri(bottom[1], top[1], top[0], tint, light);
-            tri(bottom[1], bottom[2], top[1], tint, light * 0.84);
-            tri(bottom[2], top[2], top[1], tint, light * 0.84);
-            bottom = top;
-        }
-    }
-    const green = new Color('#708347');
-    function bloom(x: number, y: number, z: number, h: number, r: number, color: Color) {
-        tri([x - 0.009, y, z], [x + 0.009, y, z], [x + 0.012, y + h, z + 0.012], green, 0.9);
-        for (let level = 0; level < 3; level++) {
-            const tierY = y + h * 0.57 + h * 0.15 * level,
-                radius = r * (1 - level * 0.17);
-            const bottom: Vertex = [x, tierY - 0.014, z],
-                top: Vertex = [x + 0.009, tierY + h * 0.1, z];
-            for (let k = 0; k < 4; k++) {
-                const a = (k * Math.PI) / 2 + level * 0.53,
-                    b = a + Math.PI / 2;
-                const p0: Vertex = [x + Math.cos(a) * radius, tierY, z + Math.sin(a) * radius];
-                const p1: Vertex = [x + Math.cos(b) * radius, tierY, z + Math.sin(b) * radius];
-                tri(bottom, p0, p1, color, 0.73);
-                tri(p0, top, p1, color, 0.9 + 0.18 * (k % 2));
-            }
-        }
-    }
-    const agaveColors = ['#467764', '#688f79', '#8aa284', '#66907b'].map((c) => new Color(c));
-    const grasses = ['#667c42', '#7c914b', '#9a9d54', '#8a9b59'].map((c) => new Color(c));
-    const violet = ['#9271bc', '#b395cf', '#a16dbc', '#765baa'].map((c) => new Color(c));
-    const rose = ['#bd588b', '#a9548b', '#d76f97'].map((c) => new Color(c));
-    for (const side of [-1, 1]) {
-        for (const street of [false, true]) {
-            const y = street ? -0.47 : -0.2;
-            const plantingLength = streetBedEndZ - 21.9;
-            const clumps = street ? Math.ceil(plantingLength * 5.4) : 155;
-            for (let i = 0; i < clumps; i++) {
-                const x = side * (street ? 10.42 + random() * 6.5 : 8.6 + random() * 11.6);
-                const z = street ? 21 + ((i + random()) * plantingLength) / clumps : 9.14 + random() * 6.27;
-                const h = 0.21 + random() * 0.49;
-                const flowering = Math.sin(x * 1.4 + z * 0.56) + Math.cos(z * 1.29) > 0.05;
-                for (let j = 0; j < 9; j++) {
-                    blade(
-                        x,
-                        y,
-                        z,
-                        random() * 6.28,
-                        h * (0.28 + random() * 0.55),
-                        h * (0.57 + random() * 0.62),
-                        h * 0.036,
-                        grasses[j % 4],
-                        true,
-                    );
-                }
-                if (flowering) {
-                    const palette = Math.sin(z * 0.55 + x * 0.36) > 0.55 ? rose : violet;
-                    for (let j = 0; j < 7; j++) {
-                        const a = random() * Math.PI * 2,
-                            r = random() * 0.22;
-                        bloom(
-                            x + Math.cos(a) * r,
-                            y,
-                            z + Math.sin(a) * r,
-                            (h + 0.22) * (0.8 + random() * 0.39),
-                            0.042 + random() * 0.023,
-                            palette[j % palette.length],
-                        );
-                    }
-                }
-            }
-            const rosettes = street ? Math.ceil(plantingLength / 1.7) : 15;
-            for (let i = 0; i < rosettes; i++) {
-                const x = side * (street ? 10.8 + random() * 5 : 8.8 + random() * 11.4);
-                const z = street ? 21.3 + ((i + random()) * (plantingLength - 0.6)) / rosettes : 9.45 + random() * 5.8;
-                const scale = 0.64 + random() * 0.62,
-                    phase = random() * 6.28;
-                for (let j = 0; j < 20; j++) {
-                    const lift = (j + 0.5) / 20,
-                        a = phase + j * 2.39996;
-                    blade(
-                        x,
-                        y,
-                        z,
-                        a,
-                        0.73 * scale * (1 - 0.76 * lift),
-                        scale * (0.41 + 0.79 * lift),
-                        scale * (0.08 + 0.06 * (1 - lift)),
-                        agaveColors[j % 4],
-                        false,
-                    );
-                }
-            }
-        }
-    }
-    const geometry = new BufferGeometry();
-    geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
-    geometry.setAttribute('color', new Float32BufferAttribute(colors, 3));
-    geometry.computeVertexNormals();
-    bank.add(foliage, geometry, false);
-}
-
-function columnContactShadows(group: Group) {
-    const matAO = new MeshBasicMaterial({
-        map: canvasMap(64, 64, (ctx) => {
-            const g = ctx.createRadialGradient(32, 32, 1, 32, 32, 32);
-            g.addColorStop(0, 'rgba(47,41,31,.58)');
-            g.addColorStop(0.45, 'rgba(50,44,33,.35)');
-            g.addColorStop(1, 'rgba(47,41,31,0)');
-            ctx.fillStyle = g;
-            ctx.fillRect(0, 0, 64, 64);
-        }),
-        transparent: true,
-        depthWrite: false,
-        toneMapped: false,
-    });
-    matAO.name = 'Oclusión de los soportes';
-    for (const x of [-5.08, 5.08]) {
-        const mesh = new Mesh(new PlaneGeometry(3.6, 3.1), matAO);
-        mesh.geometry.rotateX(-Math.PI / 2).translate(x, 0.007, 8.16);
-        group.add(mesh);
-    }
+    return [terrain, fill, pave];
 }
 
 /** South approach, from the plaza at z=30 to the open portal at z=8 (meters). */
-export function buildExterior(signature: HTMLImageElement): Group {
+export function buildExterior(signature: HTMLImageElement, weather: Texture, meadow: ReturnType<typeof createMeadow>,
+    finish: ExteriorFinishes, ao: GroundOcclusion, reflections: PlanarReflections): Group {
     const group = new Group();
     group.name = 'Plaza y fachada sur';
     const bank = new Masonry();
-    const stone = limestone();
-    curvedEntrance(bank, group, stone, signature);
-    forecourt(bank, stone);
-    plantedBorders(bank);
+    curvedEntrance(bank, group, finish, signature, ao, reflections);
+    const ground = forecourt(bank, finish, weather, meadow);
     bank.finish(group);
-    const trunks = mineral('Corteza de fresnos', '#e1d9cc', bark());
-    trunks.bumpMap = trunks.map;
-    trunks.bumpScale = 0.032;
-    grove(group, trunks, bayLeaves());
-    columnContactShadows(group);
+    for (const mesh of group.children) {
+        if (mesh instanceof Mesh && ground.includes(mesh.material)) ao.receive(mesh.geometry, mesh.material);
+    }
     return group;
 }

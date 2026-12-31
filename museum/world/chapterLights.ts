@@ -115,5 +115,9 @@ export function createChapterLights() {
             if (!reduced.matches && c.show.value > 0.001) c.phase.value += step * c.score.speed * (0.7 + c.pulse.value);
         }
     }
-    return { bind, bindCourt, bindCourtObject, registerFilm, update, get courtLevel() { return court.value; } };
+    return {
+        bind, bindCourt, bindCourtObject, registerFilm, update,
+        circuit(id: HallId) { return circuits.find(c => c.id === id)!; },
+        get courtLevel() { return court.value; },
+    };
 }

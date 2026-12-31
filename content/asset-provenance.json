@@ -47,6 +47,19 @@
       "reviewedBy": null,
       "reviewedAt": null
     },
+    "vinish-glb": {
+      "creator": "vinish.dev",
+      "rightsHolder": "vinish.dev",
+      "acquiredAt": null,
+      "licenseIdOrTerms": "CC BY 4.0",
+      "permittedUses": [],
+      "restrictions": [
+        "Atribuir la autoría y señalar los cambios conforme a CC BY 4.0."
+      ],
+      "validUntil": null,
+      "reviewedBy": null,
+      "reviewedAt": null
+    },
     "official-collection": {
       "creator": "Byron Gálvez",
       "rightsHolder": null,
@@ -67,6 +80,69 @@
     }
   },
   "assets": [
+    {
+      "assetId": "world-depth-amanecer",
+      "kind": "texture",
+      "artworkIds": [
+        "amanecer"
+      ],
+      "pathOrDeliveryUrl": "public/museum/world/amanecer.depth.png",
+      "sourceUri": "repo:public/museum/world/amanecer.webp",
+      "rightsProfile": "inherited",
+      "status": "pending",
+      "sha256": "246234a4bf0e19d29aa37812d913aa9c719398d405e61442a07380446a0600c4",
+      "derivedFrom": "image-delivery-amanecer",
+      "transform": "Mapa de profundidad para portada · img-auto-parallax 0.3.3 · Depth Anything V2 small (518 px) · interpolación bilateral · PNG gris de 8 bits"
+    },
+    {
+      "assetId": "world-depth-musicos",
+      "kind": "texture",
+      "artworkIds": [
+        "musicos"
+      ],
+      "pathOrDeliveryUrl": "public/museum/world/musicos.depth.png",
+      "sourceUri": "repo:public/museum/world/musicos.webp",
+      "rightsProfile": "inherited",
+      "status": "pending",
+      "sha256": "5a5b62ac14bc41b93ad697cbcb665c768ae5d20c81b9d35eeebc0277625e4989",
+      "derivedFrom": "image-delivery-musicos",
+      "transform": "Mapa de profundidad para portada · img-auto-parallax 0.3.3 · Depth Anything V2 small (518 px) · interpolación bilateral · PNG gris de 8 bits"
+    },
+    {
+      "assetId": "world-depth-vela",
+      "kind": "texture",
+      "artworkIds": [
+        "vela"
+      ],
+      "pathOrDeliveryUrl": "public/museum/world/vela.depth.png",
+      "sourceUri": "repo:public/museum/world/vela.webp",
+      "rightsProfile": "inherited",
+      "status": "pending",
+      "sha256": "5bce7f76d0883c9c9ec9763d160d027732baa943e992c03c249946caad899ac0",
+      "derivedFrom": "image-delivery-vela",
+      "transform": "Mapa de profundidad para portada · img-auto-parallax 0.3.3 · Depth Anything V2 small (518 px) · interpolación bilateral · PNG gris de 8 bits"
+    },
+    {
+      "assetId": "world-kloofendal-sky",
+      "kind": "texture",
+      "artworkIds": [],
+      "pathOrDeliveryUrl": "public/museum/world/kloofendal_48d_partly_cloudy_puresky_2k.hdr",
+      "sourceUri": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/2k/kloofendal_48d_partly_cloudy_puresky_2k.hdr",
+      "rightsProfile": "inherited",
+      "creator": "Greg Zaal, Jarod Guest",
+      "rightsHolder": "Greg Zaal, Jarod Guest",
+      "acquiredAt": "2026-12-30",
+      "licenseIdOrTerms": "CC0-1.0",
+      "evidenceRef": "https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky",
+      "attributionText": "Kloofendal 48d Partly Cloudy (Pure Sky) · Greg Zaal y Jarod Guest · Poly Haven · CC0",
+      "permittedUses": ["web-publication", "derivatives"],
+      "restrictions": [],
+      "reviewedBy": "Codex",
+      "reviewedAt": "2026-12-30",
+      "status": "approved",
+      "transform": "Panorama original HDR 2K. Orientación solar y luz de entorno calculadas en tiempo de ejecución.",
+      "sha256": "5244534e9cf5b606f2ff513aa00ddb161b0a4826ffd88a0d3bd03ac29247d198"
+    },
     {
       "assetId": "audio-visit-purr",
       "kind": "audio",
@@ -112,6 +188,246 @@
       "status": "approved",
       "transform": "Filtrado, fundido de salida y MP3 mono a partir de la preescucha pública.",
       "sha256": "1825004f02b81ddabb8542fc49a6fa4aa1d6edfe997760ca3eaf6dbf62dfb0c6"
+    },
+    {
+      "assetId": "model-vinish-detective",
+      "kind": "model",
+      "artworkIds": [],
+      "pathOrDeliveryUrl": "src/3d/detective.glb",
+      "sourceUri": "https://vinish.dev/free-3d-models/",
+      "rightsProfile": "vinish-glb",
+      "evidenceRef": "src/3d/detective.glb#asset.extras",
+      "attributionText": "\"Detective\" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0",
+      "status": "pending",
+      "sha256": "8a6f4c77835df3dca82656a7ccbe329bb29a66f5796f2a41c0d836c6de4c5634"
+    },
+    {
+      "assetId": "model-vinish-man-casual",
+      "kind": "model",
+      "artworkIds": [],
+      "pathOrDeliveryUrl": "src/3d/man-casual.glb",
+      "sourceUri": "https://vinish.dev/free-3d-models/",
+      "rightsProfile": "vinish-glb",
+      "evidenceRef": "src/3d/man-casual.glb#asset.extras",
+      "attributionText": "\"Casual Man\" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0",
+      "status": "pending",
+      "sha256": "8781404a219d1fe3212f053d15f2a9358097d8eabf3f8871fce9157d9a854b0f"
+    },
+    {
+      "assetId": "model-vinish-street-runner",
+      "kind": "model",
+      "artworkIds": [],
+      "pathOrDeliveryUrl": "src/3d/street-runner.glb",
+      "sourceUri": "https://vinish.dev/free-3d-models/",
+      "rightsProfile": "vinish-glb",
+      "evidenceRef": "src/3d/street-runner.glb#asset.extras",
+      "attributionText": "\"Street Runner\" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0",
+      "status": "pending",
+      "sha256": "e39ef3542dc660874ae664c4d2995b2a23652ff7caa1173cf657ab1ac1d4856b"
+    },
+    {
+      "assetId": "model-vinish-woman-casual",
+      "kind": "model",
+      "artworkIds": [],
+      "pathOrDeliveryUrl": "src/3d/woman-casual.glb",
+      "sourceUri": "https://vinish.dev/free-3d-models/",
+      "rightsProfile": "vinish-glb",
+      "evidenceRef": "src/3d/woman-casual.glb#asset.extras",
+      "attributionText": "\"Casual Woman\" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0",
+      "status": "pending",
+      "sha256": "67ca7830a5bb09853c35bc40d130b2bd4cac2459b3d1c3556d279f0276563e96"
+    },
+    {
+      "assetId": "model-vinish-golden-barrel-cactus",
+      "kind": "model",
+      "artworkIds": [],
+      "pathOrDeliveryUrl": "src/3d/golden-barrel-cactus.glb",
+      "sourceUri": "https://vinish.dev/free-3d-models/",
+      "rightsProfile": "vinish-glb",
+      "evidenceRef": "src/3d/golden-barrel-cactus.glb#asset.extras",
+      "attributionText": "\"Golden Barrel Cactus\" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0",
+      "status": "pending",
+      "sha256": "e65626623c31f1004ee7f1b78114d8cba93c729a44ce48681683851f8570efa7"
+    },
+    {
+      "assetId": "model-vinish-grass-tuft",
+      "kind": "model",
+      "artworkIds": [],
+      "pathOrDeliveryUrl": "src/3d/grass-tuft.glb",
+      "sourceUri": "https://vinish.dev/free-3d-models/",
+      "rightsProfile": "vinish-glb",
+      "evidenceRef": "src/3d/grass-tuft.glb#asset.extras",
+      "attributionText": "\"Grass Tuft\" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0",
+      "status": "pending",
+      "sha256": "b58deb2692e1fbeb2825cfeac11a7be87de906d8025318b01b15cd055921b4dd"
+    },
+    {
+      "assetId": "model-vinish-italian-cypress",
+      "kind": "model",
+      "artworkIds": [],
+      "pathOrDeliveryUrl": "src/3d/italian-cypress.glb",
+      "sourceUri": "https://vinish.dev/free-3d-models/",
+      "rightsProfile": "vinish-glb",
+      "evidenceRef": "src/3d/italian-cypress.glb#asset.extras",
+      "attributionText": "\"Italian Cypress\" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0",
+      "status": "pending",
+      "sha256": "1ae683112fefbbedfb31a84402e50f8683a8e2690d5c36ba95a24ee25b9d453d"
+    },
+    {
+      "assetId": "model-vinish-oak-tree",
+      "kind": "model",
+      "artworkIds": [],
+      "pathOrDeliveryUrl": "src/3d/oak-tree.glb",
+      "sourceUri": "https://vinish.dev/free-3d-models/",
+      "rightsProfile": "vinish-glb",
+      "evidenceRef": "src/3d/oak-tree.glb#asset.extras",
+      "attributionText": "\"Oak Tree\" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0",
+      "status": "pending",
+      "sha256": "bb1280e5d6fcbb8f77cb9ca437c4b5ca1443b39395129e3b41255eea34952adc"
+    },
+    {
+      "assetId": "model-vinish-organ-pipe-cactus",
+      "kind": "model",
+      "artworkIds": [],
+      "pathOrDeliveryUrl": "src/3d/organ-pipe-cactus.glb",
+      "sourceUri": "https://vinish.dev/free-3d-models/",
+      "rightsProfile": "vinish-glb",
+      "evidenceRef": "src/3d/organ-pipe-cactus.glb#asset.extras",
+      "attributionText": "\"Organ Pipe Cactus\" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0",
+      "status": "pending",
+      "sha256": "424252ca0b692a8cdd3182e9e0cf7b09ff3e4a35424cf1b7d61f1bda46493cd8"
+    },
+    {
+      "assetId": "model-vinish-organ-pipe-cactus-copy",
+      "kind": "model",
+      "artworkIds": [],
+      "pathOrDeliveryUrl": "src/3d/organ-pipe-cactus (1).glb",
+      "sourceUri": "https://vinish.dev/free-3d-models/",
+      "rightsProfile": "vinish-glb",
+      "evidenceRef": "src/3d/organ-pipe-cactus (1).glb#asset.extras",
+      "attributionText": "\"Organ Pipe Cactus\" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0",
+      "status": "pending",
+      "sha256": "424252ca0b692a8cdd3182e9e0cf7b09ff3e4a35424cf1b7d61f1bda46493cd8"
+    },
+    {
+      "assetId": "model-vinish-pine-tree",
+      "kind": "model",
+      "artworkIds": [],
+      "pathOrDeliveryUrl": "src/3d/pine-tree.glb",
+      "sourceUri": "https://vinish.dev/free-3d-models/",
+      "rightsProfile": "vinish-glb",
+      "evidenceRef": "src/3d/pine-tree.glb#asset.extras",
+      "attributionText": "\"Pine Tree\" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0",
+      "status": "pending",
+      "sha256": "3c700a3eb2d673f4d97fff5f98dbbabc440adff5b6bc1e40528ab35b636762d8"
+    },
+    {
+      "assetId": "model-vinish-prickly-pear",
+      "kind": "model",
+      "artworkIds": [],
+      "pathOrDeliveryUrl": "src/3d/prickly-pear.glb",
+      "sourceUri": "https://vinish.dev/free-3d-models/",
+      "rightsProfile": "vinish-glb",
+      "evidenceRef": "src/3d/prickly-pear.glb#asset.extras",
+      "attributionText": "\"Prickly Pear\" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0",
+      "status": "pending",
+      "sha256": "9bdb9bcf76416fdc78c2bd9ae0bc5c8a4b5507c8b0825bb7ecf57265add634f9"
+    },
+    {
+      "assetId": "model-vinish-saguaro-cactus",
+      "kind": "model",
+      "artworkIds": [],
+      "pathOrDeliveryUrl": "src/3d/saguaro-cactus.glb",
+      "sourceUri": "https://vinish.dev/free-3d-models/",
+      "rightsProfile": "vinish-glb",
+      "evidenceRef": "src/3d/saguaro-cactus.glb#asset.extras",
+      "attributionText": "\"Saguaro Cactus\" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0",
+      "status": "pending",
+      "sha256": "56537ac48aebd7df0ae4302c9b11fe705a47420ee256c20f23279b1a648a679d"
+    },
+    {
+      "assetId": "model-vinish-weeping-willow",
+      "kind": "model",
+      "artworkIds": [],
+      "pathOrDeliveryUrl": "src/3d/weeping-willow.glb",
+      "sourceUri": "https://vinish.dev/free-3d-models/",
+      "rightsProfile": "vinish-glb",
+      "evidenceRef": "src/3d/weeping-willow.glb#asset.extras",
+      "attributionText": "\"Weeping Willow\" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0",
+      "status": "pending",
+      "sha256": "eccfb72cb50bd2ff17b1f5adb4cb46e647d48c1b606b0d3f83880bc969ea5d39"
+    },
+    {
+      "assetId": "model-vinish-wildflower-patch",
+      "kind": "model",
+      "artworkIds": [],
+      "pathOrDeliveryUrl": "src/3d/wildflower-patch.glb",
+      "sourceUri": "https://vinish.dev/free-3d-models/",
+      "rightsProfile": "vinish-glb",
+      "evidenceRef": "src/3d/wildflower-patch.glb#asset.extras",
+      "attributionText": "\"Wildflower Patch\" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0",
+      "status": "pending",
+      "sha256": "19d55a18bc125bfbe958ac236db0aeef67f3da9a5154a90255497a2e577fb443"
+    },
+    {
+      "assetId": "model-vinish-ar-headset",
+      "kind": "model",
+      "artworkIds": [],
+      "pathOrDeliveryUrl": "src/3d/ar-headset.glb",
+      "sourceUri": "https://vinish.dev/free-3d-models/",
+      "rightsProfile": "vinish-glb",
+      "evidenceRef": "src/3d/ar-headset.glb#asset.extras",
+      "attributionText": "\"AR Headset\" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0",
+      "status": "pending",
+      "sha256": "518befa4353153d0be9c58523dc64c36b198b4f92442151dd7444f0bf19911e6"
+    },
+    {
+      "assetId": "model-vinish-cinema-octocopter",
+      "kind": "model",
+      "artworkIds": [],
+      "pathOrDeliveryUrl": "src/3d/cinema-octocopter.glb",
+      "sourceUri": "https://vinish.dev/free-3d-models/",
+      "rightsProfile": "vinish-glb",
+      "evidenceRef": "src/3d/cinema-octocopter.glb#asset.extras",
+      "attributionText": "\"Cinema Octocopter\" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0",
+      "status": "pending",
+      "sha256": "ed976b758dcae08e3100b29bfa5228181ffadefe706abbd81baee1521fee0082"
+    },
+    {
+      "assetId": "model-vinish-drone-docking-station",
+      "kind": "model",
+      "artworkIds": [],
+      "pathOrDeliveryUrl": "src/3d/drone-docking-station.glb",
+      "sourceUri": "https://vinish.dev/free-3d-models/",
+      "rightsProfile": "vinish-glb",
+      "evidenceRef": "src/3d/drone-docking-station.glb#asset.extras",
+      "attributionText": "\"Drone Docking Station\" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0",
+      "status": "pending",
+      "sha256": "f40c52067b17c239f375f17c60608c8af11743e396ee1d9807a48157c720ac7a"
+    },
+    {
+      "assetId": "model-vinish-drone-remote-controller",
+      "kind": "model",
+      "artworkIds": [],
+      "pathOrDeliveryUrl": "src/3d/drone-remote-controller.glb",
+      "sourceUri": "https://vinish.dev/free-3d-models/",
+      "rightsProfile": "vinish-glb",
+      "evidenceRef": "src/3d/drone-remote-controller.glb#asset.extras",
+      "attributionText": "\"Drone Remote Controller\" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0",
+      "status": "pending",
+      "sha256": "f34d4b0b6ac56a932a41b1b83e4d2cd30eacb2faf826ea7e65177d9b0d3e0c96"
+    },
+    {
+      "assetId": "model-vinish-studio-monitor",
+      "kind": "model",
+      "artworkIds": [],
+      "pathOrDeliveryUrl": "src/3d/studio-monitor.glb",
+      "sourceUri": "https://vinish.dev/free-3d-models/",
+      "rightsProfile": "vinish-glb",
+      "evidenceRef": "src/3d/studio-monitor.glb#asset.extras",
+      "attributionText": "\"Studio Monitor\" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0",
+      "status": "pending",
+      "sha256": "5959e15c0d938507f7c1f7378199459b9c370e9f40dd955ea794b749af01655b"
     },
     {
       "assetId": "model-vinish-dachshund",
@@ -1255,6 +1571,8 @@
       "pathOrDeliveryUrl": "public/museum/world/court.glb",
       "sourceUri": "repo:authoring/architecture.py",
       "rightsProfile": "authored",
+      "creator": "José Manuel Cortes Cerón",
+      "attributionText": "Diseño y arquitectura del museo virtual por José Manuel Cortes Cerón.",
       "status": "pending",
       "sha256": "7801634e3cc452d6f013ffcc7688640903884112888df290becf90d4f797ed65",
       "transform": "Generación y acabado según authoring/architecture.py y authoring/finish.py"
@@ -1779,6 +2097,31 @@
       "sha256": "03fdcc17edf811c59bd0a28253866e4416e82cdd6a182d425443f1fac8e80cd7"
     },
     {
+      "assetId": "archivo-byron-rio-tula",
+      "kind": "audio",
+      "artworkIds": [],
+      "pathOrDeliveryUrl": "public/museum/archivo/rio-tula.mp3",
+      "sourceUri": "user-supplied:authoring/audio-byron/entrevistas/entrevista.mp3",
+      "sourceSha256": "cbad92acbf684de1ef30fb09065b8d308cf923060c130696effa054ed36ca116",
+      "rightsProfile": "inherited",
+      "status": "pending",
+      "sha256": "f12d9c4eaad0cb35428bca3a8b290bf747f8533974be9d4423f6b1e79fc758ae",
+      "attributionText": "Byron Gálvez. Entrevista facilitada al museo, fragmento sobre el río Tula. Fecha y entrevistador sin documentar.",
+      "transform": "Fragmento 00:01:09.120–00:01:57.270 del MP3 original, codificado con FFmpeg sin síntesis ni efectos de voz."
+    },
+    {
+      "assetId": "archivo-byron-retrato-depth",
+      "kind": "texture",
+      "artworkIds": [],
+      "pathOrDeliveryUrl": "public/museum/archivo/retrato.depth.png",
+      "sourceUri": "repo:authoring/artist-depth/retrato.svg",
+      "rightsProfile": "inherited",
+      "status": "pending",
+      "sha256": "3d5a843286c861eff0926c684f7aa43440b77b2e22cea62935d4512559430bfb",
+      "derivedFrom": "archivo-byron-retrato",
+      "transform": "Mapa de profundidad trazado a mano para img-auto-parallax. PNG de 8 bits en escala de grises, con el rostro en un plano uniforme."
+    },
+    {
       "assetId": "archivo-byron-retrato",
       "kind": "image",
       "artworkIds": [],
@@ -1797,6 +2140,18 @@
       "rightsProfile": "inherited",
       "status": "pending",
       "sha256": "6de1d031aec3a8cc5c5901555e2c2650c720d0591dea63b9c9a20904586426f2"
+    },
+    {
+      "assetId": "archivo-byron-en-el-taller-depth",
+      "kind": "texture",
+      "artworkIds": [],
+      "pathOrDeliveryUrl": "public/museum/archivo/en-el-taller.depth.png",
+      "sourceUri": "repo:authoring/artist-depth/en-el-taller.svg",
+      "rightsProfile": "inherited",
+      "status": "pending",
+      "sha256": "69b44178798e76d1a68f09ba1cf489bcc62bf93d10fcf61d7d1faa9fdbab7d21",
+      "derivedFrom": "archivo-byron-en-el-taller",
+      "transform": "Mapa de profundidad trazado a mano para img-auto-parallax. PNG de 8 bits en escala de grises, con el rostro en un plano uniforme."
     },
     {
       "assetId": "archivo-byron-en-el-taller",
@@ -2149,6 +2504,16 @@
       "rightsProfile": "inherited",
       "status": "pending",
       "sha256": "586b6d4e091cbfa38b4b22382813e78fee6457b481f18146640ce039d2ba793e"
+    },
+    {
+      "assetId": "audio-klemenflerin-drone-fly-397287",
+      "kind": "audio",
+      "artworkIds": [],
+      "pathOrDeliveryUrl": "src/assets/audio/klemenflerin-drone-fly-397287.mp3",
+      "sourceUri": "repo:src/assets/audio/klemenflerin-drone-fly-397287.mp3",
+      "rightsProfile": "inherited",
+      "status": "pending",
+      "sha256": "7f22ec8dbd5e67da8fc5a15bd7133884d82639973277a120a66d7825503729d7"
     },
     {
       "assetId": "audio-leberch-piano-melancholic-611634",

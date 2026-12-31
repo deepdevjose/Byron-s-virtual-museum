@@ -1,25 +1,33 @@
-import { Mesh, SkinnedMesh, Texture, type BufferGeometry, type Material, type Object3D, type Skeleton } from 'three';
+import { Mesh, MeshStandardMaterial, SkinnedMesh, Texture, type BufferGeometry, type Material, type Object3D, type Skeleton } from 'three';
+import { subsurface } from './subsurface';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import dachshund from '../../src/3d/dachshund.glb?url';
 import tuxedo from '../../src/3d/tuxedo.glb?url';
 import ragdoll from '../../src/3d/ragdoll.glb?url';
-import handbag from '../../src/3d/older-woman-with-handbag.glb?url';
-import walkingStick from '../../src/3d/older-woman-with-walking-stick.glb?url';
-import overcoat from '../../src/3d/older-man-in-overcoat.glb?url';
-import cane from '../../src/3d/grandfather-with-cane.glb?url';
+import woman from '../../src/3d/woman-casual.glb?url';
+import man from '../../src/3d/man-casual.glb?url';
+import runner from '../../src/3d/street-runner.glb?url';
+import detective from '../../src/3d/detective.glb?url';
 
 export const animalModels = { dachshund, tuxedo, ragdoll };
 export const visitorModels = {
-    woman: { url: handbag, label: 'Mujer con bolso' },
-    'woman-stick': { url: walkingStick, label: 'Mujer con bastón' },
-    man: { url: overcoat, label: 'Hombre con abrigo' },
-    'man-cane': { url: cane, label: 'Hombre con bastón' },
+    woman: { url: woman, label: 'Mujer casual' },
+    man: { url: man, label: 'Hombre casual' },
+    runner: { url: runner, label: 'Deportista' },
+    detective: { url: detective, label: 'Detective' },
 } as const;
 export type VisitorAvatar = keyof typeof visitorModels;
 
 const loader = new GLTFLoader();
-export function loadCharacter(url: string) {
-    return loader.loadAsync(url);
+export async function loadCharacter(url: string) {
+    const asset = await loader.loadAsync(url);
+    asset.scene.traverse((part) => {
+        if (!(part instanceof Mesh)) return;
+        for (const m of Array.isArray(part.material) ? part.material : [part.material]) {
+            if (m instanceof MeshStandardMaterial && /^Skin(?:_|$)/.test(m.name)) subsurface(m, 'skin');
+        }
+    });
+    return asset;
 }
 
 export function disposeCharacter(scene: Object3D) {

@@ -1,4 +1,8 @@
 import { metresPerPlanUnit } from './scale';
+import type { PlanarReflections } from './planarReflections';
+import { softGroundShadows } from './softShadows';
+import { subsurface } from './subsurface';
+import type { GroundOcclusion } from './ambientOcclusion';
 import {
     BoxGeometry,
     BufferGeometry,
@@ -36,6 +40,7 @@ import { bark as barkTexture } from './exteriorMaterials';
 import catalogue from '../../src/data/artworks.json';
 import {
     mosaicCenterZ,
+    jacarandaSites,
     avenueLightX,
     avenueLightZ,
     planterX,
@@ -47,7 +52,6 @@ import {
     seatingBays,
     bollardOffset,
     sculptureX,
-    gardenExtension,
     mosaicNearZ,
     mosaicFarZ,
     mosaicWidth,
@@ -73,6 +77,8 @@ function surface(color: string, roughness: number, map?: Texture, metalness = 0)
 
 // Repeated architectural details share one draw per geometry/material pair.
 class GardenInstances {
+    constructor(readonly occlusion: GroundOcclusion) {}
+
     private batches = new Map<Material, Map<BufferGeometry, { transforms: Matrix4[]; colors: Color[] }>>();
     private stamp = new Object3D();
     private toPlan = new Matrix4().makeScale(1 / metresPerPlanUnit, 1, 1 / metresPerPlanUnit);
@@ -104,6 +110,11 @@ class GardenInstances {
     }
     slab(material: Material, x: number, y: number, z: number, width: number, height: number, depth: number) {
         this.add(this.box, material, new Vector3(x, y, z), new Vector3(width, height, depth), new Quaternion());
+        // Stone curbs, columns, lanterns and bench feet sit on the paving.
+        // Skip the flush mosaic trim and overhead beams.
+        if (height > .08 && Math.abs(y - height / 2 - pavingY) < .025) {
+            this.occlusion.box(x, z, width, depth, Math.min(.9, .18 + .55 * height), .48);
+        }
     }
     stem(material: Material, start: Vector3, end: Vector3, radius: number, geometry = this.branch) {
         const direction = new Vector3().subVectors(end, start);
@@ -152,7 +163,8 @@ async function mosaic(anisotropy: number) {
     // The artwork covers the full field once. Ground-space joints keep the small
     // tesserae square as the longer axis recedes from the vestibule.
     material.onBeforeCompile = (shader) => {
-        shader.fragmentShader = shader.fragmentShader.replace(
+        shader.fragmentShader = softGroundShadows(shader.fragmentShader)
+            .replace('#include <opaque_fragment>', '#include <opaque_fragment>\n gl_FragColor.a = .42;').replace(
             '#include <map_fragment>',
             `
             #include <map_fragment>
@@ -218,7 +230,7 @@ function salvias() {
     const map = new CanvasTexture(canvas);
     map.colorSpace = SRGBColorSpace;
     map.anisotropy = 4;
-    return new MeshStandardMaterial({ map, alphaTest: 0.34, roughness: 0.87, side: DoubleSide });
+    return subsurface(new MeshStandardMaterial({ map, alphaTest: 0.34, roughness: 0.87, side: DoubleSide }), 'flower');
 }
 
 function seatingAndLanterns(batch: GardenInstances, stone: Material, soil: Material, bronze: Material, glow: Material) {
@@ -292,6 +304,7 @@ function seatingAndLanterns(batch: GardenInstances, stone: Material, soil: Mater
         const x = side * benchX;
         for (const z of seatingBays) {
             batch.slab(stone, x, pavingY + 0.46, z, 0.35, 0.15, 1.51);
+            batch.occlusion.box(x, z, .26, 1.36, .43, .29);
             for (const end of [-1, 1]) batch.slab(stone, x, pavingY + 0.2, z + end * 0.56, 0.27, 0.39, 0.15);
             batch.slab(glow, x - side * 0.12, pavingY + 0.375, z, 0.035, 0.019, 1.07);
             poolOfLight(x - side * 0.26, z, 1.35, 2.38);
@@ -395,7 +408,8 @@ function sculpture(sandstone: MeshStandardMaterial) {
     return mesh;
 }
 
-function water(group: Group, batch: GardenInstances, stone: Material, basalt: Material, glow: Material) {
+function water(group: Group, batch: GardenInstances, stone: Material, basalt: Material, glow: Material,
+    reflections: PlanarReflections) {
     const width = poolWidth,
         depth = poolDepth;
     batch.slab(basalt, 0, pavingY + 0.04, poolZ, width, 0.14, depth);
@@ -423,6 +437,7 @@ function water(group: Group, batch: GardenInstances, stone: Material, basalt: Ma
         }`;
     const basin = surface('#497378', 0.24, undefined, 0.08);
     basin.onBeforeCompile = (shader) => {
+        shader.fragmentShader = softGroundShadows(shader.fragmentShader);
         shader.uniforms.clock = clock;
         shader.uniforms.nozzles = { value: nozzles };
         shader.vertexShader =
@@ -464,8 +479,6 @@ function water(group: Group, batch: GardenInstances, stone: Material, basalt: Ma
     // A small clipped reflection records the sky, planting and sculpture in their
     // actual positions. Ripple normals distort it without a second full-size pass.
     const mirror = new Reflector(new PlaneGeometry(width - 0.2, depth - 0.2), {
-        textureWidth: 512,
-        textureHeight: 256,
         multisample: 0,
         clipBias: 0.0015,
         shader: {
@@ -485,12 +498,15 @@ function water(group: Group, batch: GardenInstances, stone: Material, basalt: Ma
                 ripples +
                 `uniform sampler2D tDiffuse; uniform float strength;
                 varying vec4 projected; varying vec3 world;
-                void main(){if(strength<=0.) discard;
+                void main(){if(strength<=0. || projected.w<=0.) discard;
                 vec2 uv=projected.xy/projected.w;
                 vec2 slope=waveSlope(world.xz);
                 float viewAngle=clamp(normalize(cameraPosition-world).y,0.,1.);
-                vec3 reflection=texture2D(tDiffuse,clamp(uv+.052*slope,.002,.998)).rgb;
-                gl_FragColor=vec4(reflection,strength*(.23+.72*pow(1.-viewAngle,3.)));
+                uv += .062*slope;
+                vec2 edge = min(uv, 1.-uv);
+                float coverage = smoothstep(0.,.022,min(edge.x,edge.y));
+                vec3 reflection=texture2D(tDiffuse,clamp(uv,.002,.998)).rgb;
+                gl_FragColor=vec4(reflection,coverage*strength*(.20+.77*pow(1.-viewAngle,3.)));
                 #include <tonemapping_fragment>
                 #include <colorspace_fragment>
                 }`,
@@ -500,33 +516,8 @@ function water(group: Group, batch: GardenInstances, stone: Material, basalt: Ma
     mirror.rotation.x = -Math.PI / 2;
     mirror.position.set(0, waterY, poolZ);
     const material = mirror.material as ShaderMaterial;
-    material.transparent = true;
-    material.depthWrite = false;
-    const uniforms = material.uniforms;
-    uniforms.clock = clock;
-    const capture = mirror.onBeforeRender.bind(mirror);
-    let lastCapture = -Infinity;
-    mirror.onBeforeRender = (...args) => {
-        const [renderer, , camera] = args;
-        if (renderer.getRenderTarget()) return;
-        if (
-            !renderer.shadowMap.enabled ||
-            !renderer.extensions.has('EXT_color_buffer_float') ||
-            Math.abs(camera.position.z - poolZ * metresPerPlanUnit) > 40
-        ) {
-            uniforms.strength.value = 0;
-            lastCapture = -Infinity;
-            return;
-        }
-        const now = performance.now();
-        if (now - lastCapture < 120) return;
-        capture(...args);
-        lastCapture = now;
-        uniforms.strength.value = 1;
-    };
-    // The world owns material disposal; release the auxiliary target with it.
-    material.addEventListener('dispose', () => mirror.getRenderTarget().dispose());
-    group.add(mirror);
+    material.uniforms.clock = clock;
+    group.add(reflections.register('water', mirror));
 
     const jet = new MeshStandardMaterial({
         color: '#c2dbd8',
@@ -635,28 +626,16 @@ export async function flowerSpray(anisotropy: number) {
     });
     material.userData.dayGlow = 0.19;
     material.userData.nightGlow = 0.035;
-    return material;
+    return subsurface(material, 'flower');
 }
 
 function jacarandas(group: Group, batch: GardenInstances, bark: Material, blossom: Material) {
     const random = generator(50808);
-    for (const [cx, cz, height, s] of [
-        [9.1, 14.1, 6.7, 4.3],
-        [-11.6, mosaicNearZ + 1.4, 7.1, 4.2],
-        [11.3, mosaicNearZ + 7.1, 6.8, 4.0],
-        [-11.5, mosaicNearZ + 12.3, 7.2, 4.5],
-        [12.6, mosaicNearZ + 18.8, 7.7, 4.6],
-        [-12.4, mosaicCenterZ + 8.5, 6.2, 3.8],
-        [12.6, mosaicCenterZ + 9.5, 6.55, 3.65],
-        [-10.9, mosaicFarZ - 0.6, 7.2, 4.2],
-        [11.8, mosaicFarZ + 0.1, 7.6, 4.6],
-        [-11.9, poolZ + 6.3, 6.1, 3.6],
-        [12.6, poolZ + 7.6, 6.8, 3.9],
-        [-22, poolZ + 0.8, 6.2, 3.7],
-        [21.5, poolZ + 2.8, 6.7, 3.9],
-    ]) {
+    for (const [cx, cz, height, s] of jacarandaSites) {
         const h = height * 1.62;
         const root = new Vector3(cx, Math.abs(cx) > 16 ? pavingY : -0.5, cz);
+        batch.occlusion.disc(cx, cz, height * .039, .85, .55);
+        batch.occlusion.disc(cx, cz, 0, s, .24);
         const crotch = root.clone().add(new Vector3(random() - 0.5, h * 0.39, random() - 0.5));
         batch.stem(bark, root, crotch, height * 0.039);
         const phase = random() * 6.28;
@@ -708,176 +687,7 @@ function jacarandas(group: Group, batch: GardenInstances, bark: Material, blosso
     }
 }
 
-// At the perimeter the crowns are only a few pixels high. One cutout per
-// tree preserves the serrated skyline without duplicating the foreground groves.
-function distantOaks(group: Group, positions: number[], segments: number) {
-    const canvas = document.createElement('canvas');
-    canvas.width = 192;
-    canvas.height = 160;
-    const ctx = canvas.getContext('2d')!;
-    const random = generator(3294);
-    ctx.lineCap = 'round';
-    for (let j = 0; j < 14; j++) {
-        const x = 23 + 146 * random(),
-            y = 30 + 48 * random();
-        ctx.lineWidth = 1.8 + random() * 2.5;
-        ctx.strokeStyle = '#625c49';
-        ctx.beginPath();
-        ctx.moveTo(96, 159);
-        ctx.quadraticCurveTo(94, 105, x, y);
-        ctx.stroke();
-    }
-    const lobes = [
-        [52, 75, 32],
-        [130, 77, 39],
-        [151, 65, 28],
-        [96, 57, 36],
-        [27, 65, 21],
-        [60, 50, 35],
-        [104, 39, 33],
-        [138, 48, 28],
-    ];
-    for (const [cx, cy, size] of lobes) {
-        for (let i = 0; i < 400; i++) {
-            const a = random() * 2 * Math.PI,
-                r = Math.sqrt(random()) * size;
-            const dx = Math.cos(a) * r,
-                dy = Math.sin(a) * r;
-            const light = 0.64 - (dy / size) * 0.16 - (dx / size) * 0.11 + random() * 0.28;
-            ctx.fillStyle = `rgb(${Math.round(104 * light)}, ${Math.round(119 * light)}, ${Math.round(83 * light)})`;
-            ctx.beginPath();
-            ctx.arc(cx + dx, cy + dy * 0.84, 1 + random() * 3.7, 0, 2 * Math.PI);
-            ctx.fill();
-        }
-    }
-    const map = new CanvasTexture(canvas);
-    map.colorSpace = SRGBColorSpace;
-    const material = new MeshStandardMaterial({ map, alphaTest: 0.31, roughness: 1, side: DoubleSide });
-    const count = 720;
-    const gardenTrees = 112;
-    const oaks = new InstancedMesh(new PlaneGeometry(1, 1), material, count + 2 * gardenTrees);
-    const stamp = new Object3D();
-    const upSlope = new Vector3();
-    for (let i = 0; i < count; i++) {
-        const ring = i % 3;
-        const a = ((Math.floor(i / 3) + random() + ring * 0.33) / (count / 3)) * Math.PI * 2;
-        const sector = Math.floor((a / (2 * Math.PI)) * segments) % segments;
-        const offset = (ring * (segments + 1) + sector) * 3;
-        const next = offset + (segments + 1) * 3;
-        const across = random();
-        const w = 2.3 + random() * 3.9,
-            h = w * (0.6 + 0.4 * random());
-        // Root each tree on the slope, from the foot of the hill to its skyline.
-        stamp.position.fromArray(positions, offset).lerp(upSlope.fromArray(positions, next), across);
-        stamp.position.y += h * 1.45 * 0.46;
-        stamp.rotation.set(0, a + Math.PI, 0);
-        stamp.scale.set(w, h * 1.45, 1);
-        stamp.updateMatrix();
-        oaks.setMatrixAt(i, stamp.matrix);
-        const tint = 0.65 + 0.36 * random() + ring * 0.07;
-        oaks.setColorAt(i, new Color(tint * (0.9 + random() * 0.24), tint, tint * (0.83 + ring * 0.075)));
-    }
-    // Woodland immediately beyond the cloister gives the arcade a backdrop and
-    // keeps parallax between the cultivated beds, the tree line and the hills.
-    for (let i = 0; i < gardenTrees; i++) {
-        const side = i % 2 ? 1 : -1;
-        const rear = i >= 72;
-        const x = rear ? (random() - 0.5) * 61 : side * (21.1 + 9 * random());
-        const z = rear ? backArcadeZ + 4 + 11 * random() : 10 + ((i + random()) / 72) * (backArcadeZ - 7);
-        const h = 5.8 + random() * 6.9,
-            w = h * (0.34 + 0.23 * random());
-        stamp.position.set(x, pavingY + h / 2, z);
-        stamp.scale.set(w, h, 1);
-        const yaw = Math.atan2(-x, mosaicCenterZ - z);
-        const color = new Color().setScalar(0.67 + random() * 0.34);
-        color.r *= 0.92 + 0.17 * random();
-        for (let j = 0; j < 2; j++) {
-            stamp.rotation.set(0, yaw + (j ? 0.65 : -0.55), 0);
-            stamp.updateMatrix();
-            oaks.setMatrixAt(count + 2 * i + j, stamp.matrix);
-            oaks.setColorAt(count + 2 * i + j, color);
-        }
-    }
-    oaks.name = 'Encinares de las lomas';
-    group.add(oaks);
-}
-
-function landscape(group: Group) {
-    // Foothills wrap the whole plaza. Angular ridges join exactly at the seam.
-    const pos: number[] = [],
-        color: number[] = [],
-        uv: number[] = [],
-        index: number[] = [];
-    const palette = [new Color('#54603c'), new Color('#66764d'), new Color('#7a825c'), new Color('#8c998a')];
-    const segments = 224,
-        rings = [49, 59, 74, 88];
-    for (let j = 0; j < rings.length; j++) {
-        for (let i = 0; i <= segments; i++) {
-            const a = ((i % segments) / segments) * Math.PI * 2;
-            const rolling =
-                Math.sin(a * 6 + 0.3) * 1.45 +
-                Math.cos(a * 9 - j * 0.23) * 0.82 +
-                Math.sin(a * 23 + j) * 0.43 +
-                Math.sin(a * 61) * 0.16;
-            const r = rings[j] + 2.4 * Math.sin(a * 3 + j * 0.61);
-            const y = j === 0 ? -1.25 : 1.4 + j * 1.28 + rolling + 0.85 * Math.cos(a * 4 + j * 1.7);
-            const towardGarden = Math.max(0, Math.cos(a));
-            const x = r * Math.sin(a),
-                z = 8 + r * Math.cos(a) + gardenExtension * towardGarden ** 2;
-            pos.push(x, y * 1.45, z);
-            uv.push(x / 18, z / 18);
-            const c = palette[j]
-                .clone()
-                .multiplyScalar(0.9 + 0.075 * Math.sin(a * 33 + j) + 0.08 * Math.sin(a * 15 - j));
-            color.push(c.r, c.g, c.b);
-            if (i < segments && j < rings.length - 1) {
-                const n = j * (segments + 1) + i,
-                    next = n + segments + 1;
-                index.push(n, next, n + 1, n + 1, next, next + 1);
-            }
-        }
-    }
-    const g = new BufferGeometry();
-    g.setAttribute('position', new Float32BufferAttribute(pos, 3));
-    g.setAttribute('color', new Float32BufferAttribute(color, 3));
-    g.setAttribute('uv', new Float32BufferAttribute(uv, 2));
-    g.setIndex(index);
-    g.computeVertexNormals();
-    const terrain = document.createElement('canvas');
-    terrain.width = terrain.height = 256;
-    const ctx = terrain.getContext('2d')!;
-    const random = generator(7842);
-    ctx.fillStyle = '#dbcdab';
-    ctx.fillRect(0, 0, 256, 256);
-    for (let i = 0; i < 5800; i++) {
-        const x = random() * 256,
-            y = random() * 256;
-        const radius = i < 1000 ? 3 + 6 * random() : 0.45 + 2.1 * random();
-        ctx.fillStyle = i % 3 ? 'rgba(70,84,57,0.21)' : 'rgba(245,229,194,0.36)';
-        // Wrap the scrub patches on all four sides of the repeating ground texture.
-        for (const dx of [0, x < 128 ? 256 : -256]) {
-            for (const dy of [0, y < 128 ? 256 : -256]) {
-                ctx.beginPath();
-                ctx.ellipse(x + dx, y + dy, radius * 1.42, radius, 0.3, 0, Math.PI * 2);
-                ctx.fill();
-            }
-        }
-    }
-    const groundMap = new CanvasTexture(terrain);
-    groundMap.colorSpace = SRGBColorSpace;
-    groundMap.wrapS = groundMap.wrapT = RepeatWrapping;
-    const land = new Mesh(
-        g,
-        new MeshStandardMaterial({ map: groundMap, vertexColors: true, side: DoubleSide, roughness: 1 }),
-    );
-    land.name = 'Lomas del horizonte';
-    group.add(land);
-    distantOaks(group, pos, segments);
-}
-
-// Layered hedges, flower spikes and agave rosettes form low, walkable-edge planting.
-// Vertex-coloured foliage batches spatial variation without per-plant materials.
-function borders(group: Group) {
+function fountainBorders(group: Group) {
     const p: number[] = [],
         colors: number[] = [],
         random = generator(8402);
@@ -887,12 +697,12 @@ function borders(group: Group) {
             colors.push(tone.r * multiplier, tone.g * multiplier, tone.b * multiplier);
     }
     for (const side of [-1, 1]) {
-        const firstBedZ = mosaicNearZ + 4.2;
-        const length = plantedBedEnd - firstBedZ;
+        const firstBedZ = plantedBedStart + 0.15;
+        const length = plantedBedEnd - 0.15 - firstBedZ;
         for (let i = 0; i < Math.ceil(length * 4.5); i++) {
             const z = firstBedZ + random() * length,
                 x = side * (10.6 + random() * 3.4);
-            const y = z < plantedBedStart ? -0.477 : -0.5;
+            const y = -0.5;
             const agave = i % 8 === 0;
             const tone = new Color(agave ? '#788c6b' : i % 3 ? '#707b42' : '#465939');
             const size = (agave ? 1.05 : 0.57) * (0.68 + random() * 0.6);
@@ -967,7 +777,8 @@ export async function loadPisal(maxAnisotropy: number) {
                 material.userData.dayGlow = 0;
                 material.userData.nightGlow = 0.63;
                 material.onBeforeCompile = (shader) => {
-                    shader.fragmentShader = shader.fragmentShader
+                    shader.fragmentShader = softGroundShadows(shader.fragmentShader)
+                        .replace('#include <opaque_fragment>', '#include <opaque_fragment>\n gl_FragColor.a = .42;')
                         .replace(
                             '#include <map_fragment>',
                             `#include <map_fragment>
@@ -1005,10 +816,12 @@ export async function loadPisal(maxAnisotropy: number) {
     }
 }
 
-export function buildSculptureGarden(travertine: Texture, blossom: MeshStandardMaterial): Group {
+export function buildSculptureGarden(
+    travertine: Texture, blossom: MeshStandardMaterial, ao: GroundOcclusion, reflections: PlanarReflections,
+): Group {
     const group = new Group();
     group.name = 'Jardín de esculturas';
-    const batch = new GardenInstances();
+    const batch = new GardenInstances(ao);
     const stoneMap = travertine.clone();
     stoneMap.wrapS = stoneMap.wrapT = RepeatWrapping;
     stoneMap.repeat.set(2, 1);
@@ -1084,10 +897,9 @@ export function buildSculptureGarden(travertine: Texture, blossom: MeshStandardM
     batch.slab(glow, sculptureX, 0.055, poolZ + 1.85, 4.12, 0.034, 1.88);
     seatingAndLanterns(batch, cap, soil, basalt, glow);
     group.add(sculpture(sandstone));
-    water(group, batch, cap, basalt, glow);
+    water(group, batch, cap, basalt, glow, reflections);
     batch.finish(group);
+    fountainBorders(group);
     jacarandas(group, batch, bark, blossom);
-    borders(group);
-    landscape(group);
     return group;
 }

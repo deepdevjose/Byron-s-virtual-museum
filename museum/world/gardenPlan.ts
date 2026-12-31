@@ -29,3 +29,20 @@ export const avenueLightZ = [17.7, mosaicCenterZ, poolZ + 0.8];
 export const planterHalfWidth = 0.695,
     planterHalfLength = 2.185;
 export const planterX = benchX + 1.12;
+
+// The falling flowers share the exact canopy centres and spreads.
+export const jacarandaSites = [
+    [9.1, 14.1, 6.7, 4.3],
+    [-11.6, mosaicNearZ + 1.4, 7.1, 4.2],
+    [11.3, mosaicNearZ + 7.1, 6.8, 4.0],
+    [-11.5, mosaicNearZ + 12.3, 7.2, 4.5],
+    [12.6, mosaicNearZ + 18.8, 7.7, 4.6],
+    [-12.4, mosaicCenterZ + 8.5, 6.2, 3.8],
+    [12.6, mosaicCenterZ + 9.5, 6.55, 3.65],
+    [-10.9, mosaicFarZ - 0.6, 7.2, 4.2],
+    [11.8, mosaicFarZ + 0.1, 7.6, 4.6],
+    [-11.9, poolZ + 6.3, 6.1, 3.6],
+    [12.6, poolZ + 7.6, 6.8, 3.9],
+    [-22, poolZ + 0.8, 6.2, 3.7],
+    [21.5, poolZ + 2.8, 6.7, 3.9],
+] as const;

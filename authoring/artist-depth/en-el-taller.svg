@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1254" height="1254" viewBox="0 0 1254 1254">
+  <!-- Oblique canvas, room, table, brush and artist in photo coordinates. -->
+  <defs>
+    <linearGradient id="room">
+      <stop stop-color="#555"/><stop offset=".38" stop-color="#171717"/><stop offset="1" stop-color="#080808"/>
+    </linearGradient>
+    <linearGradient id="canvas">
+      <stop stop-color="#f8f8f8"/><stop offset="1" stop-color="#767676"/>
+    </linearGradient>
+    <linearGradient id="table" x1=".5" x2=".5" y1="0" y2="1">
+      <stop stop-color="#484848"/><stop offset="1" stop-color="#969696"/>
+    </linearGradient>
+    <linearGradient id="arm">
+      <stop stop-color="#8a8a8a"/><stop offset="1" stop-color="#bcbcbc"/>
+    </linearGradient>
+    <linearGradient id="coat">
+      <stop stop-color="#a6a6a6"/><stop offset=".55" stop-color="#c2c2c2"/><stop offset="1" stop-color="#dedede"/>
+    </linearGradient>
+  </defs>
+  <rect width="1254" height="1254" fill="#101010"/>
+  <path d="M654 0H1254V1254H654Z" fill="url(#room)"/>
+  <path d="M0 0H655L658 1254H0Z" fill="url(#canvas)"/>
+  <path d="M910 1254L969 966 1254 995V1254Z" fill="url(#table)"/>
+  <path d="M631 846L760 827" fill="none" stroke="#808080" stroke-width="6"/>
+  <path d="M676 839Q667 832 705 805Q715 792 761 778Q770 772 794 790L824 808
+    Q827 796 840 797L907 790Q929 776 969 784Q985 767 1019 767L1078 701 1110 902
+    1088 897Q1057 915 920 913L869 926Q852 918 846 896L833 895 824 868
+    Q785 875 763 862L725 854Q710 870 701 842Z" fill="url(#arm)"/>
+  <path d="M1185 471L1254 452V1166L1195 1080Q1123 963 1105 898
+    Q1080 791 1069 699L1092 502Z" fill="url(#coat)"/>
+  <path d="M1185 472Q1185 440 1130 404Q1091 350 994 363L930 385
+    Q884 394 864 437Q832 455 835 480Q804 533 864 558L885 590
+    867 606Q881 631 903 636Q895 667 925 661L940 687 958 716
+    Q967 760 1026 736L1069 703Q1089 622 1123 571Z" fill="#b0b0b0"/>
+  <path d="M788 793L825 811L826 866Q773 871 741 854L704 843 676 839
+    Q684 813 709 802L759 780Q771 776 788 793Z" fill="#858585"/>
+</svg>

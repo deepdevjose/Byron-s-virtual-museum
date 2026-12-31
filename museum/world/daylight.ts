@@ -17,6 +17,7 @@ import {
     Vector3,
     type Scene,
 } from 'three';
+import { skyEnvironment } from './skyEnvironment';
 
 export type TimeMode = 'adaptive' | 'auto' | 'day' | 'evening' | 'night';
 export const daylightCycleMinutes = 18;
@@ -88,6 +89,10 @@ const fragmentShader = `
     uniform sampler2D weather;
     uniform vec3 sunDirection, moonDirection, horizon, zenith;
     uniform float night, dusk, wind;
+    #ifdef SKY_HDR
+        uniform sampler2D skyHDR;
+        uniform mat3 skyOrientation;
+    #endif
 
     float starHash(vec2 p) {
         vec3 p3 = fract(vec3(p.xyx) * .1031);
@@ -148,6 +153,25 @@ const fragmentShader = `
         vec3 clouds = mix(shadow,light,litEdge);
         clouds = mix(clouds,mix(vec3(.016,.023,.045),vec3(.070,.088,.128),litEdge),night);
         sky = mix(sky,clouds,.86*cloud*horizonFade);
+        #ifdef SKY_HDR
+            // Fade both horizons into the valley haze. The rotating panorama
+            // never exposes its lower hemisphere, even at dawn or from the drone.
+            vec3 viewRay = normalize(skyOrientation * ray);
+            float blend = smoothstep(-.025,.32,sunDirection.y) * smoothstep(.0,.17,up)
+                        * smoothstep(.0,.14,viewRay.y);
+            if (blend > .001) {
+                vec2 uvHDR = vec2(atan(viewRay.z,viewRay.x)*.15915494+.5,
+                                  asin(clamp(viewRay.y,-1.,1.))*.31830989+.5);
+                vec3 radiance = min(texture2D(skyHDR,uvHDR).rgb,vec3(16.));
+                radiance *= mix(vec3(1.05,1.13,1.22),vec3(1.32,.79,.52),dusk);
+                // Captures keep linear highlights. Only the display needs the
+                // filmic transform, as for the stone and glass in the same view.
+                #ifdef TONE_MAPPING
+                    radiance = toneMapping(radiance);
+                #endif
+                sky = mix(sky,radiance,blend * .95);
+            }
+        #endif
         gl_FragColor = vec4(sky,1.);
         #include <colorspace_fragment>
     }
@@ -167,11 +191,12 @@ const skyFill = new Color('#e2ecfe'),
 const groundFill = new Color('#c2ae8d'),
     nightGround = new Color('#6a6673');
 
-export function createDaylight(scene: Scene) {
+export function createDaylight(scene: Scene, panorama: DataTexture | null, hdrTargets: boolean) {
     const previousFog = scene.fog;
     const fog = new FogExp2(0xcad9e3, 0.0028);
     scene.fog = fog;
     const weather = cloudField();
+    const environment = skyEnvironment(panorama, hdrTargets);
     const uniforms = {
         weather: { value: weather },
         sunDirection: { value: new Vector3() },
@@ -183,12 +208,13 @@ export function createDaylight(scene: Scene) {
         wind: { value: 0 },
     };
     const material = new ShaderMaterial({
-        uniforms,
+        uniforms: { ...uniforms, ...environment.uniforms },
+        defines: panorama ? { SKY_HDR: 1 } : {},
         vertexShader,
         fragmentShader,
         side: BackSide,
         depthWrite: false,
-        toneMapped: false,
+        toneMapped: Boolean(panorama),
     });
     const sphere = new Mesh(new SphereGeometry(1, 32, 20), material);
     sphere.name = 'Bóveda celeste';
@@ -203,7 +229,6 @@ export function createDaylight(scene: Scene) {
     Object.assign(sun.shadow.camera, { left: -38, right: 38, top: 38, bottom: -38, near: 1, far: 156 });
     sun.shadow.camera.updateProjectionMatrix();
     sun.shadow.bias = -0.00035;
-    sun.shadow.normalBias = 0.025;
     sun.shadow.autoUpdate = false;
     const fill = new HemisphereLight();
     // The roof openings see the same sky as the garden, in linear light.
@@ -223,6 +248,15 @@ export function createDaylight(scene: Scene) {
     let shadowInterval = 1 / 8;
     let shadowElapsed = 0;
     let shadowFocusChanged = true;
+    function softenShadows() {
+        // Radius is in PCF texels. Specify the penumbra on the ground in metres
+        // so changing quality does not change the apparent size of the light.
+        const lowSun = 1 - MathUtils.smoothstep(uniforms.sunDirection.value.y, .06, .78);
+        const span = sun.shadow.camera.right - sun.shadow.camera.left;
+        sun.shadow.radius = (.14 + .095 * lowSun) * sun.shadow.mapSize.x / span;
+        sun.shadow.intensity = .94 - .14 * lowSun;
+        sun.shadow.normalBias = .014 + .22 * span / sun.shadow.mapSize.x;
+    }
     // Snap the projected origin to shadow texels when recentering. The previous
     // shadow matrix stays valid between captures while the direct light moves.
     function refreshSunShadow() {
@@ -261,6 +295,8 @@ export function createDaylight(scene: Scene) {
             Math.sin(latitude) * Math.cos(declination) * Math.cos(a) - Math.cos(latitude) * Math.sin(declination),
         );
         const y = direction.y;
+        environment.update(direction);
+        softenShadows();
         const night = 1 - MathUtils.smoothstep(y, -0.18, 0.1);
         const dusk = (1 - MathUtils.smoothstep(y, 0.04, 0.46)) * (1 - night);
         uniforms.night.value = night;
@@ -287,7 +323,10 @@ export function createDaylight(scene: Scene) {
     illuminate();
     refreshSunShadow();
     return {
+        sun,
         skylight,
+        atmosphere: uniforms,
+        bindExterior: environment.bind,
         focusShadows(x: number, z: number) {
             // Leave a margin inside the 76 m map and avoid oscillating at grid boundaries.
             const fx = MathUtils.clamp(x, -30, 30),
@@ -298,13 +337,12 @@ export function createDaylight(scene: Scene) {
         },
         setShadows(size: number, highQuality: boolean) {
             shadowInterval = 1 / (highQuality ? 12 : 8);
-            // Keep the penumbra the same width when the shadow map changes resolution.
-            sun.shadow.radius = (0.12 * size) / (sun.shadow.camera.right - sun.shadow.camera.left);
             if (sun.shadow.mapSize.x !== size) {
                 sun.shadow.map?.dispose();
                 sun.shadow.map = null;
                 sun.shadow.mapSize.set(size, size);
             }
+            softenShadows();
             refreshSunShadow();
         },
         get nightAmount() {
@@ -337,6 +375,7 @@ export function createDaylight(scene: Scene) {
             sphere.geometry.dispose();
             material.dispose();
             weather.dispose();
+            environment.dispose();
             sun.dispose();
             moon.dispose();
         },

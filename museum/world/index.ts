@@ -20,6 +20,7 @@ import {
     MeshBasicMaterial,
     MeshStandardMaterial,
     Object3D,
+    type PerspectiveCamera,
     PlaneGeometry,
     RepeatWrapping,
     SRGBColorSpace,
@@ -31,8 +32,14 @@ import {
 } from 'three';
 import catalogue from '../../src/data/artworks.json';
 import { createDaylight, type TimeMode } from './daylight';
+import { airParticles } from './airParticles';
+import { cinematicView } from './cinematicView';
+import { buildHorizon } from './horizon';
+import { createMeadow } from './meadow';
+import { createGroundOcclusion } from './ambientOcclusion';
+import { buildVegetation, loadVegetation } from './vegetation';
 import { buildSculptureGarden, flowerSpray, loadPisal } from './sculptureGarden';
-import { buildExterior } from './exterior';
+import { buildExterior, prepareExteriorFinishes } from './exterior';
 import { buildEntranceDoors } from './entranceDoors';
 import { buildAudioSpeakers } from './audioSpeakers';
 import { buildDroneStation, loadFlightModels, type DroneStation } from './droneStation';
@@ -72,8 +79,11 @@ import {
 } from './groundPlan';
 export { floorAt, poses, roomAt } from './groundPlan';
 import { contactShade, polishedFloor, type FloorQuality } from './polishedFloor';
+import { planarReflections } from './planarReflections';
+import { softGroundShadows } from './softShadows';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { EXRLoader } from 'three/addons/loaders/EXRLoader.js';
+import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import transcoderScript from 'three/examples/jsm/libs/basis/basis_transcoder.js?url';
@@ -200,10 +210,11 @@ function hangWork(mount: PictureMount & { room?: HallId }, texture: Texture<HTML
 }
 
 export type MuseumWorld = {
+    render: (camera: PerspectiveCamera, elapsed?: number, sharp?: boolean) => void;
     drone: DroneStation;
     lift: LiftModel;
     easel: ReturnType<typeof buildArtistEasel>;
-    updateView: (x: number, z: number, eyeY: number, elapsed?: number, musicPulse?: number, aerial?: { x: number; z: number }) => void;
+    updateView: (x: number, z: number, eyeY: number, elapsed?: number, musicPulse?: number, aerial?: { x: number; y: number; z: number }) => void;
     setTimeMode: (mode: TimeMode) => void;
     targets: Object3D[];
     pictureTextures: ReadonlyMap<string, Texture<HTMLImageElement>>;
@@ -227,6 +238,7 @@ export async function buildWorld(
     let artistEasel: ReturnType<typeof buildArtistEasel> | undefined;
     let gardenAnimals: ReturnType<typeof createGardenAnimals> | undefined;
     let daylight: ReturnType<typeof createDaylight> | undefined;
+    let effects: ReturnType<typeof cinematicView> | undefined;
     const manager = new LoadingManager();
     manager.setURLModifier((url) =>
         url.endsWith('basis_transcoder.js')
@@ -246,14 +258,14 @@ export async function buildWorld(
     const geometries = new Set<BufferGeometry>();
     const hdrTargets =
         renderer.extensions.has('EXT_color_buffer_float') || renderer.extensions.has('EXT_color_buffer_half_float');
-    const reflection = polishedFloor(root, hdrTargets);
+    const reflection = planarReflections(hdrTargets);
     let disposed = false;
     const dispose = () => {
         disposed = true;
         artistRooms?.dispose();
         artistEasel?.dispose();
         gardenAnimals?.dispose();
-        reflection.dispose();
+        effects?.dispose();
         scene.remove(root);
         daylight?.dispose();
         root.traverse((object) => {
@@ -332,12 +344,27 @@ export async function buildWorld(
             root.add(...models);
             return count(models);
         }),
+        loadVegetation(anisotropy).then((models) => {
+            for (const plant of models.values()) root.add(plant);
+            return count(models);
+        }),
+        prepareExteriorFinishes(anisotropy).then((finishes) => {
+            for (const texture of Object.values(finishes)) remember(texture);
+            return count(finishes);
+        }),
+        new HDRLoader().setDataType(HalfFloatType)
+            .loadAsync(base + 'kloofendal_48d_partly_cloudy_puresky_2k.hdr')
+            .then(remember)
+            .catch(() => null) // The analytic sky can run without the panorama.
+            .then(count),
     ] as const;
     try {
         const result = await Promise.allSettled(jobs);
         for (const item of result) if (item.status === 'rejected') throw item.reason;
-        const [model, atlas, atriumProbe, galleryProbe, stone, floor, signature, pisal, blossom, , flightModels] =
-            await Promise.all(jobs);
+        const [
+            model, atlas, atriumProbe, galleryProbe, stone, floor, signature, pisal, blossom, ,
+            flightModels, plantModels, exteriorFinishes, panorama,
+        ] = await Promise.all(jobs);
         atlas.colorSpace = LinearSRGBColorSpace;
         atlas.channel = 1;
         atlas.flipY = false;
@@ -349,7 +376,7 @@ export async function buildWorld(
         }
         const baked = new Set<MeshStandardMaterial>();
         const electricLight = { value: 0 };
-        const sky = createDaylight(scene);
+        const sky = createDaylight(scene, panorama, hdrTargets);
         daylight = sky;
         model.traverse((obj) => {
             if (!(obj instanceof Mesh) || !(obj.material instanceof MeshStandardMaterial)) return;
@@ -375,6 +402,7 @@ export async function buildWorld(
                 mat.customProgramCacheKey = () => (court ? 'court-shadow' : 'baked-stone');
                 mat.onBeforeCompile = (shader) => {
                     if (court) {
+                        shader.fragmentShader = softGroundShadows(shader.fragmentShader);
                         shader.uniforms.planter = { value: [tree.x, tree.z - courtZ, tree.radius] };
                         shader.fragmentShader = 'uniform vec3 planter;\n' + shader.fragmentShader;
                     }
@@ -435,12 +463,22 @@ export async function buildWorld(
         if (baked.size !== 6) throw new Error('El atlas de iluminación no corresponde a la arquitectura.');
         // Leave the loading UI a turn between heavy geometry builders.
         const entrance = buildEntranceDoors();
-        root.add(buildExterior(signature), entrance.group, buildPerimeter(stone));
+        const ao = createGroundOcclusion();
+        remember(ao.map);
+        const meadow = createMeadow(sky.atmosphere.weather.value, anisotropy);
+        remember(meadow.map);
+        remember(meadow.normalMap);
+        const exterior = buildExterior(signature, sky.atmosphere.weather.value, meadow, exteriorFinishes, ao, reflection);
+        root.add(exterior, entrance.group, buildPerimeter(stone));
         await new Promise<void>((resolve) => setTimeout(resolve, 0));
         const shade = contactShade();
         const drone = buildDroneStation(flightModels, stone, shade, targets);
         root.add(drone.group);
-        const { group: interior, beams, chapterLights } = buildGroundFloor(model, shade);
+        const { group: interior, beams, chapterLights } = buildGroundFloor(model, shade, ao);
+        const view = cinematicView(renderer, scene, sky, beams, chapterLights, hdrTargets);
+        effects = view;
+        const dust = airParticles();
+        root.add(dust.particles);
         const courtDetails = new Group();
         courtDetails.add(dressOlive(model), sculptureStudies(hdrTargets ? galleryProbe : null, targets));
         model.traverseVisible((object) => {
@@ -471,7 +509,11 @@ export async function buildWorld(
         root.add(artistRooms.group, lift.group);
         addSeatTargets(root, targets);
         await new Promise<void>((resolve) => setTimeout(resolve, 0));
-        root.add(buildSculptureGarden(stone, blossom).add(pisal));
+        const horizon = buildHorizon(sky.atmosphere, meadow);
+        const vegetation = buildVegetation(renderer, plantModels, sky.atmosphere, horizon, ao);
+        const garden = buildSculptureGarden(stone, blossom, ao, reflection);
+        sky.bindExterior(exterior, entrance.group, garden);
+        root.add(garden.add(pisal), horizon.group, vegetation.group, reflection.register('floor', polishedFloor()));
         for (const mesh of interior.children) {
             if (mesh instanceof Mesh && mesh.material.lightMap === atlas) baked.add(mesh.material);
             if (mesh instanceof Mesh && ['Pietra', 'Gesso'].includes(mesh.material.name)) targets.push(mesh);
@@ -605,6 +647,7 @@ export async function buildWorld(
         function updateLighting(elapsed: number) {
             sky.update(elapsed);
             const night = sky.nightAmount;
+            dust.update(elapsed, night);
             wildlifeTime += Math.min(elapsed, 0.12);
             wildlife.update(wildlifeTime, night);
             const nightChanged = Math.abs(night - previousNight) >= 0.001;
@@ -637,19 +680,21 @@ export async function buildWorld(
         }
         function setTimeMode(mode: TimeMode) {
             sky.setMode(mode);
+            reflection.changeTime();
             previousNight = -1;
             updateLighting(0);
         }
-        function updateView(x: number, z: number, eyeY: number, elapsed = 0, musicPulse = 0, aerial?: { x: number; z: number }) {
+        function updateView(x: number, z: number, eyeY: number, elapsed = 0, musicPulse = 0, aerial?: { x: number; y: number; z: number }) {
             const place = roomAt(x, z, eyeY);
             const inGallery = place in galleryFinishes;
             chapterLights.update(place, elapsed, musicPulse);
             // The continuous rear screen completely masks the polished court
             // from this part of the gallery, including during a 180-degree turn.
-            reflection.setVisible(!inGallery || z >= courtZ * metresPerPlanUnit || Boolean(aerial));
+            reflection.beginFrame(!inGallery || z >= courtZ * metresPerPlanUnit || Boolean(aerial));
             entrance.update(x, z, eyeY, elapsed);
-            // Only the shadow map follows the aircraft. The visitor stays at the stand.
+            // Detail and shadows follow the lens while the visitor stays at the stand.
             sky.focusShadows(aerial?.x ?? x, aerial?.z ?? z);
+            vegetation.update(aerial?.x ?? x, aerial?.y ?? eyeY, aerial?.z ?? z);
             updateLighting(elapsed);
             animals.update(elapsed, x, z, eyeY);
             artistRooms?.update(x, z, eyeY);
@@ -676,8 +721,12 @@ export async function buildWorld(
         }
         addArchitectureLabels(root, targets, chapterLights);
         function setQuality(quality: FloorQuality) {
+            view.setQuality(quality);
+            dust.setQuality(quality);
+            horizon.setQuality(quality);
+            vegetation.setQuality(quality);
             sky.setShadows(
-                Math.min(quality === 'high' ? 2048 : 1024, renderer.capabilities.maxTextureSize),
+                Math.min(quality === 'high' ? 2048 : 1536, renderer.capabilities.maxTextureSize),
                 quality === 'high',
             );
             renderer.shadowMap.type = PCFShadowMap;
@@ -693,6 +742,7 @@ export async function buildWorld(
                 ? floorAt(x, z, eyeY)
                 : null;
         return {
+            render: view.render,
             targets,
             drone,
             lift,

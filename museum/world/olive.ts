@@ -13,6 +13,7 @@ import {
 import { bark, canvasMap, seeded } from './exteriorMaterials';
 import { tree } from './groundPlan';
 import { oliveBranches } from './oliveBranches';
+import { subsurface } from './subsurface';
 import { metresPerPlanUnit } from './scale';
 
 function dressSoil(mesh: Mesh, surface: MeshStandardMaterial) {
@@ -140,6 +141,7 @@ export function dressOlive(model: Object3D) {
             if (!gl_FrontFacing) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.29, .36, .21), .33);`,
         );
     };
+    subsurface(material, 'leaf');
     const centers = [...cover, ...foliage];
     const sprays = new InstancedMesh(new PlaneGeometry(1, 0.75), material, centers.length);
     const sprig = new Object3D(), color = new Color(), random = seeded(1941);

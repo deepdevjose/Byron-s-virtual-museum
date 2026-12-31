@@ -37,7 +37,16 @@ export const artworkById = new Map(artworks.map((work) => [work.id, work]));
 export function artworkLabel(id: string) {
   return artworkById.get(id)?.label ?? 'Obra';
 }
-export const highlights = ['veladoras', 'luz', 'amanecer'].map((id) => artworkById.get(id)!);
+// The cover has its own playback settings, independent of the gallery and the 3D visit.
+export const highlights = [
+  { id: 'amanecer', width: 1500, height: 1105, animated: false },
+  { id: 'musicos', width: 1000, height: 895, animated: true },
+  { id: 'vela', width: 1000, height: 871, animated: true },
+].map(({ id, width, height, animated }) => {
+  const work = artworkById.get(id)!;
+  return { id, width, height, image: work.image, video: animated ? work.video : undefined };
+});
+export type CoverArtwork = typeof highlights[number];
 export function assetUrl(path: string) {
   return path.startsWith('./') ? import.meta.env.BASE_URL + path.slice(2) : path;
 }

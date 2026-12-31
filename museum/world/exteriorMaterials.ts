@@ -25,7 +25,7 @@ function tile(map: CanvasTexture, repeatX: number, repeatY: number) {
 }
 
 // Periodic value noise keeps sediment, grain and bark continuous across UV seams.
-function noiseField(w: number, h: number, random: () => number) {
+export function noiseField(w: number, h: number, random: () => number) {
     const values = Float32Array.from({ length: w * h }, () => random() * 2 - 1);
     return (u: number, v: number) => {
         const x = (u - Math.floor(u)) * w,

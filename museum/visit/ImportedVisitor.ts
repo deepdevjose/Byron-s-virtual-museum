@@ -1,10 +1,13 @@
-import { AnimationMixer, Group, MathUtils, Quaternion, SkinnedMesh, Vector3, type BufferGeometry, type Object3D } from 'three';
+import { AnimationMixer, Bone, Group, MathUtils, Quaternion, SkinnedMesh, Vector3, type Object3D } from 'three';
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { disposeCharacter } from '../world/characterAssets';
 import { runningBlend, walkSpeed } from './gait';
+import type { VisitorAction } from './VisitorBody';
 
-type Joint = { upper: Object3D; lower: Object3D; end: Object3D };
+type Joint = { upper: Object3D; lower: Object3D; end: Object3D; finger?: Object3D };
 const down = new Vector3(0, -1, 0);
+const fingerAxis = new Vector3(0, 0, 1);
+const straight = new Quaternion();
 
 export class ImportedVisitor {
     readonly model: Group;
@@ -13,11 +16,13 @@ export class ImportedVisitor {
     private readonly walk;
     private readonly run;
     private readonly hips: Object3D;
+    private hipHeight: number;
     private readonly arms: Joint[];
     private readonly legs: Joint[];
-    private readonly accessories: SkinnedMesh[] = [];
+    private readonly fingers;
+    private readonly animatedPose;
+    private readonly foot = new Quaternion();
     private readonly headParts: SkinnedMesh[] = [];
-    private readonly cropped = new Map<BufferGeometry, number>();
     private readonly visorMount = new Group();
     private readonly offset = new Vector3();
     private readonly shoulder = new Vector3();
@@ -34,70 +39,59 @@ export class ImportedVisitor {
     constructor(asset: GLTF) {
         this.model = asset.scene;
         this.model.name = 'Personaje GLB · ' + asset.scene.name;
+        // Head is also a mesh name in these GLBs. Resolve joints only from
+        // bones, allowing for the unique suffix assigned by GLTFLoader.
+        const joints = new Map<string, Bone>();
+        this.model.traverse(node => {
+            if (node instanceof Bone) joints.set(node.name.replace(/_\d+$/, ''), node);
+        });
         const bone = (name: string) => {
-            const found = this.model.getObjectByName(name);
+            const found = joints.get(name);
             if (!found) throw new Error('Missing visitor bone ' + name);
             return found;
         };
         this.hips = bone('Hips');
-        this.arms = ['L', 'R'].map((side) => ({
-            upper: bone('UpperArm_' + side), lower: bone('LowerArm_' + side), end: bone('Hand_' + side),
+        this.hipHeight = this.hips.position.y;
+        this.arms = ['Left', 'Right'].map(side => ({
+            upper: bone(side + 'Arm'), lower: bone(side + 'ForeArm'), end: bone(side + 'Hand'),
+            finger: bone(side + 'HandMiddle1'),
         }));
-        this.legs = ['L', 'R'].map((side) => ({
-            upper: bone('UpperLeg_' + side), lower: bone('LowerLeg_' + side), end: bone('Foot_' + side),
+        this.legs = ['Left', 'Right'].map(side => ({
+            upper: bone(side + 'UpLeg'), lower: bone(side + 'Leg'), end: bone(side + 'Foot'),
         }));
+        this.fingers = ['Left', 'Right'].map((side, i) =>
+            ['Index', 'Middle', 'Ring', 'Pinky'].flatMap((digit, j) =>
+                [.52, .89, .56].map((angle, k) => ({
+                    joint: bone(side + 'Hand' + digit + (k + 1)),
+                    index: j === 0,
+                    curl: new Quaternion().setFromAxisAngle(fingerAxis, (i ? 1 : -1) * angle * (.9 + j * .07)),
+                }))));
+        this.animatedPose = [
+            ...this.arms.flatMap(a => [a.upper, a.lower, a.end]),
+            ...this.legs.flatMap(l => [l.upper, l.lower, l.end]),
+            ...this.fingers.flat().map(f => f.joint),
+        ].map(joint => ({ joint, rotation: joint.quaternion.clone() }));
         const scale = 1.386 / this.arms[1].upper.getWorldPosition(this.shoulder).y;
-        const neck = bone('Neck').getWorldPosition(this.shoulder).y;
         const head = bone('Head');
-        head.add(this.visorMount);
-        this.visorMount.position.set(0, -0.031, 0.109);
-        this.model.traverse((part) => {
+        let eyeY = head.getWorldPosition(this.shoulder).y + 0.055;
+        let faceZ = 0.12;
+        // Head, hair, hat and eyes are separate pieces. Keep the original
+        // indices and skin weights intact when switching to the drone camera.
+        this.model.traverse(part => {
             if (!(part instanceof SkinnedMesh)) return;
             part.frustumCulled = false;
-            const name = (Array.isArray(part.material) ? part.material[0] : part.material).name;
-            if (/^(Face_|Hair_|Hat_|Glasses_)/.test(name)) {
-                this.headParts.push(part);
-                if (name.startsWith('Face_')) {
-                    const bounds = part.geometry.boundingBox;
-                    if (bounds) {
-                        const eyes = MathUtils.lerp(bounds.min.y, bounds.max.y, 0.54);
-                        head.worldToLocal(this.visorMount.position.set(0, eyes - 0.0335, bounds.max.z + 0.005));
-                    }
-                }
-                part.visible = false;
-                return;
-            }
-            if (/^(Bag_|Gold|Wood_Cane|Stick_Alu|Rubber_Black|Steel)/.test(name)) this.accessories.push(part);
-            // The camera sits inside the head. Keep the collar, torso and limbs in its view.
-            const g = part.geometry;
-            const positions = g.getAttribute('position');
-            const indices = g.index;
-            const skin = g.getAttribute('skinIndex');
-            const weights = g.getAttribute('skinWeight');
-            const headIndex = part.skeleton.bones.findIndex((joint) => joint === head);
-            if (!indices || !skin || !weights || this.cropped.has(g)) return;
-            // Put the triangles normally hidden by the first-person camera
-            // last. Changing cameras only changes a draw range, never the GPU buffer.
-            const ordered = new (indices.array instanceof Uint32Array ? Uint32Array : Uint16Array)(indices.count);
-            let visible = 0, hidden = indices.count;
-            const belowHead = (v: number) => positions.getY(v) < neck + 0.044 &&
-                !(skin.getX(v) === headIndex && weights.getX(v) > 0.72);
-            for (let i = 0; i < indices.count; i += 3) {
-                const a = indices.getX(i), b = indices.getX(i + 1), c = indices.getX(i + 2);
-                const keep = belowHead(a) && belowHead(b) && belowHead(c);
-                const start = keep ? visible : hidden - 3;
-                ordered[start] = a;
-                ordered[start + 1] = b;
-                ordered[start + 2] = c;
-                if (keep) visible += 3;
-                else hidden -= 3;
-            }
-            if (visible !== indices.count) {
-                indices.array.set(ordered);
-                g.setDrawRange(0, visible);
-                this.cropped.set(g, visible);
-            }
+            part.receiveShadow = true;
+            const name = part.name.replace(/_\d+$/, '');
+            if (!/^(Head|Hair|HairTie|Hat|Hood|Eye_L|Eye_R|Mouth)$/.test(name)) return;
+            this.headParts.push(part);
+            const bounds = part.geometry.boundingBox;
+            if (bounds && name === 'Eye_L') eyeY = (bounds.min.y + bounds.max.y) / 2;
+            if (bounds && name === 'Head') faceZ = bounds.max.z;
+            part.visible = false;
         });
+        head.add(this.visorMount);
+        head.worldToLocal(this.visorMount.position.set(0, eyeY - 0.0335 / scale, faceZ + 0.005));
+        this.visorMount.scale.setScalar(1 / scale);
         this.model.scale.setScalar(scale);
         this.model.rotation.y = Math.PI;
         this.model.position.z = 0.145;
@@ -118,12 +112,11 @@ export class ImportedVisitor {
             if (part instanceof SkinnedMesh) part.castShadow = full;
         });
         for (const part of this.headParts) part.visible = full;
-        for (const [geometry, count] of this.cropped) geometry.setDrawRange(0, full ? Infinity : count);
         this.visorMount.clear();
         if (visor) this.visorMount.add(visor);
     }
 
-    update(dt: number, phase: number, speed: number, drop: number, arms: Joint[], legs: Joint[], reach: number, read: boolean) {
+    update(dt: number, phase: number, speed: number, drop: number, arms: Joint[], legs: Joint[], reach: number, action?: VisitorAction) {
         const moving = MathUtils.smoothstep(speed, 0.06, walkSpeed);
         const running = runningBlend(speed);
         this.idle.setEffectiveWeight(1 - moving);
@@ -132,18 +125,30 @@ export class ImportedVisitor {
         this.walk.time = phase / 2 * this.walk.getClip().duration;
         this.run.time = phase / 2 * this.run.getClip().duration;
         this.walk.paused = this.run.paused = true;
+        // Constant animation tracks may skip a write. Restore the unmodified
+        // pose so seat offsets and grips never accumulate across frames.
+        this.hips.position.y = this.hipHeight;
+        for (const { joint, rotation } of this.animatedPose) joint.quaternion.copy(rotation);
         this.mixer.update(dt);
-        this.hips.position.y -= drop / this.model.scale.y;
+        this.hipHeight = this.hips.position.y;
+        for (const { joint, rotation } of this.animatedPose) rotation.copy(joint.quaternion);
+        this.hips.position.y = this.hipHeight - drop / this.model.scale.y;
         this.model.position.z = 0.145 - reach * 0.055;
         this.model.updateWorldMatrix(true, true);
         const stance = Math.max((1 - moving) * 0.92, MathUtils.smoothstep(drop, 0.02, 0.20));
         if (stance > 0.01) {
             legs.forEach((joint, i) => this.match(this.legs[i], joint, stance));
         }
-        for (const part of this.accessories) part.visible = reach < 0.12;
-        if (reach > 0.001) {
-            this.match(this.arms[1], arms[1], Math.min(reach * 2.5, 1), true);
-            if (read) this.match(this.arms[0], arms[0], Math.min(reach * 2.5, 1), true);
+        if (action && reach > 0.001) {
+            const twoHands = action === 'read' || action === 'visor' || action === 'pilot';
+            for (let i = twoHands ? 0 : 1; i < 2; i++) {
+                this.match(this.arms[i], arms[i], Math.min(reach * 2.5, 1), true);
+                const grip = action === 'pet' ? .08 : action === 'read' || action === 'page' ? .43 : 1;
+                for (const finger of this.fingers[i]) {
+                    const target = action === 'press' && finger.index ? straight : finger.curl;
+                    finger.joint.quaternion.slerp(target, grip * reach);
+                }
+            }
         }
     }
 
@@ -153,6 +158,7 @@ export class ImportedVisitor {
 
     // Match the interaction rig's measured wrist and elbow while keeping this model's bone lengths.
     private match(chain: Joint, reference: Joint, weight: number, hand = false) {
+        if (!hand) chain.end.getWorldQuaternion(this.foot);
         chain.upper.getWorldPosition(this.shoulder);
         chain.lower.getWorldPosition(this.elbow);
         chain.end.getWorldPosition(this.wrist);
@@ -174,7 +180,11 @@ export class ImportedVisitor {
             chain.end.getWorldPosition(this.target);
             reference.end.getWorldQuaternion(this.rotation);
             this.target.add(this.offset.copy(down).applyQuaternion(this.rotation));
-            this.align(chain.end, chain.end.position, this.target, weight);
+            this.align(chain.end, chain.finger?.position ?? chain.end.position, this.target, weight);
+        } else {
+            // Keep the shoe level as the knee folds to sit on a bench.
+            chain.lower.getWorldQuaternion(this.local).invert();
+            chain.end.quaternion.copy(this.local.multiply(this.foot));
         }
     }
 
